@@ -3124,9 +3124,89 @@
       { x: 430, y: 760, w: 100, h: 80 }
     ];
 
+    const ARENA_BUSHES = [
+      // Cespugli tattici superiori (cluster 2x3 di piastrelle da 42px)
+      { x: 80, y: 406, w: 84, h: 126 },
+      { x: 796, y: 406, w: 84, h: 126 },
+      // Cespugli tattici inferiori (simmetrici 2x3)
+      { x: 80, y: 1068, w: 84, h: 126 },
+      { x: 796, y: 1068, w: 84, h: 126 },
+      // Cespugli compatti centro-alti e centro-bassi (cluster 2x2 di piastrelle da 42px)
+      { x: 284, y: 636, w: 84, h: 84 },
+      { x: 592, y: 636, w: 84, h: 84 },
+      { x: 284, y: 880, w: 84, h: 84 },
+      { x: 592, y: 880, w: 84, h: 84 }
+    ];
+
+    // Precalcolo deterministico dei cluster di piastrelle 2.5D in stile Brawl Stars (~42px per modulo)
+    const BUSH_TILE_SIZE = 42;
+    const BUSH_GRAPHICS = ARENA_BUSHES.map((b, bIdx) => {
+      const cols = Math.max(2, Math.round(b.w / BUSH_TILE_SIZE));
+      const rows = Math.max(2, Math.round(b.h / BUSH_TILE_SIZE));
+      const tileW = b.w / cols;
+      const tileH = b.h / rows;
+      const tiles = [];
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const seed = (bIdx + 1) * 103 + r * 37 + c * 19;
+          const tx = b.x + c * tileW;
+          const ty = b.y + r * tileH;
+          const cx = tx + tileW * 0.5;
+          const cy = ty + tileH * 0.5;
+
+          tiles.push({
+            r,
+            c,
+            isBottomRow: r === rows - 1,
+            isTopRow: r === 0,
+            isLeftCol: c === 0,
+            isRightCol: c === cols - 1,
+            tx,
+            ty,
+            tw: tileW,
+            th: tileH,
+            cx,
+            cy,
+            phase: (seed % 23) * 0.28,
+            tuftTilt: (((seed % 7) - 3) * 0.045),
+            tuftVariant: seed % 3,
+            stepPop: 0
+          });
+        }
+      }
+
+      return {
+        bush: b,
+        cols,
+        rows,
+        tileW,
+        tileH,
+        tiles,
+        alpha: 0.98
+      };
+    });
+
     let battleState = null;
     let battleAnimId = null;
     let lastFrameTime = 0;
+
+    function isPointInBush(x, y) {
+      for (const b of ARENA_BUSHES) {
+        if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function isFighterHiddenFrom(target, viewerTeam) {
+      if (!target || target.hp <= 0) return false;
+      if (target.team === viewerTeam) return false;
+      if (target.stealthTimer > 0) return true;
+      if (target.inBush && target.bushRevealTimer <= 0) return true;
+      return false;
+    }
 
     function randomLoadout(charId) {
       const pick = slot => {
@@ -3183,6 +3263,10 @@
         stealthTimer: 0,
         flyTimer: 0,
         overclockTimer: 0,
+        inBush: false,
+        bushStayTimer: 0,
+        bushRevealTimer: 0,
+        bushHealFxTimer: 0,
         hitFlash: 0,
         aiStrafeDir: Math.random() < 0.5 ? -1 : 1,
         aiStrafeTimer: 1 + Math.random() * 1.5
@@ -3516,7 +3600,7 @@
       let bestD = Infinity;
       for (const other of battleState.fighters) {
         if (other.team === fighter.team || other.hp <= 0) continue;
-        if (other.stealthTimer > 0) continue;
+        if (isFighterHiddenFrom(other, fighter.team)) continue;
         const d = dist(fighter.x, fighter.y, other.x, other.y);
         if (d < bestD) {
           bestD = d;
@@ -3526,8 +3610,17 @@
       return best;
     }
 
+    function revealFighterInBush(f) {
+      if (!f) return;
+      if (f.inBush) {
+        f.bushRevealTimer = 1.2;
+        f.bushStayTimer = 0;
+      }
+    }
+
     function fireArm(f, slotKey) {
       if (f.cd[slotKey] > 0 || f.hp <= 0) return;
+      revealFighterInBush(f);
       const item = ITEMS[f.loadout[slotKey]] || ITEMS.blaster;
       const cdMult = f.overclockTimer > 0 ? 0.5 : 1;
       f.cd[slotKey] = item.cooldown * cdMult * (f.team === 'red' ? battleState.diff.fireDelay : 1);
@@ -3612,6 +3705,9 @@
     function activateOverride(f) {
       if (f.overrideCharge < 100 || f.hp <= 0) return;
       const item = ITEMS[f.loadout.override] || ITEMS.superlaser;
+      if (item.type !== 'overclock') {
+        revealFighterInBush(f);
+      }
       f.overrideCharge = 0;
       playSound('super');
       battleState.shake = Math.max(battleState.shake, 9);
@@ -3775,8 +3871,13 @@
             goalX = ownFlag.x;
             goalY = ownFlag.y;
           } else if (ownFlag.carrier && ownFlag.carrier.team !== f.team) {
-            goalX = ownFlag.carrier.x;
-            goalY = ownFlag.carrier.y;
+            if (!isFighterHiddenFrom(ownFlag.carrier, f.team)) {
+              goalX = ownFlag.carrier.x;
+              goalY = ownFlag.carrier.y;
+            } else {
+              goalX = ctf.bases[enemyTeam].x;
+              goalY = ctf.bases[enemyTeam].y;
+            }
           } else {
             goalX = enemyFlag.x;
             goalY = enemyFlag.y;
@@ -3905,6 +4006,10 @@
                 f.stealthTimer = 0;
                 f.flyTimer = 0;
                 f.overclockTimer = 0;
+                f.inBush = false;
+                f.bushStayTimer = 0;
+                f.bushRevealTimer = 0;
+                f.bushHealFxTimer = 0;
                 f.hitFlash = 0;
                 f.shieldTimer = 1.2;
                 spawnParticles(f.x, f.y, f.team === 'blue' ? '#38bdf8' : '#f43f5e', 14, 130);
@@ -3924,6 +4029,11 @@
           f.flyTimer = Math.max(0, f.flyTimer - dt);
           f.overclockTimer = Math.max(0, f.overclockTimer - dt);
           f.hitFlash = Math.max(0, f.hitFlash - dt);
+          f.bushRevealTimer = Math.max(0, f.bushRevealTimer - dt);
+          f.bushHealFxTimer = Math.max(0, f.bushHealFxTimer - dt);
+
+          // Controllo presenza pre-sparo nell'erba alta (così ogni colpo sparato rivela e stoppa la cura)
+          f.inBush = f.flyTimer <= 0 && isPointInBush(f.x, f.y);
 
           if (f.isPlayer) {
             let mx = 0;
@@ -3969,6 +4079,67 @@
           }
 
           resolveWallCollision(f);
+
+          // Aggiornamento stato Erba Alta: invisibilità e rigenerazione vita dopo 3s senza sparare
+          const nowInBush = f.flyTimer <= 0 && isPointInBush(f.x, f.y);
+          if (nowInBush) {
+            f.inBush = true;
+            if (f.bushRevealTimer <= 0) {
+              const prevStay = f.bushStayTimer;
+              f.bushStayTimer += dt;
+              if (prevStay < 3.0 && f.bushStayTimer >= 3.0 && f.isPlayer && f.hp < f.maxHp) {
+                spawnFloatingText(f.x, f.y - 34, '🌿 CURA ATTIVA', '#4ade80');
+              }
+              if (f.bushStayTimer >= 3.0 && f.hp < f.maxHp) {
+                const regenRate = f.maxHp * 0.06;
+                f.hp = Math.min(f.maxHp, f.hp + regenRate * dt);
+                if (f.bushHealFxTimer <= 0) {
+                  f.bushHealFxTimer = 0.42;
+                  if (!isFighterHiddenFrom(f, 'blue')) {
+                    spawnParticles(f.x, f.y, '#4ade80', 4, 55);
+                  }
+                }
+              }
+            } else {
+              f.bushStayTimer = 0;
+            }
+          } else {
+            f.inBush = false;
+            f.bushStayTimer = 0;
+            f.bushRevealTimer = 0;
+          }
+        }
+
+        // Aggiorna trasparenza fluida del cluster e compressione/"pop" elastico sulle singole piastrelle calpestate
+        for (const bg of BUSH_GRAPHICS) {
+          const b = bg.bush;
+          let hasBlueInside = false;
+
+          for (const f of bs.fighters) {
+            if (f.hp <= 0 || f.flyTimer > 0) continue;
+            if (f.team === 'blue' && f.x >= b.x && f.x <= b.x + b.w && f.y >= b.y && f.y <= b.y + b.h) {
+              hasBlueInside = true;
+            }
+          }
+
+          const targetAlpha = hasBlueInside ? 0.45 : 0.98;
+          bg.alpha += (targetAlpha - bg.alpha) * Math.min(1, dt * 11);
+
+          for (const tl of bg.tiles) {
+            let stepped = false;
+            for (const f of bs.fighters) {
+              if (f.hp <= 0 || f.flyTimer > 0) continue;
+              if (Math.abs(f.x - tl.cx) <= tl.tw * 0.62 && Math.abs(f.y - tl.cy) <= tl.th * 0.62) {
+                const moving = Math.hypot(f.vx, f.vy) > 0.06 || f.dashTimer > 0;
+                stepped = moving ? 1.0 : Math.max(stepped ? 1 : 0, 0.38);
+              }
+            }
+            if (stepped) {
+              tl.stepPop += (stepped - tl.stepPop) * Math.min(1, dt * 15);
+            } else {
+              tl.stepPop = Math.max(0, tl.stepPop - dt * 5.2);
+            }
+          }
         }
 
         // Logica Cattura la Bandiera (timer, raccolta, recupero, consegna e Golden Flag)
@@ -4260,17 +4431,34 @@
 
     function drawTopDownFighter(ctx, f) {
       if (f.hp <= 0) return;
-      if (f.team === 'red' && f.stealthTimer > 0) return;
+      if (isFighterHiddenFrom(f, 'blue')) return;
 
       const flyOffset = f.flyTimer > 0 ? -18 : 0;
+      const isFriendlyBushHidden = f.team === 'blue' && f.inBush && f.bushRevealTimer <= 0;
+      const isBushHealing = f.inBush && f.bushRevealTimer <= 0 && f.bushStayTimer >= 3.0;
       ctx.save();
-      ctx.globalAlpha = f.stealthTimer > 0 ? 0.38 : 1;
+      ctx.globalAlpha = f.stealthTimer > 0 ? 0.38 : (isFriendlyBushHidden ? 0.52 : 1);
 
       // Ombra a terra
       ctx.fillStyle = 'rgba(9, 13, 26, 0.35)';
       ctx.beginPath();
       ctx.ellipse(f.x, f.y + f.radius * 0.65, f.radius * 0.95, f.radius * 0.55, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Aura rigenerazione nell'erba alta (dopo 3s senza sparare)
+      if (isBushHealing) {
+        ctx.save();
+        ctx.strokeStyle = '#4ade80';
+        ctx.fillStyle = 'rgba(74, 222, 128, 0.18)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.arc(f.x, f.y + flyOffset, f.radius + 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
 
       // Anello giallo di riconoscimento sul giocatore
       if (f.isPlayer) {
@@ -4336,33 +4524,136 @@
         ctx.setLineDash([]);
       }
 
-      // Barra della vita sopra l'Herobot (stile Brawl Stars)
-      const barW = 54;
-      const barH = 9;
+      ctx.restore();
+    }
+
+    // Disegna barra della vita, numero HP, indicatore rigenerazione erba e bandiera CTF
+    // SOPRA la chioma dei cespugli e sempre a opacità piena (globalAlpha = 1) per giocatore e alleati
+    function drawFighterOverheadHud(ctx, f) {
+      if (f.hp <= 0) return;
+      if (isFighterHiddenFrom(f, 'blue')) return;
+
+      const flyOffset = f.flyTimer > 0 ? -18 : 0;
+      const isFriendlyBushHidden = f.team === 'blue' && f.inBush && f.bushRevealTimer <= 0;
+      const isBushHealing = f.inBush && f.bushRevealTimer <= 0 && f.bushStayTimer >= 3.0;
+
+      const barW = 56;
+      const barH = 10;
       const bx = f.x - barW / 2;
-      const by = f.y + flyOffset - f.radius - 20;
+      const by = f.y + flyOffset - f.radius - 22;
       const pct = clamp(f.hp / f.maxHp, 0, 1);
 
-      ctx.fillStyle = '#090d1a';
-      ctx.beginPath(); ctx.roundRect(bx - 2, by - 2, barW + 4, barH + 4, 5); ctx.fill();
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(bx, by, barW, barH);
-      ctx.fillStyle = f.team === 'blue' ? '#22c55e' : '#ef4444';
-      ctx.fillRect(bx, by, barW * pct, barH);
+      ctx.save();
+      ctx.globalAlpha = 1;
 
-      ctx.font = '900 10px Nunito, sans-serif';
+      // Alone e contorno verde smeraldo/lime pulsante durante la rigenerazione nell'erba
+      if (isBushHealing) {
+        const pulse = 0.55 + 0.45 * Math.sin(performance.now() * 0.01);
+        ctx.save();
+        ctx.strokeStyle = `rgba(163, 230, 53, ${0.55 + pulse * 0.45})`;
+        ctx.fillStyle = `rgba(74, 222, 128, ${0.14 + pulse * 0.12})`;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.roundRect(bx - 5, by - 5, barW + 10, barH + 10, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Cornice esterna nera spessa stile Brawl Stars
+      ctx.fillStyle = '#090d1a';
+      ctx.beginPath();
+      ctx.roundRect(bx - 2.5, by - 2.5, barW + 5, barH + 5, 5.5);
+      ctx.fill();
+
+      // Sfondo barra HP
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.roundRect(bx, by, barW, barH, 3.5);
+      ctx.fill();
+
+      // Riempimento barra HP (con sfumatura lime brillante se in cura)
+      if (pct > 0) {
+        ctx.fillStyle = f.team === 'blue'
+          ? (isBushHealing ? '#4ade80' : '#22c55e')
+          : '#ef4444';
+        ctx.beginPath();
+        ctx.roundRect(bx, by, Math.max(4, barW * pct), barH, 3.5);
+        ctx.fill();
+
+        // Riflesso lucido superiore stile Brawl Stars
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.fillRect(bx + 2, by + 1.2, Math.max(2, barW * pct - 4), 2.5);
+      }
+
+      // Contorno interno verde lime sulla barra quando la rigenerazione è attiva
+      if (isBushHealing) {
+        ctx.strokeStyle = '#bef264';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(bx - 0.5, by - 0.5, barW + 1, barH + 1, 4);
+        ctx.stroke();
+      }
+
+      // Valore numerico della vita in tempo reale sopra la barra (mai coperto)
+      const hpValText = String(Math.ceil(f.hp));
+      ctx.font = '900 11px Nunito, sans-serif';
       ctx.textAlign = 'center';
       ctx.strokeStyle = '#090d1a';
-      ctx.lineWidth = 3;
-      ctx.strokeText(Math.ceil(f.hp), f.x, by - 4);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(Math.ceil(f.hp), f.x, by - 4);
+      ctx.lineWidth = 3.5;
+      ctx.strokeText(hpValText, f.x, by - 5);
+      ctx.fillStyle = isBushHealing ? '#dcfce7' : '#ffffff';
+      ctx.fillText(hpValText, f.x, by - 5);
 
-      // Bandierina sopra la barra della vita se l'Herobot trasporta una bandiera
+      // Badge "+HP" verde accanto alla barra durante la rigenerazione (non copre né HP né bandiera CTF)
+      if (isBushHealing) {
+        const pillX = bx + barW + 5;
+        const pillY = by - 2;
+        const pillW = 30;
+        const pillH = 14;
+
+        ctx.fillStyle = '#15803d';
+        ctx.strokeStyle = '#090d1a';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.roundRect(pillX, pillY, pillW, pillH, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '900 9px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#bef264';
+        ctx.fillText('+HP', pillX + pillW / 2, pillY + 10.2);
+      } else if (isFriendlyBushHidden) {
+        // Indicatore compatto sotto la barra quando nascosto nell'erba in attesa dei 3s di cura
+        const waitPct = clamp(f.bushStayTimer / 3.0, 0, 1);
+        ctx.font = '900 9px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#090d1a';
+        ctx.lineWidth = 2.8;
+        const hidTxt = '👁️ NASCOSTO';
+        ctx.strokeText(hidTxt, f.x, by + barH + 11);
+        ctx.fillStyle = '#bbf7d0';
+        ctx.fillText(hidTxt, f.x, by + barH + 11);
+
+        // Mini barra progresso verso l'attivazione della cura (3s)
+        if (f.hp < f.maxHp && waitPct > 0) {
+          const mw = 34;
+          const mh = 3;
+          const mx = f.x - mw / 2;
+          const my = by + barH + 13.5;
+          ctx.fillStyle = '#090d1a';
+          ctx.fillRect(mx - 1, my - 1, mw + 2, mh + 2);
+          ctx.fillStyle = '#86efac';
+          ctx.fillRect(mx, my, mw * waitPct, mh);
+        }
+      }
+
+      // Bandierina CTF sopra il numero della vita se l'Herobot trasporta una bandiera
       const carriedFlag = getCarriedFlag(f);
       if (carriedFlag) {
         const fx = f.x;
-        const fy = by - 18;
+        const fy = by - 19;
         const flagColor = carriedFlag.team === 'blue' ? '#38bdf8' : '#ef4444';
         ctx.save();
         ctx.strokeStyle = '#090d1a';
@@ -4387,63 +4678,282 @@
     }
 
     function drawGroundFlag(ctx, flag) {
-      const flagColor = flag.team === 'blue' ? '#38bdf8' : '#ef4444';
-      const darkColor = flag.team === 'blue' ? '#0284c7' : '#b91c1c';
+      const isBlue = flag.team === 'blue';
+      const mainColor = isBlue ? '#38bdf8' : '#ef4444';
+      const lightColor = isBlue ? '#bae6fd' : '#fecdd3';
+      const wave = Math.sin(performance.now() * 0.006 + (isBlue ? 0 : 2)) * 2.5;
+
       ctx.save();
       ctx.translate(flag.x, flag.y);
 
+      // Anello pulsante se la bandiera è caduta a terra
       if (flag.state === 'dropped') {
-        const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.14;
-        ctx.strokeStyle = flagColor;
-        ctx.lineWidth = 3.5;
+        const pulse = 22 + Math.sin(performance.now() * 0.008) * 4;
+        ctx.strokeStyle = mainColor;
+        ctx.fillStyle = isBlue ? 'rgba(56, 189, 248, 0.22)' : 'rgba(239, 68, 68, 0.22)';
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(0, 0, 24 * pulse, 0, Math.PI * 2);
+        ctx.arc(0, 4, pulse, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
       }
 
-      // Ombra
+      // Ombra alla base
       ctx.fillStyle = 'rgba(9, 13, 26, 0.35)';
       ctx.beginPath();
-      ctx.ellipse(0, 6, 15, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 8, 13, 6, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Base asta
-      ctx.fillStyle = darkColor;
-      ctx.strokeStyle = '#090d1a';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(0, 2, 7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Asta
+      // Asta con contorno spesso Brawl Stars
       ctx.strokeStyle = '#090d1a';
       ctx.lineWidth = 6;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(0, 2);
-      ctx.lineTo(0, -34);
-      ctx.stroke();
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(0, 2);
-      ctx.lineTo(0, -34);
+      ctx.moveTo(-4, 6);
+      ctx.lineTo(-4, -30);
       ctx.stroke();
 
-      // Bandiera
-      ctx.fillStyle = flagColor;
-      ctx.strokeStyle = '#090d1a';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.moveTo(1, -33);
-      ctx.lineTo(25, -24);
-      ctx.lineTo(1, -15);
+      ctx.moveTo(-4, 6);
+      ctx.lineTo(-4, -30);
+      ctx.stroke();
+
+      // Drappo ondulato
+      ctx.fillStyle = mainColor;
+      ctx.strokeStyle = '#090d1a';
+      ctx.lineWidth = 3.5;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-3, -29);
+      ctx.quadraticCurveTo(10, -32 + wave, 23, -24 + wave * 0.6);
+      ctx.lineTo(19, -13 + wave * 0.4);
+      ctx.quadraticCurveTo(9, -17 + wave, -3, -13);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
+      // Riflesso chiaro sul drappo
+      ctx.fillStyle = lightColor;
+      ctx.beginPath();
+      ctx.arc(5, -22 + wave * 0.4, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pomello dorato in cima all'asta
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#090d1a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(-4, -32, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
       ctx.restore();
+    }
+
+    // Disegna il caratteristico ciuffo d'erba Brawl Stars a 3 lame appuntite / a V sopra la piastrella
+    function drawBrawlTuft(ctx, x, y, scale, tilt, variant) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tilt);
+      ctx.scale(scale, scale);
+
+      // Piccola ombra verde foresta alla base del ciuffo
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.ellipse(0, 5.5, 11.5, 4.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Silhouette a 3 lame appuntite a ventaglio (iconico ciuffo Brawl Stars)
+      const midH = variant === 1 ? -13.5 : -12;
+      const leftX = variant === 2 ? -12.5 : -11;
+      const rightX = variant === 0 ? 12.5 : 11;
+
+      ctx.fillStyle = '#a3e635';
+      ctx.strokeStyle = '#14532d';
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-7.5, 4.5);
+      // Lama sinistra
+      ctx.quadraticCurveTo(-10, -2, leftX, -8.5);
+      ctx.quadraticCurveTo(-5.5, -5.5, -3.2, -1.2);
+      // Lama centrale alta
+      ctx.quadraticCurveTo(-1.8, -8, 0.6, midH);
+      ctx.quadraticCurveTo(2.6, -7.5, 3.4, -1.2);
+      // Lama destra
+      ctx.quadraticCurveTo(6.5, -6, rightX, -8);
+      ctx.quadraticCurveTo(9.8, -1.5, 7.5, 4.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Riflesso interno giallo-lime brillante sulle punte delle lame
+      ctx.fillStyle = '#bef264';
+      ctx.beginPath();
+      ctx.moveTo(-4.8, 3);
+      ctx.lineTo(leftX * 0.72, -6.2);
+      ctx.lineTo(-2.1, 0.5);
+      ctx.lineTo(0.5, midH * 0.78);
+      ctx.lineTo(2.3, 0.5);
+      ctx.lineTo(rightX * 0.72, -5.8);
+      ctx.lineTo(4.8, 3);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // Layer inferiore del cluster di cespugli Brawl Stars: ombra morbida, contorno #090d1a e parete frontale 2.5D con steli
+    function drawArenaBushesBase(ctx) {
+      const wallH = 12;
+      const cornerR = 13;
+
+      for (const bg of BUSH_GRAPHICS) {
+        const b = bg.bush;
+        ctx.save();
+
+        // 1. Ombra morbida a terra sotto l'intero blocco modulare
+        ctx.fillStyle = 'rgba(9, 13, 26, 0.28)';
+        ctx.beginPath();
+        ctx.roundRect(b.x + 4, b.y + 8, b.w + 2, b.h + wallH + 2, cornerR + 2);
+        ctx.fill();
+
+        // 2. Contorno esterno netto e spesso (#090d1a) attorno alla sagoma 2.5D del cluster
+        ctx.fillStyle = '#090d1a';
+        ctx.beginPath();
+        ctx.roundRect(b.x - 4, b.y - 4, b.w + 8, b.h + wallH + 8, cornerR + 3);
+        ctx.fill();
+        // Lobi perimetrali di contorno per fondere le piastrelle con un profilo morbido a cuscinetti
+        for (const tl of bg.tiles) {
+          if (tl.isTopRow || tl.isBottomRow || tl.isLeftCol || tl.isRightCol) {
+            ctx.beginPath();
+            ctx.roundRect(tl.tx - 4.5, tl.ty - 4.5, tl.tw + 9, tl.th + (tl.isBottomRow ? wallH : 0) + 9, 14);
+            ctx.fill();
+          }
+        }
+
+        // 3. Parete frontale inferiore 3D verde foresta (#166534 / #15803d)
+        ctx.fillStyle = '#166534';
+        ctx.beginPath();
+        ctx.roundRect(b.x, b.y + 4, b.w, b.h + wallH - 4, cornerR);
+        ctx.fill();
+
+        for (const tl of bg.tiles) {
+          if (tl.isBottomRow) {
+            ctx.fillStyle = '#15803d';
+            ctx.beginPath();
+            ctx.roundRect(tl.tx + 1, tl.ty + tl.th - 6, tl.tw - 2, wallH + 6, [0, 0, 11, 11]);
+            ctx.fill();
+
+            // Fascia scura alla radice e tacche verticali che simulano gli steli fitti alla base
+            const baseBottom = tl.ty + tl.th + wallH;
+            ctx.fillStyle = '#14532d';
+            ctx.beginPath();
+            ctx.roundRect(tl.tx + 2, baseBottom - 5, tl.tw - 4, 5, [0, 0, 9, 9]);
+            ctx.fill();
+
+            ctx.strokeStyle = '#090d1a';
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = 'round';
+            for (let sx = tl.tx + 9; sx <= tl.tx + tl.tw - 8; sx += 8) {
+              ctx.beginPath();
+              ctx.moveTo(sx, baseBottom - 1);
+              ctx.lineTo(sx, baseBottom - 8);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // 4. Fondo interno verde medio su cui poggiano i piedi degli Herobot
+        ctx.fillStyle = '#16a34a';
+        ctx.beginPath();
+        ctx.roundRect(b.x, b.y, b.w, b.h, cornerR);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    // Layer superiore della chioma Brawl Stars: cuscinetti modulari fusi + iconici ciuffi a 3 lame con "pop" elastico
+    function drawArenaBushesCanopy(ctx, bs) {
+      const nowSec = performance.now() * 0.001;
+      const cornerR = 13;
+
+      for (const bg of BUSH_GRAPHICS) {
+        const b = bg.bush;
+
+        ctx.save();
+        ctx.globalAlpha = clamp(bg.alpha, 0.42, 0.98);
+
+        // Base unificata della chioma superiore verde brillante (#22c55e) con bordino illuminato (#86efac)
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.roundRect(b.x, b.y - 2, b.w, b.h, cornerR);
+        ctx.fill();
+
+        ctx.strokeStyle = '#86efac';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.roundRect(b.x + 1.5, b.y - 0.5, b.w - 3, b.h - 3, cornerR - 1);
+        ctx.stroke();
+
+        // Piastrelle/cuscinetti ~42px fusi tra loro + ciuffi d'erba a 3 lame sopra ogni modulo
+        for (const tl of bg.tiles) {
+          const pop = tl.stepPop || 0;
+          const sway = Math.sin(nowSec * 2.3 + tl.phase) * 0.045 + Math.sin(nowSec * 16 + tl.phase) * 0.14 * pop;
+          const compressScale = 1 - pop * 0.13;
+          const popOffsetY = pop * 2.5;
+
+          ctx.save();
+          ctx.translate(tl.cx, tl.cy - 2 + popOffsetY);
+          ctx.scale(1 + pop * 0.06, compressScale);
+
+          const hw = tl.tw * 0.5;
+          const hh = tl.th * 0.5;
+
+          // Cuscinetto morbido verde brillante della singola piastrella
+          ctx.fillStyle = '#22c55e';
+          ctx.beginPath();
+          ctx.roundRect(-hw - 1.5, -hh - 1.5, tl.tw + 3, tl.th + 3, 12);
+          ctx.fill();
+
+          // Lobo superiore lime acceso (#4ade80) tipico dei blocchi d'erba Brawl Stars
+          ctx.fillStyle = '#4ade80';
+          ctx.beginPath();
+          ctx.roundRect(-hw + 3.5, -hh + 2.5, tl.tw - 7, tl.th - 9, 10);
+          ctx.fill();
+
+          // Lunetta superiore illuminata (#86efac) sul cuscinetto
+          ctx.fillStyle = '#86efac';
+          ctx.beginPath();
+          ctx.roundRect(-hw + 6, -hh + 4, tl.tw - 12, 5.5, 4);
+          ctx.fill();
+
+          // Piccola ombreggiatura morbida di giunzione inferiore tra le righe di piastrelle
+          if (!tl.isBottomRow) {
+            ctx.fillStyle = 'rgba(21, 128, 61, 0.38)';
+            ctx.beginPath();
+            ctx.roundRect(-hw + 5, hh - 3.5, tl.tw - 10, 4, 2);
+            ctx.fill();
+          }
+
+          // Ciuffo d'erba Brawl Stars a V / 3 lame appuntite centrato sulla piastrella
+          drawBrawlTuft(
+            ctx,
+            0,
+            1.5,
+            0.96 - pop * 0.08,
+            tl.tuftTilt + sway,
+            tl.tuftVariant
+          );
+
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
     }
 
     function drawArenaScene(ctx, bs) {
@@ -4505,6 +5015,9 @@
         drawBase(bs.ctf.bases.red, 'red');
       }
 
+      // Zone d'erba alta (base sotto gli Herobot)
+      drawArenaBushesBase(ctx);
+
       // Ostacoli 2.5D stile Brawl Stars
       for (const w of ARENA_WALLS) {
         ctx.fillStyle = 'rgba(9, 13, 26, 0.25)';
@@ -4550,6 +5063,14 @@
       if (bs.ctf) {
         if (bs.ctf.flags.blue.carrier === null) drawGroundFlag(ctx, bs.ctf.flags.blue);
         if (bs.ctf.flags.red.carrier === null) drawGroundFlag(ctx, bs.ctf.flags.red);
+      }
+
+      // Chioma superiore dell'erba alta (effetto immersione nell'erba)
+      drawArenaBushesCanopy(ctx, bs);
+
+      // Barre della vita, numeri HP, indicatore cura "+HP" e bandierine CTF disegnati SOPRA i cespugli
+      for (const f of bs.fighters) {
+        drawFighterOverheadHud(ctx, f);
       }
 
       // Esplosioni / Distruzione Herobot
@@ -4628,7 +5149,7 @@
 
       // Frecce rosse ai bordi per nemici fuori inquadratura
       for (const f of bs.fighters) {
-        if (f.team !== 'red' || f.hp <= 0 || f.stealthTimer > 0) continue;
+        if (f.team !== 'red' || f.hp <= 0 || isFighterHiddenFrom(f, 'blue')) continue;
         const sxPos = (f.x - bs.camX) * CAM_ZOOM;
         const syPos = (f.y - bs.camY) * CAM_ZOOM;
         if (sxPos < 10 || sxPos > VIEW_W - 10 || syPos < 10 || syPos > VIEW_H - 10) {
@@ -4654,10 +5175,10 @@
 
         // Frecce ai bordi per bandiera nemica e propria bandiera se rubata/caduta
         const flagIndicators = [];
-        if (ctf.flags.red.carrier !== bs.player) {
+        if (ctf.flags.red.carrier !== bs.player && !(ctf.flags.red.carrier && isFighterHiddenFrom(ctf.flags.red.carrier, 'blue'))) {
           flagIndicators.push({ flag: ctf.flags.red, color: '#facc15' });
         }
-        if (ctf.flags.blue.state !== 'home' && ctf.flags.blue.carrier !== bs.player) {
+        if (ctf.flags.blue.state !== 'home' && ctf.flags.blue.carrier !== bs.player && !(ctf.flags.blue.carrier && isFighterHiddenFrom(ctf.flags.blue.carrier, 'blue'))) {
           flagIndicators.push({ flag: ctf.flags.blue, color: '#38bdf8' });
         }
         for (const ind of flagIndicators) {
