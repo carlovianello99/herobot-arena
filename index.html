@@ -188,7 +188,7 @@
       margin: 0 auto;
       border: 4px solid #090d1a;
       border-radius: 18px;
-      background: linear-gradient(180deg, #e9d8a6 0%, #dfca8f 100%);
+      background: #e9d8a6;
       overflow: hidden;
       touch-action: none;
       box-shadow: 0 6px 0 #090d1a;
@@ -324,7 +324,9 @@
         <canvas id="lobbyPreviewCanvas" width="240" height="240" class="w-52 h-52 sm:w-60 sm:h-60 rounded-2xl bg-[#151c33] border-3 border-[#090d1a] my-2"></canvas>
 
         <h2 id="lobbyCharName" class="font-brawl text-3xl text-yellow-300 leading-none">HEROBOT BASE</h2>
-        <p id="lobbyCharDesc" class="text-xs text-slate-300 mt-1 mb-3"></p>
+        <p id="lobbyCharDesc" class="text-xs text-slate-300 mt-1 mb-2"></p>
+
+        <div id="lobbyCharLevelBox" class="w-full mb-2"></div>
 
         <div id="lobbyCharStats" class="w-full grid grid-cols-2 gap-2 mb-3 text-xs"></div>
 
@@ -404,7 +406,8 @@
             <div id="matchEndIcon" class="text-5xl mb-1">🏆</div>
             <h2 id="matchEndTitle" class="font-brawl text-4xl text-yellow-300">VITTORIA!</h2>
             <p id="matchEndSubtitle" class="text-xs text-slate-300 mt-1 mb-3"></p>
-            <div id="matchEndReward" class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-3 mb-4 font-brawl text-2xl text-yellow-300"></div>
+            <div id="matchEndReward" class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-3 mb-2.5 font-brawl text-2xl text-yellow-300"></div>
+            <div id="matchEndXp" class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-2.5 mb-4 text-xs"></div>
             <div class="grid grid-cols-2 gap-2">
               <button onclick="startMatch()" class="brawl-btn py-2 text-lg bg-emerald-500">🔄 RIVINCITA</button>
               <button onclick="switchView('lobby')" class="brawl-btn py-2 text-lg bg-sky-500">🏠 LOBBY</button>
@@ -420,7 +423,8 @@
       <div class="lg:col-span-5 brawl-card p-4 flex flex-col items-center">
         <h2 class="font-brawl text-2xl text-yellow-300 mb-1">ANTEPRIMA HEROBOT</h2>
         <canvas id="garagePreviewCanvas" width="240" height="240" class="w-52 h-52 sm:w-60 sm:h-60 rounded-2xl bg-[#151c33] border-3 border-[#090d1a] my-2"></canvas>
-        <div id="garageCharStats" class="w-full grid grid-cols-2 gap-2 my-2 text-xs"></div>
+        <div id="garageCharLevelBox" class="w-full mb-2"></div>
+        <div id="garageCharStats" class="w-full grid grid-cols-2 gap-2 my-1 text-xs"></div>
         <div class="w-full mt-2">
           <div class="text-xs font-black text-slate-300 mb-2 text-center">SCEGLI HEROBOT</div>
           <div id="garageCharList" class="grid grid-cols-3 gap-2"></div>
@@ -443,7 +447,7 @@
           <div>
             <div class="text-5xl mb-2">🎁</div>
             <h2 class="font-brawl text-3xl text-sky-300">PACCHETTO BASE</h2>
-            <p class="text-xs text-slate-300 mt-1">Contiene 1 pezzo casuale (nessun oggetto base di default!).<br><b>70% Comune • 25% Raro • 5% Epico</b></p>
+            <p class="text-xs text-slate-300 mt-1">Contiene 1 pezzo casuale (nessun oggetto base di default!).<br><b>68% Comune • 24% Raro • 6% Epico • 2% Leggendario</b></p>
           </div>
           <button onclick="openPack('base')" class="brawl-btn mt-4 w-full py-2.5 text-xl bg-sky-500">
             APRI PER 100 <svg class="coin-svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#facc15" stroke="#090d1a" stroke-width="3"/><circle cx="16" cy="16" r="9.5" fill="#eab308" stroke="#fef08a" stroke-width="2"/></svg>
@@ -456,7 +460,7 @@
           <div>
             <div class="text-5xl mb-2">💎</div>
             <h2 class="font-brawl text-3xl text-yellow-300">SUPER PACCHETTO</h2>
-            <p class="text-xs text-slate-300 mt-1">Alte probabilità di pezzi Rari ed Epici (doppioni cumulabili!).<br><b>25% Comune • 50% Raro • 25% Epico</b></p>
+            <p class="text-xs text-slate-300 mt-1">Alte probabilità di pezzi Rari, Epici e Leggendari (doppioni cumulabili!).<br><b>20% Comune • 45% Raro • 25% Epico • 10% Leggendario</b></p>
           </div>
           <button onclick="openPack('super')" class="brawl-btn mt-4 w-full py-2.5 text-xl bg-amber-500">
             APRI PER 250 <svg class="coin-svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#facc15" stroke="#090d1a" stroke-width="3"/><circle cx="16" cy="16" r="9.5" fill="#eab308" stroke="#fef08a" stroke-width="2"/></svg>
@@ -471,7 +475,7 @@
           <h3 class="font-brawl text-2xl text-yellow-300">IL TUO INVENTARIO (DOPPIONI CUMULABILI)</h3>
           <span class="text-xs font-bold text-slate-300">Con x2+ puoi montare un'arma su entrambe le braccia!</span>
         </div>
-        <div id="gachaInventorySummary" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
+        <div id="gachaInventorySummary" class="space-y-4"></div>
       </div>
     </section>
 
@@ -522,32 +526,37 @@
             <!-- Pannello Impostazioni Mobile -->
             <div id="settings-mobile-panel" class="hidden space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <p class="text-xs sm:text-sm text-slate-300"><b>Trascina</b> il joystick e i pulsanti per spostarli. Tocca un elemento per <b>ingrandirlo o rimpicciolirlo</b>.</p>
+                <p class="text-xs sm:text-sm text-slate-300"><b>Trascina</b> i controlli sull'arena. Tocca un elemento per regolarne <b>dimensione</b> e <b>opacità</b>.</p>
                 <button onclick="resetMobileLayout()" class="brawl-btn px-3 py-1.5 text-xs bg-rose-600">↺ RIPRISTINA LAYOUT</button>
               </div>
 
-              <!-- Controllo Dimensione Elemento Selezionato -->
-              <div class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-3 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <div class="text-center sm:text-left">
-                  <div class="text-[10px] font-black text-slate-400">ELEMENTO SELEZIONATO</div>
-                  <div id="mobileSelectedLabel" class="font-brawl text-xl text-sky-300">🕹️ JOYSTICK</div>
+              <!-- Controllo Dimensione e Trasparenza Elemento Selezionato -->
+              <div class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-3 space-y-2.5">
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-2">
+                  <div class="text-center sm:text-left">
+                    <div class="text-[10px] font-black text-slate-400">ELEMENTO SELEZIONATO</div>
+                    <div id="mobileSelectedLabel" class="font-brawl text-xl text-sky-300">🕹️ JOYSTICK</div>
+                  </div>
+                  <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
+                    <span class="text-[10px] font-black text-slate-300 w-16 text-right">DIMENS.</span>
+                    <button onclick="stepMobileScale(-0.1)" class="brawl-btn px-3 py-1 text-base bg-slate-700">−</button>
+                    <input id="mobileScaleSlider" type="range" min="0.6" max="1.6" step="0.05" value="1" oninput="setMobileControlScale(parseFloat(this.value))" class="w-28 sm:w-36 accent-yellow-400 cursor-pointer" />
+                    <button onclick="stepMobileScale(0.1)" class="brawl-btn px-3 py-1 text-base bg-slate-700">+</button>
+                    <span id="mobileScaleValue" class="font-brawl text-yellow-300 text-base w-11 text-right">100%</span>
+                  </div>
                 </div>
-                <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
-                  <button onclick="stepMobileScale(-0.1)" class="brawl-btn px-3 py-1 text-base bg-slate-700">−</button>
-                  <input id="mobileScaleSlider" type="range" min="0.6" max="1.6" step="0.05" value="1" oninput="setMobileControlScale(parseFloat(this.value))" class="w-32 sm:w-40 accent-yellow-400 cursor-pointer" />
-                  <button onclick="stepMobileScale(0.1)" class="brawl-btn px-3 py-1 text-base bg-slate-700">+</button>
-                  <span id="mobileScaleValue" class="font-brawl text-yellow-300 text-base w-12 text-right">100%</span>
+                <div class="flex items-center justify-center sm:justify-end gap-2">
+                  <span class="text-[10px] font-black text-slate-300 w-16 text-right">OPACITÀ</span>
+                  <button onclick="stepMobileOpacity(-0.1)" class="brawl-btn px-3 py-1 text-base bg-slate-700">−</button>
+                  <input id="mobileOpacitySlider" type="range" min="0.2" max="1" step="0.05" value="0.9" oninput="setMobileControlOpacity(parseFloat(this.value))" class="w-28 sm:w-36 accent-sky-400 cursor-pointer" />
+                  <button onclick="stepMobileOpacity(0.1)" class="brawl-btn px-3 py-1 text-base bg-slate-700">+</button>
+                  <span id="mobileOpacityValue" class="font-brawl text-sky-300 text-base w-11 text-right">90%</span>
                 </div>
               </div>
 
-              <!-- Area Editor Drag & Drop -->
+              <!-- Area Editor Drag & Drop (Anteprima fedele alla partita) -->
               <div id="mobileLayoutEditor">
-                <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
-                  <div class="text-center opacity-35">
-                    <div class="font-brawl text-2xl text-[#090d1a]">ANTEPRIMA ARENA</div>
-                    <div class="text-xs font-black text-[#090d1a]">Trascina i controlli qui</div>
-                  </div>
-                </div>
+                <canvas id="mobileEditorBgCanvas" width="480" height="800" class="absolute inset-0 w-full h-full block pointer-events-none"></canvas>
               </div>
             </div>
           </div>
@@ -975,6 +984,8 @@
     // =========================================================================
     // 2. DATI DI GIOCO (HEROBOT, PEZZI, RARITÀ, SFIDE, DIFFICOLTÀ, COMANDI)
     // =========================================================================
+    const MAX_CHAR_LEVEL = 10;
+
     const CHARACTERS = {
       brawler: {
         id: 'brawler',
@@ -985,6 +996,7 @@
         hpRating: 3,
         speedRating: 3,
         dmgMult: 1.0,
+        defaultSuper: 'superlaser',
         color: '#3b82f6',
         accent: '#60a5fa'
       },
@@ -997,6 +1009,7 @@
         hpRating: 2,
         speedRating: 5,
         dmgMult: 1.0,
+        defaultSuper: 'overclock',
         color: '#10b981',
         accent: '#34d399'
       },
@@ -1009,6 +1022,7 @@
         hpRating: 5,
         speedRating: 2,
         dmgMult: 1.0,
+        defaultSuper: 'shockwave',
         color: '#f59e0b',
         accent: '#fbbf24'
       }
@@ -1231,13 +1245,13 @@
         duration: 3.0
       },
 
-      // --- CHIP OVERRIDE ---
+      // --- CHIP OVERRIDE (TUTTI LEGGENDARI, OTTENIBILI NEI PACCHETTI) ---
       superlaser: {
         id: 'superlaser',
         name: 'Super Laser',
         slot: 'override',
-        rarity: 'common',
-        isDefault: true,
+        rarity: 'legendary',
+        isDefault: false,
         icon: '⚡',
         color: '#38bdf8',
         desc: 'Raggio energetico perforante ad altissimo danno.',
@@ -1248,7 +1262,7 @@
         id: 'shockwave',
         name: 'Onda d\'Urto',
         slot: 'override',
-        rarity: 'common',
+        rarity: 'legendary',
         isDefault: false,
         icon: '🌀',
         color: '#2dd4bf',
@@ -1261,7 +1275,7 @@
         id: 'missiles',
         name: 'Pioggia di Missili',
         slot: 'override',
-        rarity: 'rare',
+        rarity: 'legendary',
         isDefault: false,
         icon: '🎯',
         color: '#f97316',
@@ -1274,7 +1288,7 @@
         id: 'overclock',
         name: 'Overclock',
         slot: 'override',
-        rarity: 'epic',
+        rarity: 'legendary',
         isDefault: false,
         icon: '🌟',
         color: '#facc15',
@@ -1287,7 +1301,8 @@
     const RARITY_STYLES = {
       common: { label: 'COMUNE', bg: 'bg-slate-600', text: 'text-slate-200' },
       rare: { label: 'RARO', bg: 'bg-sky-600', text: 'text-sky-200' },
-      epic: { label: 'EPICO', bg: 'bg-purple-600', text: 'text-purple-200' }
+      epic: { label: 'EPICO', bg: 'bg-purple-600', text: 'text-purple-200' },
+      legendary: { label: 'LEGGENDARIO', bg: 'bg-amber-500', text: 'text-amber-300' }
     };
 
     const CHALLENGES = [
@@ -1357,13 +1372,16 @@
       { key: 'override', label: 'Chip Override', icon: '⚡' }
     ];
 
+    // Posizioni default Mobile:
+    // Joystick a sinistra, Nucleo a destra;
+    // Gambe ore 9, Braccio SX ore 10.5, Braccio DX ore 12, Super in colonna sopra Nucleo e Braccio DX
     const DEFAULT_MOBILE_LAYOUT = {
-      joystick: { x: 22, y: 84, scale: 1.0 },
-      leftArm: { x: 69, y: 86, scale: 1.0 },
-      rightArm: { x: 86, y: 80, scale: 1.0 },
-      legs: { x: 86, y: 67, scale: 0.92 },
-      core: { x: 69, y: 73, scale: 0.92 },
-      override: { x: 86, y: 54, scale: 0.96 }
+      joystick: { x: 22, y: 86, scale: 1.0, opacity: 0.9 },
+      core: { x: 84, y: 86, scale: 0.92, opacity: 0.9 },
+      legs: { x: 63, y: 86, scale: 0.92, opacity: 0.9 },
+      leftArm: { x: 69, y: 77, scale: 0.96, opacity: 0.9 },
+      rightArm: { x: 84, y: 73.5, scale: 0.96, opacity: 0.9 },
+      override: { x: 84, y: 61, scale: 0.96, opacity: 0.9 }
     };
 
     const MOBILE_CONTROL_META = {
@@ -1378,14 +1396,123 @@
     function cloneDefaultMobileLayout() {
       const out = {};
       for (const [k, v] of Object.entries(DEFAULT_MOBILE_LAYOUT)) {
-        out[k] = { x: v.x, y: v.y, scale: v.scale };
+        out[k] = { x: v.x, y: v.y, scale: v.scale, opacity: v.opacity };
       }
       return out;
     }
 
+    function detectDeviceControlMode() {
+      try {
+        const ua = navigator.userAgent || '';
+        const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+        const isIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+        const coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        const noHover = window.matchMedia && window.matchMedia('(hover: none)').matches;
+        if (isMobileUA || isIPadOS || (coarsePointer && noHover)) {
+          return 'mobile';
+        }
+      } catch (_) {}
+      return 'pc';
+    }
+
     // =========================================================================
-    // 3. STATO DI GIOCO (PROGRESSIONE NORMALE + SALVATAGGIO ONLINE)
+    // 3. STATO DI GIOCO, LIVELLI HEROBOT & SALVATAGGIO ONLINE
     // =========================================================================
+    let manualControlModeOverride = false;
+
+    function createInitialCharProgress() {
+      const progress = {};
+      for (const id of Object.keys(CHARACTERS)) {
+        progress[id] = { level: 1, xp: 0 };
+      }
+      return progress;
+    }
+
+    function createInitialCharOverrides() {
+      const overrides = {};
+      for (const id of Object.keys(CHARACTERS)) {
+        overrides[id] = null;
+      }
+      return overrides;
+    }
+
+    function getXpForNextLevel(level) {
+      return 60 + (level - 1) * 35;
+    }
+
+    function getCharProgress(charId) {
+      if (!state.charProgress) state.charProgress = createInitialCharProgress();
+      if (!state.charProgress[charId]) state.charProgress[charId] = { level: 1, xp: 0 };
+      return state.charProgress[charId];
+    }
+
+    function getEffectiveOverride(charId) {
+      const ch = CHARACTERS[charId] || CHARACTERS.brawler;
+      const prog = getCharProgress(charId);
+      if (prog.level >= MAX_CHAR_LEVEL) {
+        const customOv = state.charOverrides ? state.charOverrides[charId] : null;
+        if (customOv && ITEMS[customOv]?.slot === 'override' && (state.inventory[customOv] || 0) > 0) {
+          return customOv;
+        }
+      }
+      return ch.defaultSuper;
+    }
+
+    function isCustomOverrideActive(charId) {
+      const prog = getCharProgress(charId);
+      if (prog.level < MAX_CHAR_LEVEL) return false;
+      const customOv = state.charOverrides ? state.charOverrides[charId] : null;
+      return !!(customOv && ITEMS[customOv]?.slot === 'override' && (state.inventory[customOv] || 0) > 0);
+    }
+
+    function addCharXp(charId, amount) {
+      const prog = getCharProgress(charId);
+      const startLevel = prog.level;
+      if (prog.level >= MAX_CHAR_LEVEL) {
+        prog.xp = 0;
+        return { gained: 0, startLevel, newLevel: MAX_CHAR_LEVEL, leveledUp: false, unlockedOverride: false };
+      }
+      prog.xp += amount;
+      while (prog.level < MAX_CHAR_LEVEL) {
+        const needed = getXpForNextLevel(prog.level);
+        if (prog.xp >= needed) {
+          prog.xp -= needed;
+          prog.level += 1;
+        } else {
+          break;
+        }
+      }
+      if (prog.level >= MAX_CHAR_LEVEL) {
+        prog.level = MAX_CHAR_LEVEL;
+        prog.xp = 0;
+      }
+      return {
+        gained: amount,
+        startLevel,
+        newLevel: prog.level,
+        leveledUp: prog.level > startLevel,
+        unlockedOverride: startLevel < MAX_CHAR_LEVEL && prog.level >= MAX_CHAR_LEVEL
+      };
+    }
+
+    function renderCharLevelHtml(charId) {
+      const prog = getCharProgress(charId);
+      const isMax = prog.level >= MAX_CHAR_LEVEL;
+      const needed = getXpForNextLevel(prog.level);
+      const pct = isMax ? 100 : clamp(Math.round((prog.xp / needed) * 100), 0, 100);
+      return `
+        <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-3 py-2 text-left">
+          <div class="flex items-center justify-between text-[11px] font-black mb-1">
+            <span class="text-yellow-300">⭐ LIVELLO ${prog.level} / ${MAX_CHAR_LEVEL}</span>
+            <span class="${isMax ? 'text-amber-300' : 'text-slate-300'}">${isMax ? 'MAX • OVERRIDE SBLOCCATO' : `${prog.xp} / ${needed} XP`}</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full border-2 border-[#090d1a] overflow-hidden">
+            <div class="h-full ${isMax ? 'bg-amber-400' : 'bg-sky-400'}" style="width:${pct}%"></div>
+          </div>
+        </div>
+      `;
+    }
+
     function createInitialState() {
       const inventory = {};
       for (const item of Object.values(ITEMS)) {
@@ -1402,6 +1529,8 @@
         unlockedChars: ['brawler'],
         claimedChallenges: [],
         inventory,
+        charProgress: createInitialCharProgress(),
+        charOverrides: createInitialCharOverrides(),
         loadout: {
           leftArm: 'blaster',
           rightArm: 'blaster',
@@ -1410,7 +1539,7 @@
           override: 'superlaser'
         },
         keybinds: { ...DEFAULT_KEYBINDS },
-        controlMode: 'pc',
+        controlMode: detectDeviceControlMode(),
         mobileLayout: cloneDefaultMobileLayout()
       };
     }
@@ -1432,6 +1561,28 @@
         ? Array.from(new Set(['brawler', ...saved.unlockedChars.filter(c => CHARACTERS[c])]))
         : base.unlockedChars;
 
+      const mergedCharProgress = createInitialCharProgress();
+      if (saved.charProgress && typeof saved.charProgress === 'object') {
+        for (const id of Object.keys(CHARACTERS)) {
+          const cp = saved.charProgress[id];
+          if (cp && typeof cp === 'object') {
+            const lvl = clamp(Math.floor(Number(cp.level) || 1), 1, MAX_CHAR_LEVEL);
+            const xp = lvl >= MAX_CHAR_LEVEL ? 0 : Math.max(0, Math.floor(Number(cp.xp) || 0));
+            mergedCharProgress[id] = { level: lvl, xp };
+          }
+        }
+      }
+
+      const mergedCharOverrides = createInitialCharOverrides();
+      if (saved.charOverrides && typeof saved.charOverrides === 'object') {
+        for (const id of Object.keys(CHARACTERS)) {
+          const ov = saved.charOverrides[id];
+          if (ov && ITEMS[ov]?.slot === 'override' && (mergedInventory[ov] || 0) > 0) {
+            mergedCharOverrides[id] = ov;
+          }
+        }
+      }
+
       const mergedLoadout = { ...base.loadout };
       if (saved.loadout && typeof saved.loadout === 'object') {
         if (ITEMS[saved.loadout.leftArm]?.slot === 'arm' && (mergedInventory[saved.loadout.leftArm] || 0) > 0) {
@@ -1448,9 +1599,6 @@
         if (ITEMS[saved.loadout.core]?.slot === 'core' && (mergedInventory[saved.loadout.core] || 0) > 0) {
           mergedLoadout.core = saved.loadout.core;
         }
-        if (ITEMS[saved.loadout.override]?.slot === 'override' && (mergedInventory[saved.loadout.override] || 0) > 0) {
-          mergedLoadout.override = saved.loadout.override;
-        }
       }
 
       const mergedMobileLayout = cloneDefaultMobileLayout();
@@ -1461,7 +1609,8 @@
             mergedMobileLayout[key] = {
               x: clamp(item.x, 6, 94),
               y: clamp(item.y, 10, 94),
-              scale: typeof item.scale === 'number' ? clamp(item.scale, 0.6, 1.6) : 1.0
+              scale: typeof item.scale === 'number' ? clamp(item.scale, 0.6, 1.6) : 1.0,
+              opacity: typeof item.opacity === 'number' ? clamp(item.opacity, 0.2, 1.0) : 0.9
             };
           }
         }
@@ -1478,9 +1627,11 @@
         unlockedChars,
         claimedChallenges: Array.isArray(saved.claimedChallenges) ? saved.claimedChallenges : [],
         inventory: mergedInventory,
+        charProgress: mergedCharProgress,
+        charOverrides: mergedCharOverrides,
         loadout: mergedLoadout,
         keybinds: { ...DEFAULT_KEYBINDS, ...(saved.keybinds || {}) },
-        controlMode: saved.controlMode === 'mobile' ? 'mobile' : 'pc',
+        controlMode: (manualControlModeOverride && typeof state !== 'undefined') ? state.controlMode : detectDeviceControlMode(),
         mobileLayout: mergedMobileLayout
       };
     }
@@ -1490,6 +1641,7 @@
     let selectedDifficulty = 'normal';
     let selectedBattleMode = '1v1';
     let selectedGarageSlot = 'leftArm';
+    let battlePaused = false;
 
     function saveState() {
       if (window.CloudStorage) {
@@ -1563,11 +1715,16 @@
         return;
       }
 
-      // Evita interferenze se l'utente sta scrivendo nel modal di login
       if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
 
       if (currentView === 'battle') {
-        if (battleState && battleState.paused) return;
+        if (e.code === 'Escape' && battleState && !battleState.ended) {
+          e.preventDefault();
+          if (battlePaused) resumeBattleFromPause();
+          else openBattlePauseModal();
+          return;
+        }
+        if (battlePaused) return;
         if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
           e.preventDefault();
         }
@@ -1591,8 +1748,8 @@
         assignKeybind(`Mouse${e.button}`);
         return;
       }
-      if (currentView === 'battle' && state.controlMode === 'pc') {
-        if (battleState && battleState.paused) return;
+      if (currentView === 'battle' && !battlePaused && state.controlMode === 'pc') {
+        if (e.target && e.target.closest('button')) return;
         const code = `Mouse${e.button}`;
         const firstPress = !activeInputs.has(code);
         activeInputs.add(code);
@@ -1871,6 +2028,7 @@
 
       const ch = CHARACTERS[state.selectedChar] || CHARACTERS.brawler;
       const lo = state.loadout;
+      const activeOverrideId = getEffectiveOverride(state.selectedChar);
 
       ctx.save();
       ctx.translate(w / 2, h / 2 + 4);
@@ -1888,16 +2046,16 @@
         ctx.fill(); ctx.stroke();
       }
 
-      // 2. Chip Override sulle spalle
-      const ovItem = ITEMS[lo.override] || ITEMS.superlaser;
+      // 2. Super / Chip Override sulle spalle
+      const ovItem = ITEMS[activeOverrideId] || ITEMS.superlaser;
       ctx.fillStyle = ovItem.color;
-      if (lo.override === 'superlaser') {
+      if (activeOverrideId === 'superlaser') {
         ctx.beginPath();
         ctx.roundRect(-24, -66, 48, 16, 7);
         ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#e0f2fe';
         ctx.beginPath(); ctx.arc(0, -58, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      } else if (lo.override === 'missiles') {
+      } else if (activeOverrideId === 'missiles') {
         [-30, 14].forEach(ox => {
           ctx.fillStyle = '#f97316';
           ctx.beginPath(); ctx.roundRect(ox, -58, 16, 22, 5); ctx.fill(); ctx.stroke();
@@ -1905,7 +2063,7 @@
           ctx.beginPath(); ctx.arc(ox + 8, -51, 3.5, 0, Math.PI * 2); ctx.fill();
           ctx.beginPath(); ctx.arc(ox + 8, -42, 3.5, 0, Math.PI * 2); ctx.fill();
         });
-      } else if (lo.override === 'shockwave') {
+      } else if (activeOverrideId === 'shockwave') {
         ctx.beginPath(); ctx.arc(-28, -48, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.beginPath(); ctx.arc(28, -48, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       } else {
@@ -1995,7 +2153,6 @@
       if (coinsEl) coinsEl.textContent = state.coins;
       if (winsEl) winsEl.textContent = state.wins;
 
-      // Badge Sfide completate da riscuotere
       const claimable = CHALLENGES.filter(c => c.getVal(state) >= c.target && !state.claimedChallenges.includes(c.id)).length;
       const badge = document.getElementById('challengesBadge');
       if (badge) {
@@ -2008,34 +2165,34 @@
       }
     }
 
-    function mountSettingsContent(targetId) {
-      const content = document.getElementById('settingsSharedContent');
+    function mountSettingsInto(targetId) {
+      const shared = document.getElementById('settingsSharedContent');
       const target = document.getElementById(targetId);
-      if (content && target && content.parentElement !== target) {
-        target.appendChild(content);
+      if (shared && target && shared.parentElement !== target) {
+        target.appendChild(shared);
       }
     }
 
     function switchView(view) {
       if (currentView === 'battle' && view !== 'battle') {
         stopBattleLoop();
+        battlePaused = false;
+        const pauseModal = document.getElementById('battlePauseModal');
+        if (pauseModal) pauseModal.classList.add('hidden');
+        mountSettingsInto('settingsPageMount');
       }
       listeningAction = null;
-      const pauseModal = document.getElementById('battlePauseModal');
-      if (pauseModal) pauseModal.classList.add('hidden');
-
       currentView = view;
 
-      // Nascondi header e padding extra in partita per schermata pulita
+      const isBattle = view === 'battle';
       const header = document.getElementById('mainHeader');
-      const mainEl = document.getElementById('mainContainer');
-      if (header) header.classList.toggle('hidden', view === 'battle');
-      if (mainEl) {
-        if (view === 'battle') {
-          mainEl.className = 'flex-1 w-full';
-        } else {
-          mainEl.className = 'flex-1 w-full max-w-5xl mx-auto p-3 sm:p-4';
-        }
+      const mainContainer = document.getElementById('mainContainer');
+      if (header) header.classList.toggle('hidden', isBattle);
+      if (mainContainer) {
+        mainContainer.classList.toggle('max-w-5xl', !isBattle);
+        mainContainer.classList.toggle('p-3', !isBattle);
+        mainContainer.classList.toggle('sm:p-4', !isBattle);
+        mainContainer.classList.toggle('p-0', isBattle);
       }
 
       ['lobby', 'battle', 'garage', 'gacha', 'challenges', 'settings'].forEach(v => {
@@ -2053,7 +2210,7 @@
       if (view === 'gacha') renderGacha();
       if (view === 'challenges') renderChallenges();
       if (view === 'settings') {
-        mountSettingsContent('settingsPageMount');
+        mountSettingsInto('settingsPageMount');
         renderSettings();
       }
       updateHud();
@@ -2088,14 +2245,20 @@
       document.getElementById('lobbyCharName').textContent = ch.name.toUpperCase();
       document.getElementById('lobbyCharDesc').textContent = ch.desc;
 
+      const lobbyLvlEl = document.getElementById('lobbyCharLevelBox');
+      if (lobbyLvlEl) lobbyLvlEl.innerHTML = renderCharLevelHtml(ch.id);
+
       document.getElementById('lobbyCharStats').innerHTML = renderCharStatsHtml(ch);
+
+      const effOvId = getEffectiveOverride(ch.id);
+      const ovLabel = isCustomOverrideActive(ch.id) ? 'CHIP OVERRIDE' : 'SUPER PERSONALE';
 
       const slots = [
         { label: 'BRACCIO SX', item: ITEMS[state.loadout.leftArm] },
         { label: 'BRACCIO DX', item: ITEMS[state.loadout.rightArm] },
         { label: 'GAMBE', item: ITEMS[state.loadout.legs] },
         { label: 'NUCLEO', item: ITEMS[state.loadout.core] },
-        { label: 'CHIP OVERRIDE', item: ITEMS[state.loadout.override] }
+        { label: ovLabel, item: ITEMS[effOvId] }
       ];
 
       document.getElementById('lobbyBuildSummary').innerHTML = slots.map((s, idx) => `
@@ -2153,10 +2316,33 @@
     }
 
     function equipItem(slotKey, itemId) {
+      if (slotKey === 'override') {
+        const prog = getCharProgress(state.selectedChar);
+        if (prog.level < MAX_CHAR_LEVEL) {
+          showToast(`🔒 Porta questo Herobot al <b>Livello ${MAX_CHAR_LEVEL}</b> per sbloccare il Chip Override!`);
+          playSound('lose');
+          return;
+        }
+        if (itemId === null) {
+          state.charOverrides[state.selectedChar] = null;
+          saveState();
+          playSound('click');
+          renderGarage();
+          showToast('⚡ Ripristinata la Super Personale!');
+          return;
+        }
+        const qty = state.inventory[itemId] || 0;
+        if (qty <= 0) return;
+        state.charOverrides[state.selectedChar] = itemId;
+        saveState();
+        playSound('click');
+        renderGarage();
+        return;
+      }
+
       const qty = state.inventory[itemId] || 0;
       if (qty <= 0) return;
 
-      // Regola braccio singolo: con x1 non puoi montarlo su entrambi i bracci
       if (slotKey === 'leftArm' && state.loadout.rightArm === itemId && qty < 2) {
         showToast(`⚠️ Hai solo <b>x1 ${ITEMS[itemId].name}</b> ed è già sul Braccio DX! Te ne servono almeno <b>x2</b>.`);
         playSound('lose');
@@ -2176,6 +2362,14 @@
 
     function renderGarage() {
       const activeChar = CHARACTERS[state.selectedChar] || CHARACTERS.brawler;
+      const activeProg = getCharProgress(activeChar.id);
+      const overrideUnlocked = activeProg.level >= MAX_CHAR_LEVEL;
+
+      const garageLvlEl = document.getElementById('garageCharLevelBox');
+      if (garageLvlEl) {
+        garageLvlEl.innerHTML = renderCharLevelHtml(activeChar.id);
+      }
+
       const garageStatsEl = document.getElementById('garageCharStats');
       if (garageStatsEl) {
         garageStatsEl.innerHTML = renderCharStatsHtml(activeChar);
@@ -2186,11 +2380,12 @@
       charList.innerHTML = Object.values(CHARACTERS).map(ch => {
         const unlocked = state.unlockedChars.includes(ch.id);
         const selected = state.selectedChar === ch.id;
+        const cp = getCharProgress(ch.id);
         return `
           <button onclick="selectChar('${ch.id}')" class="brawl-btn p-2 text-center ${selected ? 'bg-yellow-500 ring-3 ring-white' : (unlocked ? 'bg-[#243056]' : 'bg-slate-800 opacity-60')}">
             <div class="w-7 h-7 rounded-full mx-auto mb-1 border-2 border-[#090d1a]" style="background:${ch.color}"></div>
             <div class="text-xs leading-tight">${ch.name.replace('Herobot ', '')}</div>
-            <div class="text-[10px] font-sans font-bold text-slate-200">${unlocked ? (selected ? 'ATTIVO' : 'PRONTO') : '🔒'}</div>
+            <div class="text-[10px] font-sans font-bold text-slate-200">${unlocked ? `Lv. ${cp.level}` : '🔒'}</div>
           </button>
         `;
       }).join('');
@@ -2201,20 +2396,112 @@
         { key: 'rightArm', label: 'BR. DX', itemSlot: 'arm' },
         { key: 'legs', label: 'GAMBE', itemSlot: 'legs' },
         { key: 'core', label: 'NUCLEO', itemSlot: 'core' },
-        { key: 'override', label: 'OVERRIDE', itemSlot: 'override' }
+        { key: 'override', label: overrideUnlocked ? 'OVERRIDE' : '🔒 OVERRIDE', itemSlot: 'override' }
       ];
 
       document.getElementById('garageSlotTabs').innerHTML = slotDefs.map(s => `
-        <button onclick="selectGarageSlot('${s.key}')" class="brawl-btn py-1.5 px-2 text-sm ${selectedGarageSlot === s.key ? 'bg-sky-500 ring-2 ring-white' : 'bg-[#243056]'}">
+        <button onclick="selectGarageSlot('${s.key}')" class="brawl-btn py-1.5 px-2 text-sm ${selectedGarageSlot === s.key ? 'bg-sky-500 ring-2 ring-white' : (s.key === 'override' && !overrideUnlocked ? 'bg-slate-800 opacity-75' : 'bg-[#243056]')}">
           ${s.label}
         </button>
       `).join('');
 
-      // Lista oggetti filtrati per slot
+      const itemListEl = document.getElementById('garageItemList');
+
+      // Gestione dedicata slot Chip Override (bloccato fino al Livello 10)
+      if (selectedGarageSlot === 'override') {
+        const defaultSuperItem = ITEMS[activeChar.defaultSuper] || ITEMS.superlaser;
+
+        if (!overrideUnlocked) {
+          itemListEl.innerHTML = `
+            <div class="sm:col-span-2 bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-5 text-center space-y-3">
+              <div class="text-4xl">🔒</div>
+              <div class="font-brawl text-2xl text-amber-300 leading-none">SLOT CHIP OVERRIDE BLOCCATO</div>
+              <p class="text-xs text-slate-300 max-w-md mx-auto">
+                Porta <b>${activeChar.name}</b> al <b>Livello ${MAX_CHAR_LEVEL}</b> giocando in arena per sbloccare il Chip Override e sostituire la sua Super personale con un'altra Super leggendaria trovata nei pacchetti!
+              </p>
+              <div class="max-w-xs mx-auto">${renderCharLevelHtml(activeChar.id)}</div>
+              <div class="bg-[#1b2442] border-2 border-[#090d1a] rounded-xl p-3 max-w-sm mx-auto text-left">
+                <div class="text-[10px] font-black text-sky-300 mb-1">SUPER PERSONALE ATTIVA (DAL LIVELLO 1)</div>
+                <div class="flex items-center gap-2.5">
+                  <span class="text-2xl leading-none">${defaultSuperItem.icon}</span>
+                  <div>
+                    <div class="font-brawl text-lg text-white leading-none">${defaultSuperItem.name}</div>
+                    <p class="text-xs text-slate-300 mt-0.5">${defaultSuperItem.desc}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+          renderPreviewCanvas('garagePreviewCanvas');
+          return;
+        }
+
+        const customEquipped = isCustomOverrideActive(activeChar.id) ? state.charOverrides[activeChar.id] : null;
+        const ownedOverrides = Object.values(ITEMS).filter(it => it.slot === 'override' && (state.inventory[it.id] || 0) > 0);
+
+        const defaultCard = `
+          <div class="bg-[#151c33] border-3 border-sky-500/70 rounded-2xl p-3 flex flex-col justify-between gap-2">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-2xl leading-none">${defaultSuperItem.icon}</span>
+                  <div>
+                    <div class="font-brawl text-lg text-white leading-none">${defaultSuperItem.name}</div>
+                    <span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-black bg-sky-600 text-sky-100">SUPER PERSONALE</span>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-600 text-xs font-black text-sky-300">BASE</span>
+              </div>
+              <p class="text-xs text-slate-300 mt-2">${defaultSuperItem.desc}</p>
+            </div>
+            ${!customEquipped
+              ? `<div class="w-full py-1.5 text-center rounded-xl bg-sky-500/25 border-2 border-sky-400 font-brawl text-sm text-sky-300">✅ ATTIVA</div>`
+              : `<button onclick="equipItem('override', null)" class="brawl-btn w-full py-1.5 text-sm bg-sky-500">USA SUPER PERSONALE</button>`
+            }
+          </div>
+        `;
+
+        const ownedCards = ownedOverrides.map(it => {
+          const qty = state.inventory[it.id] || 0;
+          const rar = RARITY_STYLES[it.rarity] || RARITY_STYLES.legendary;
+          const isEquipped = customEquipped === it.id;
+          return `
+            <div class="bg-[#151c33] border-3 border-amber-400/70 rounded-2xl p-3 flex flex-col justify-between gap-2">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="text-2xl leading-none">${it.icon}</span>
+                    <div>
+                      <div class="font-brawl text-lg text-white leading-none">${it.name}</div>
+                      <span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-black ${rar.bg} text-[#090d1a]">${rar.label}</span>
+                    </div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-600 text-xs font-black text-yellow-300">x${qty}</span>
+                </div>
+                <p class="text-xs text-slate-300 mt-2">${it.desc}</p>
+              </div>
+              ${isEquipped
+                ? `<div class="w-full py-1.5 text-center rounded-xl bg-amber-500/25 border-2 border-amber-400 font-brawl text-sm text-amber-300">✅ EQUIPAGGIATO</div>`
+                : `<button onclick="equipItem('override', '${it.id}')" class="brawl-btn w-full py-1.5 text-sm bg-emerald-500">EQUIPAGGIA OVERRIDE</button>`
+              }
+            </div>
+          `;
+        }).join('');
+
+        const emptyNote = ownedOverrides.length === 0
+          ? `<div class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-3 flex items-center justify-center text-center text-xs text-slate-300">Apri i pacchetti per trovare altri <b>Chip Override Leggendari</b>!</div>`
+          : '';
+
+        itemListEl.innerHTML = defaultCard + ownedCards + emptyNote;
+        renderPreviewCanvas('garagePreviewCanvas');
+        return;
+      }
+
+      // Lista oggetti filtrati per slot (Braccia, Gambe, Nucleo)
       const activeDef = slotDefs.find(s => s.key === selectedGarageSlot) || slotDefs[0];
       const items = Object.values(ITEMS).filter(it => it.slot === activeDef.itemSlot && (state.inventory[it.id] || 0) > 0);
 
-      document.getElementById('garageItemList').innerHTML = items.map(it => {
+      itemListEl.innerHTML = items.map(it => {
         const qty = state.inventory[it.id] || 0;
         const rar = RARITY_STYLES[it.rarity] || RARITY_STYLES.common;
         const isEquipped = state.loadout[selectedGarageSlot] === it.id;
@@ -2267,16 +2554,17 @@
       const roll = Math.random();
       let rarity = 'common';
       if (packType === 'super') {
-        if (roll < 0.25) rarity = 'epic';
-        else if (roll < 0.75) rarity = 'rare';
+        if (roll < 0.10) rarity = 'legendary';
+        else if (roll < 0.35) rarity = 'epic';
+        else if (roll < 0.80) rarity = 'rare';
         else rarity = 'common';
       } else {
-        if (roll < 0.05) rarity = 'epic';
-        else if (roll < 0.30) rarity = 'rare';
+        if (roll < 0.02) rarity = 'legendary';
+        else if (roll < 0.08) rarity = 'epic';
+        else if (roll < 0.32) rarity = 'rare';
         else rarity = 'common';
       }
 
-      // Esclude gli oggetti base di default dal pool Gacha
       let pool = Object.values(ITEMS).filter(it => !it.isDefault && it.rarity === rarity);
       if (pool.length === 0) {
         pool = Object.values(ITEMS).filter(it => !it.isDefault);
@@ -2288,18 +2576,18 @@
 
       saveState();
       updateHud();
-      playSound(rarity === 'epic' ? 'super' : 'win');
+      playSound(rarity === 'legendary' || rarity === 'epic' ? 'super' : 'win');
 
-      const rar = RARITY_STYLES[found.rarity];
+      const rar = RARITY_STYLES[found.rarity] || RARITY_STYLES.common;
       const resBox = document.getElementById(`gachaResult-${packType}`);
       if (resBox) {
         resBox.classList.remove('hidden', 'animate-pop-in');
         void resBox.offsetWidth;
         resBox.classList.add('animate-pop-in');
         resBox.innerHTML = `
-          <div class="text-[11px] font-black ${rar.text} mb-1">HAI TROVATO UN PEZZO ${rar.label}!</div>
+          <div class="text-xs font-black ${rar.text} mb-1">HAI TROVATO UN PEZZO ${rar.label}!</div>
           <div class="text-4xl my-1">${found.icon}</div>
-          <div class="font-brawl text-2xl text-yellow-300 leading-none">${found.name}</div>
+          <div class="font-brawl text-2xl text-yellow-300">${found.name}</div>
           <p class="text-xs text-slate-300 mt-1">${found.desc}</p>
           <div class="mt-2 inline-block px-3 py-1 rounded-full bg-[#1b2442] border-2 border-[#090d1a] text-xs font-black text-sky-300">
             Ora ne possiedi: x${state.inventory[found.id]} ${prevQty > 0 ? '(Doppione accumulato!)' : '(Nuovo!)'}
@@ -2313,19 +2601,37 @@
     function renderGacha() {
       const sum = document.getElementById('gachaInventorySummary');
       if (!sum) return;
-      sum.innerHTML = Object.values(ITEMS).map(it => {
-        const qty = state.inventory[it.id] || 0;
-        const rar = RARITY_STYLES[it.rarity];
+
+      const categories = [
+        { slot: 'arm', title: '🔫 BRACCIA', color: 'text-sky-300' },
+        { slot: 'legs', title: '👟 GAMBE', color: 'text-emerald-300' },
+        { slot: 'core', title: '🛡️ NUCLEO', color: 'text-purple-300' },
+        { slot: 'override', title: '⚡ CHIP OVERRIDE', color: 'text-amber-300' }
+      ];
+
+      sum.innerHTML = categories.map(cat => {
+        const list = Object.values(ITEMS).filter(it => it.slot === cat.slot);
         return `
-          <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-2 flex items-center justify-between gap-1.5 ${qty === 0 ? 'opacity-45' : ''}">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <span class="text-lg leading-none">${it.icon}</span>
-              <div class="min-w-0">
-                <div class="text-xs font-extrabold text-white truncate">${it.name}</div>
-                <div class="text-[9px] font-black ${rar.text}">${rar.label}</div>
-              </div>
+          <div>
+            <h4 class="font-brawl text-lg ${cat.color} mb-1.5">${cat.title}</h4>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+              ${list.map(it => {
+                const qty = state.inventory[it.id] || 0;
+                const rar = RARITY_STYLES[it.rarity] || RARITY_STYLES.common;
+                return `
+                  <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-2 flex items-center justify-between gap-1.5 ${qty === 0 ? 'opacity-45' : ''}">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="text-lg leading-none">${it.icon}</span>
+                      <div class="min-w-0">
+                        <div class="text-xs font-extrabold text-white truncate">${it.name}</div>
+                        <div class="text-[9px] font-black ${rar.text}">${rar.label}</div>
+                      </div>
+                    </div>
+                    <span class="text-xs font-black text-yellow-300 shrink-0">x${qty}</span>
+                  </div>
+                `;
+              }).join('')}
             </div>
-            <span class="text-xs font-black text-yellow-300 shrink-0">x${qty}</span>
           </div>
         `;
       }).join('');
@@ -2385,52 +2691,45 @@
     }
 
     // =========================================================================
-    // 7. IMPOSTAZIONI (PC & EDITOR MOBILE TOUCH + PAUSA IN PARTITA)
+    // 7. IMPOSTAZIONI (PC, EDITOR MOBILE TOUCH & PAUSA IN PARTITA)
     // =========================================================================
     function openBattlePauseModal() {
-      if (!battleState || battleState.ended) return;
-      battleState.paused = true;
+      if (currentView !== 'battle' || !battleState || battleState.ended) return;
+      battlePaused = true;
       activeInputs.clear();
       mobileActions.clear();
       mobileMove.x = 0;
       mobileMove.y = 0;
-      listeningAction = null;
-
-      mountSettingsContent('pauseSettingsMount');
+      mountSettingsInto('pauseSettingsMount');
       const modal = document.getElementById('battlePauseModal');
       if (modal) modal.classList.remove('hidden');
       renderSettings();
-      playSound('click');
     }
 
     function resumeBattleFromPause() {
+      battlePaused = false;
       listeningAction = null;
       const modal = document.getElementById('battlePauseModal');
       if (modal) modal.classList.add('hidden');
-      mountSettingsContent('settingsPageMount');
-
-      if (battleState && !battleState.ended) {
+      mountSettingsInto('settingsPageMount');
+      if (battleState) {
         setupMobileBattleControls(battleState.player);
-        lastFrameTime = performance.now();
-        battleState.paused = false;
       }
-      playSound('click');
+      lastFrameTime = performance.now();
     }
 
     function setControlMode(mode) {
       if (mode !== 'pc' && mode !== 'mobile') return;
+      manualControlModeOverride = true;
       state.controlMode = mode;
       listeningAction = null;
       saveState();
       playSound('click');
       renderSettings();
+      if (currentView === 'battle' && battleState) {
+        setupMobileBattleControls(battleState.player);
+      }
       showToast(mode === 'mobile' ? '📱 Modalità Mobile (Touch) attivata!' : '💻 Modalità Computer (PC) attivata!');
-    }
-
-    function selectMobileEditorControl(ctrlId) {
-      if (!state.mobileLayout[ctrlId]) return;
-      selectedMobileCtrl = ctrlId;
-      renderMobileLayoutEditor();
     }
 
     function setMobileControlScale(val) {
@@ -2446,6 +2745,19 @@
       setMobileControlScale(state.mobileLayout[selectedMobileCtrl].scale + delta);
     }
 
+    function setMobileControlOpacity(val) {
+      const clamped = clamp(Math.round(val * 20) / 20, 0.2, 1.0);
+      if (!state.mobileLayout[selectedMobileCtrl]) return;
+      state.mobileLayout[selectedMobileCtrl].opacity = clamped;
+      saveState();
+      renderMobileLayoutEditor();
+    }
+
+    function stepMobileOpacity(delta) {
+      if (!state.mobileLayout[selectedMobileCtrl]) return;
+      setMobileControlOpacity((state.mobileLayout[selectedMobileCtrl].opacity ?? 0.9) + delta);
+    }
+
     function resetMobileLayout() {
       state.mobileLayout = cloneDefaultMobileLayout();
       saveState();
@@ -2454,30 +2766,82 @@
       showToast('↺ Layout comandi mobile ripristinato!');
     }
 
+    function buildPreviewArenaState() {
+      const diff = DIFFICULTIES[selectedDifficulty] || DIFFICULTIES.normal;
+      const pLo = { ...state.loadout, override: getEffectiveOverride(state.selectedChar) };
+      const player = createFighter({
+        id: 'preview_p',
+        team: 'blue',
+        isPlayer: true,
+        charId: state.selectedChar,
+        loadout: pLo,
+        x: ARENA_W / 2,
+        y: ARENA_H - 170,
+        diff
+      });
+      const enemy = createFighter({
+        id: 'preview_e',
+        team: 'red',
+        isPlayer: false,
+        charId: 'tank',
+        loadout: { leftArm: 'blaster', rightArm: 'blaster', legs: 'dash', core: 'shield', override: 'shockwave' },
+        x: ARENA_W / 2 + 70,
+        y: ARENA_H - 470,
+        diff
+      });
+      const effW = VIEW_W / CAM_ZOOM;
+      const effH = VIEW_H / CAM_ZOOM;
+      return {
+        fighters: [player, enemy],
+        projectiles: [],
+        beams: [],
+        particles: [],
+        explosions: [],
+        texts: [],
+        camX: clamp(player.x - effW / 2, 0, ARENA_W - effW),
+        camY: clamp(player.y - effH / 2, 0, ARENA_H - effH),
+        shake: 0
+      };
+    }
+
     function renderMobileLayoutEditor() {
       const editor = document.getElementById('mobileLayoutEditor');
+      const bgCanvas = document.getElementById('mobileEditorBgCanvas');
       const labelEl = document.getElementById('mobileSelectedLabel');
       const sliderEl = document.getElementById('mobileScaleSlider');
       const valEl = document.getElementById('mobileScaleValue');
+      const opSliderEl = document.getElementById('mobileOpacitySlider');
+      const opValEl = document.getElementById('mobileOpacityValue');
       if (!editor) return;
+
+      if (bgCanvas) {
+        const previewState = (currentView === 'battle' && battleState) ? battleState : buildPreviewArenaState();
+        drawArenaScene(bgCanvas.getContext('2d'), previewState);
+      }
 
       const selCfg = state.mobileLayout[selectedMobileCtrl] || state.mobileLayout.joystick;
       const selMeta = MOBILE_CONTROL_META[selectedMobileCtrl] || MOBILE_CONTROL_META.joystick;
+      const selOp = typeof selCfg.opacity === 'number' ? selCfg.opacity : 0.9;
       if (labelEl) labelEl.textContent = selMeta.label;
       if (sliderEl) sliderEl.value = selCfg.scale;
       if (valEl) valEl.textContent = `${Math.round(selCfg.scale * 100)}%`;
+      if (opSliderEl) opSliderEl.value = selOp;
+      if (opValEl) opValEl.textContent = `${Math.round(selOp * 100)}%`;
 
       editor.querySelectorAll('.mobile-ctrl-item').forEach(el => el.remove());
 
-      const editorScaleFactor = editor.clientWidth > 0 ? (editor.clientWidth / 480) : 0.6;
+      const editorScaleFactor = editor.clientWidth > 0 ? (editor.clientWidth / VIEW_W) : 0.6;
+      const effOverrideId = getEffectiveOverride(state.selectedChar);
 
       Object.entries(state.mobileLayout).forEach(([ctrlId, cfg]) => {
         const meta = MOBILE_CONTROL_META[ctrlId];
         const isSelected = ctrlId === selectedMobileCtrl;
+        const opacity = typeof cfg.opacity === 'number' ? cfg.opacity : 0.9;
         const wrap = document.createElement('div');
         wrap.className = 'mobile-ctrl-item cursor-grab active:cursor-grabbing';
         wrap.style.left = `${cfg.x}%`;
         wrap.style.top = `${cfg.y}%`;
+        wrap.style.opacity = String(opacity);
         const visualScale = cfg.scale * editorScaleFactor;
         wrap.style.transform = `translate(-50%, -50%) scale(${visualScale})`;
 
@@ -2488,7 +2852,8 @@
             </div>
           `;
         } else {
-          const itemIcon = ITEMS[state.loadout[ctrlId]] ? ITEMS[state.loadout[ctrlId]].icon : '⚡';
+          const itemId = ctrlId === 'override' ? effOverrideId : state.loadout[ctrlId];
+          const itemIcon = ITEMS[itemId] ? ITEMS[itemId].icon : '⚡';
           wrap.innerHTML = `
             <div class="mobile-action-btn ${isSelected ? 'ring-4 ring-yellow-300' : ''}" style="background:${meta.bg}">
               <div class="text-xl leading-none pointer-events-none">${itemIcon}</div>
@@ -2501,9 +2866,12 @@
           e.preventDefault();
           e.stopPropagation();
           selectedMobileCtrl = ctrlId;
+          const curOp = typeof cfg.opacity === 'number' ? cfg.opacity : 0.9;
           if (labelEl) labelEl.textContent = meta.label;
           if (sliderEl) sliderEl.value = cfg.scale;
           if (valEl) valEl.textContent = `${Math.round(cfg.scale * 100)}%`;
+          if (opSliderEl) opSliderEl.value = curOp;
+          if (opValEl) opValEl.textContent = `${Math.round(curOp * 100)}%`;
           editor.querySelectorAll('.ring-yellow-300').forEach(el => el.classList.remove('ring-4', 'ring-yellow-300'));
           if (wrap.firstElementChild) wrap.firstElementChild.classList.add('ring-4', 'ring-yellow-300');
 
@@ -2585,7 +2953,7 @@
     }
 
     // =========================================================================
-    // 8. MOTORE ARENA VERTICALE RADDOPPIATA (960x1600, 1vs1 e 3vs3)
+    // 8. MOTORE ARENA VERTICALE RADDOPPIATA (960x1600, ZOOM 0.82, 1vs1 e 3vs3)
     // =========================================================================
     const VIEW_W = 480;
     const VIEW_H = 800;
@@ -2613,17 +2981,18 @@
     let battleAnimId = null;
     let lastFrameTime = 0;
 
-    function randomLoadout() {
+    function randomLoadout(charId) {
       const pick = slot => {
         const list = Object.values(ITEMS).filter(i => i.slot === slot);
         return list[Math.floor(Math.random() * list.length)].id;
       };
+      const ch = CHARACTERS[charId] || CHARACTERS.brawler;
       return {
         leftArm: pick('arm'),
         rightArm: pick('arm'),
         legs: pick('legs'),
         core: pick('core'),
-        override: pick('override')
+        override: ch.defaultSuper || pick('override')
       };
     }
 
@@ -2669,6 +3038,7 @@
 
     function startMatch() {
       initAudio();
+      battlePaused = false;
       switchView('battle');
       activeInputs.clear();
       mobileActions.clear();
@@ -2679,12 +3049,17 @@
       const charKeys = Object.keys(CHARACTERS);
       const fighters = [];
 
+      const playerLoadout = {
+        ...state.loadout,
+        override: getEffectiveOverride(state.selectedChar)
+      };
+
       const player = createFighter({
         id: 'player',
         team: 'blue',
         isPlayer: true,
         charId: state.selectedChar,
-        loadout: state.loadout,
+        loadout: playerLoadout,
         x: ARENA_W / 2,
         y: ARENA_H - 130,
         diff
@@ -2693,36 +3068,39 @@
 
       if (selectedBattleMode === '3v3') {
         [-220, 220].forEach((ox, idx) => {
+          const cid = charKeys[Math.floor(Math.random() * charKeys.length)];
           fighters.push(createFighter({
             id: `ally_${idx}`,
             team: 'blue',
             isPlayer: false,
-            charId: charKeys[Math.floor(Math.random() * charKeys.length)],
-            loadout: randomLoadout(),
+            charId: cid,
+            loadout: randomLoadout(cid),
             x: ARENA_W / 2 + ox,
             y: ARENA_H - 170,
             diff
           }));
         });
         [-220, 0, 220].forEach((ox, idx) => {
+          const cid = charKeys[Math.floor(Math.random() * charKeys.length)];
           fighters.push(createFighter({
             id: `enemy_${idx}`,
             team: 'red',
             isPlayer: false,
-            charId: charKeys[Math.floor(Math.random() * charKeys.length)],
-            loadout: randomLoadout(),
+            charId: cid,
+            loadout: randomLoadout(cid),
             x: ARENA_W / 2 + ox,
             y: 150 + (ox === 0 ? -20 : 20),
             diff
           }));
         });
       } else {
+        const cid = charKeys[Math.floor(Math.random() * charKeys.length)];
         fighters.push(createFighter({
           id: 'enemy_0',
           team: 'red',
           isPlayer: false,
-          charId: charKeys[Math.floor(Math.random() * charKeys.length)],
-          loadout: randomLoadout(),
+          charId: cid,
+          loadout: randomLoadout(cid),
           x: ARENA_W / 2,
           y: 140,
           diff
@@ -2739,22 +3117,22 @@
         fighters,
         projectiles: [],
         beams: [],
-        explosions: [],
         particles: [],
+        explosions: [],
         texts: [],
-        camX: clamp(player.x - effW / 2, 0, Math.max(0, ARENA_W - effW)),
-        camY: clamp(player.y - effH / 2, 0, Math.max(0, ARENA_H - effH)),
+        camX: clamp(player.x - effW / 2, 0, ARENA_W - effW),
+        camY: clamp(player.y - effH / 2, 0, ARENA_H - effH),
         shake: 0,
         countdown: 2.2,
-        paused: false,
-        pendingEnd: null,
+        pendingEndTimer: 0,
+        pendingVictory: null,
         ended: false
       };
 
-      setupMobileBattleControls(player);
-
       document.getElementById('matchEndOverlay').classList.add('hidden');
       document.getElementById('countdownOverlay').classList.remove('hidden');
+
+      requestAnimationFrame(() => setupMobileBattleControls(player));
 
       lastFrameTime = performance.now();
       stopBattleLoop();
@@ -2773,6 +3151,7 @@
 
     function setupMobileBattleControls(player) {
       const overlay = document.getElementById('mobileControlsOverlay');
+      const canvas = document.getElementById('arenaCanvas');
       if (!overlay) return;
       overlay.innerHTML = '';
 
@@ -2782,14 +3161,18 @@
       }
 
       overlay.classList.remove('hidden');
+      const canvasScaleFactor = (canvas && canvas.clientWidth > 0) ? (canvas.clientWidth / VIEW_W) : 1;
 
       // 1. Joystick Direzionale
       const joyCfg = state.mobileLayout.joystick;
+      const joyOpacity = typeof joyCfg.opacity === 'number' ? joyCfg.opacity : 0.9;
+      const joyVisualScale = joyCfg.scale * canvasScaleFactor;
       const joyWrap = document.createElement('div');
       joyWrap.className = 'mobile-ctrl-item pointer-events-auto';
       joyWrap.style.left = `${joyCfg.x}%`;
       joyWrap.style.top = `${joyCfg.y}%`;
-      joyWrap.style.transform = `translate(-50%, -50%) scale(${joyCfg.scale})`;
+      joyWrap.style.opacity = String(joyOpacity);
+      joyWrap.style.transform = `translate(-50%, -50%) scale(${joyVisualScale})`;
       joyWrap.innerHTML = `<div class="joystick-base"><div class="joystick-knob" id="battleJoyKnob"></div></div>`;
       overlay.appendChild(joyWrap);
 
@@ -2802,8 +3185,8 @@
         const rect = joyBase.getBoundingClientRect();
         const cx = rect.left + rect.width / 2;
         const cy = rect.top + rect.height / 2;
-        const dx = (clientX - cx) / (joyCfg.scale || 1);
-        const dy = (clientY - cy) / (joyCfg.scale || 1);
+        const dx = (clientX - cx) / (joyVisualScale || 1);
+        const dy = (clientY - cy) / (joyVisualScale || 1);
         const d = Math.hypot(dx, dy);
         const clampedDist = Math.min(maxKnobDist, d);
         const ang = Math.atan2(dy, dx);
@@ -2827,7 +3210,7 @@
       };
 
       joyBase.addEventListener('pointerdown', (e) => {
-        if (battleState && battleState.paused) return;
+        if (battlePaused) return;
         e.preventDefault();
         joyPointerId = e.pointerId;
         try { joyBase.setPointerCapture(e.pointerId); } catch (_) {}
@@ -2851,14 +3234,17 @@
         const cfg = state.mobileLayout[actId];
         const meta = MOBILE_CONTROL_META[actId];
         const item = ITEMS[player.loadout[actId]];
+        const opacity = typeof cfg.opacity === 'number' ? cfg.opacity : 0.9;
+        const visualScale = cfg.scale * canvasScaleFactor;
         const wrap = document.createElement('div');
         wrap.className = 'mobile-ctrl-item pointer-events-auto';
         wrap.style.left = `${cfg.x}%`;
         wrap.style.top = `${cfg.y}%`;
-        wrap.style.transform = `translate(-50%, -50%) scale(${cfg.scale})`;
+        wrap.style.opacity = String(opacity);
+        wrap.style.transform = `translate(-50%, -50%) scale(${visualScale})`;
 
         wrap.innerHTML = `
-          <div id="mbtn-${actId}" class="mobile-action-btn" style="background:${meta.bg}; opacity:0.9;">
+          <div id="mbtn-${actId}" class="mobile-action-btn" style="background:${meta.bg};">
             <div id="mcd-${actId}" class="absolute bottom-0 left-0 right-0 bg-black/60 pointer-events-none" style="height:0%"></div>
             <div class="relative z-10 text-xl leading-none pointer-events-none">${item ? item.icon : '⚡'}</div>
             <div id="mlbl-${actId}" class="relative z-10 text-[9px] leading-none mt-0.5 pointer-events-none">${actId === 'override' ? '0%' : meta.short}</div>
@@ -2868,7 +3254,7 @@
 
         const btnEl = wrap.querySelector('.mobile-action-btn');
         const onPress = (e) => {
-          if (battleState && battleState.paused) return;
+          if (battlePaused) return;
           e.preventDefault();
           btnEl.classList.add('pressed');
           mobileActions.add(actId);
@@ -2895,7 +3281,6 @@
 
     function exitMatchEarly() {
       stopBattleLoop();
-      mountSettingsContent('settingsPageMount');
       switchView('lobby');
     }
 
@@ -2915,56 +3300,32 @@
       }
     }
 
-    function spawnFloatingText(x, y, text, color = '#ffffff') {
-      battleState.texts.push({ x, y, text, color, life: 0.75, vy: -45 });
-    }
-
-    function spawnDestructionExplosion(x, y, color, accent) {
-      playSound('explosion');
-      battleState.shake = Math.max(battleState.shake, 12);
-
-      const debrisColors = [color || '#38bdf8', accent || '#facc15', '#94a3b8'];
-      const debris = [];
-      const debrisCount = 12;
-      for (let i = 0; i < debrisCount; i++) {
-        const ang = (Math.PI * 2 * i) / debrisCount + (Math.random() - 0.5) * 0.45;
-        const speed = 110 + Math.random() * 190;
-        debris.push({
-          x,
-          y,
-          vx: Math.cos(ang) * speed,
-          vy: Math.sin(ang) * speed,
-          size: 5 + Math.random() * 6,
-          rot: Math.random() * Math.PI * 2,
-          vRot: (Math.random() - 0.5) * 14,
-          color: debrisColors[i % debrisColors.length]
-        });
-      }
-
-      battleState.explosions.push({
-        x,
-        y,
-        life: 0.75,
-        maxLife: 0.75,
-        maxRadius: 74,
-        debris
-      });
-
-      const sparkColors = ['#facc15', '#f97316', '#ef4444', color || '#ffffff'];
-      for (let i = 0; i < 26; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const sp = 80 + Math.random() * 220;
-        battleState.particles.push({
-          x,
-          y,
+    function spawnExplosion(x, y, baseColor) {
+      const shards = [];
+      const colors = [baseColor, '#facc15', '#f97316', '#334155', '#ffffff'];
+      for (let i = 0; i < 12; i++) {
+        const ang = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.4;
+        const sp = 95 + Math.random() * 190;
+        shards.push({
+          x, y,
           vx: Math.cos(ang) * sp,
           vy: Math.sin(ang) * sp,
-          r: 3 + Math.random() * 5,
-          color: sparkColors[i % sparkColors.length],
-          life: 0.35 + Math.random() * 0.35,
-          maxLife: 0.7
+          size: 7 + Math.random() * 7,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 14,
+          color: colors[i % colors.length]
         });
       }
+      battleState.explosions.push({ x, y, life: 0.9, maxLife: 0.9, shards });
+      spawnParticles(x, y, '#facc15', 22, 230);
+      spawnParticles(x, y, '#f97316', 16, 170);
+      spawnParticles(x, y, baseColor, 14, 140);
+      battleState.shake = Math.max(battleState.shake, 12);
+      playSound('explosion');
+    }
+
+    function spawnFloatingText(x, y, text, color = '#ffffff') {
+      battleState.texts.push({ x, y, text, color, life: 0.75, vy: -45 });
     }
 
     function findNearestEnemy(fighter) {
@@ -2972,8 +3333,7 @@
       let bestD = Infinity;
       for (const other of battleState.fighters) {
         if (other.team === fighter.team || other.hp <= 0) continue;
-        if (other.stealthTimer > 0 && !fighter.isPlayer) continue;
-        if (other.stealthTimer > 0 && fighter.isPlayer) continue;
+        if (other.stealthTimer > 0) continue;
         const d = dist(fighter.x, fighter.y, other.x, other.y);
         if (d < bestD) {
           bestD = d;
@@ -3156,8 +3516,8 @@
       spawnFloatingText(target.x, target.y - 26, `-${amount}`, target.team === 'red' ? '#fde047' : '#fb7185');
 
       if (target.hp <= 0) {
-        spawnDestructionExplosion(target.x, target.y, target.color, target.accent);
-        spawnFloatingText(target.x, target.y - 32, 'K.O.!', '#facc15');
+        spawnExplosion(target.x, target.y, target.color);
+        spawnFloatingText(target.x, target.y - 36, 'K.O.!', '#facc15');
       }
     }
 
@@ -3229,7 +3589,7 @@
 
     function updateBattle(dt) {
       const bs = battleState;
-      if (!bs || bs.ended || bs.paused) return;
+      if (!bs || bs.ended || battlePaused) return;
 
       if (bs.countdown > 0) {
         bs.countdown -= dt;
@@ -3246,66 +3606,67 @@
 
       if (bs.shake > 0) bs.shake = Math.max(0, bs.shake - dt * 28);
 
-      // Aggiorna tutti gli Herobot
-      for (const f of bs.fighters) {
-        if (f.hp <= 0) continue;
+      // Aggiorna tutti gli Herobot (se non siamo nel ritardo finale)
+      if (bs.pendingVictory === null) {
+        for (const f of bs.fighters) {
+          if (f.hp <= 0) continue;
 
-        f.cd.leftArm = Math.max(0, f.cd.leftArm - dt);
-        f.cd.rightArm = Math.max(0, f.cd.rightArm - dt);
-        f.cd.legs = Math.max(0, f.cd.legs - dt);
-        f.cd.core = Math.max(0, f.cd.core - dt);
-        f.turboTimer = Math.max(0, f.turboTimer - dt);
-        f.shieldTimer = Math.max(0, f.shieldTimer - dt);
-        f.stealthTimer = Math.max(0, f.stealthTimer - dt);
-        f.flyTimer = Math.max(0, f.flyTimer - dt);
-        f.overclockTimer = Math.max(0, f.overclockTimer - dt);
-        f.hitFlash = Math.max(0, f.hitFlash - dt);
+          f.cd.leftArm = Math.max(0, f.cd.leftArm - dt);
+          f.cd.rightArm = Math.max(0, f.cd.rightArm - dt);
+          f.cd.legs = Math.max(0, f.cd.legs - dt);
+          f.cd.core = Math.max(0, f.cd.core - dt);
+          f.turboTimer = Math.max(0, f.turboTimer - dt);
+          f.shieldTimer = Math.max(0, f.shieldTimer - dt);
+          f.stealthTimer = Math.max(0, f.stealthTimer - dt);
+          f.flyTimer = Math.max(0, f.flyTimer - dt);
+          f.overclockTimer = Math.max(0, f.overclockTimer - dt);
+          f.hitFlash = Math.max(0, f.hitFlash - dt);
 
-        if (f.isPlayer) {
-          let mx = 0;
-          let my = 0;
-          if (isActionActive('up')) my -= 1;
-          if (isActionActive('down')) my += 1;
-          if (isActionActive('left')) mx -= 1;
-          if (isActionActive('right')) mx += 1;
-          if (Math.abs(mobileMove.x) > 0.05 || Math.abs(mobileMove.y) > 0.05) {
-            mx = mobileMove.x;
-            my = mobileMove.y;
-          }
-          const len = Math.hypot(mx, my);
-          if (len > 1) {
-            f.vx = mx / len;
-            f.vy = my / len;
+          if (f.isPlayer) {
+            let mx = 0;
+            let my = 0;
+            if (isActionActive('up')) my -= 1;
+            if (isActionActive('down')) my += 1;
+            if (isActionActive('left')) mx -= 1;
+            if (isActionActive('right')) mx += 1;
+            if (Math.abs(mobileMove.x) > 0.05 || Math.abs(mobileMove.y) > 0.05) {
+              mx = mobileMove.x;
+              my = mobileMove.y;
+            }
+            const len = Math.hypot(mx, my);
+            if (len > 1) {
+              f.vx = mx / len;
+              f.vy = my / len;
+            } else {
+              f.vx = mx;
+              f.vy = my;
+            }
+
+            const target = findNearestEnemy(f);
+            if (target) {
+              f.angle = Math.atan2(target.y - f.y, target.x - f.x);
+            } else if (len > 0.1) {
+              f.angle = Math.atan2(f.vy, f.vx);
+            }
+
+            if (isActionActive('leftArm')) fireArm(f, 'leftArm');
+            if (isActionActive('rightArm')) fireArm(f, 'rightArm');
           } else {
-            f.vx = mx;
-            f.vy = my;
+            updateAI(f, dt);
           }
 
-          // Mira automatica stile Custom Robo verso il nemico più vicino
-          const target = findNearestEnemy(f);
-          if (target) {
-            f.angle = Math.atan2(target.y - f.y, target.x - f.x);
-          } else if (len > 0.1) {
-            f.angle = Math.atan2(f.vy, f.vx);
+          if (f.dashTimer > 0) {
+            f.dashTimer -= dt;
+            f.x += f.dashVx * dt;
+            f.y += f.dashVy * dt;
+          } else {
+            const turboMult = f.turboTimer > 0 ? (ITEMS[f.loadout.legs]?.turboMult || 1.6) : 1;
+            f.x += f.vx * f.baseSpeed * turboMult * dt;
+            f.y += f.vy * f.baseSpeed * turboMult * dt;
           }
 
-          if (isActionActive('leftArm')) fireArm(f, 'leftArm');
-          if (isActionActive('rightArm')) fireArm(f, 'rightArm');
-        } else {
-          updateAI(f, dt);
+          resolveWallCollision(f);
         }
-
-        if (f.dashTimer > 0) {
-          f.dashTimer -= dt;
-          f.x += f.dashVx * dt;
-          f.y += f.dashVy * dt;
-        } else {
-          const turboMult = f.turboTimer > 0 ? (ITEMS[f.loadout.legs]?.turboMult || 1.6) : 1;
-          f.x += f.vx * f.baseSpeed * turboMult * dt;
-          f.y += f.vy * f.baseSpeed * turboMult * dt;
-        }
-
-        resolveWallCollision(f);
       }
 
       // Aggiorna Proiettili
@@ -3333,7 +3694,6 @@
 
         let remove = p.life <= 0 || p.x < 0 || p.x > ARENA_W || p.y < 0 || p.y > ARENA_H;
 
-        // Collisione muri (ignorata da bombe ad arco e missili)
         if (!remove && !p.lob) {
           for (const w of ARENA_WALLS) {
             if (p.x + p.radius > w.x && p.x - p.radius < w.x + w.w && p.y + p.radius > w.y && p.y - p.radius < w.y + w.h) {
@@ -3344,8 +3704,7 @@
           }
         }
 
-        // Collisione Herobot
-        if (!remove) {
+        if (!remove && bs.pendingVictory === null) {
           for (const f of bs.fighters) {
             if (f.team === p.team || f.hp <= 0) continue;
             if (dist(p.x, p.y, f.x, f.y) < f.radius + p.radius) {
@@ -3376,12 +3735,12 @@
       for (let i = bs.explosions.length - 1; i >= 0; i--) {
         const ex = bs.explosions[i];
         ex.life -= dt;
-        for (const d of ex.debris) {
-          d.x += d.vx * dt;
-          d.y += d.vy * dt;
-          d.vx *= Math.pow(0.18, dt);
-          d.vy *= Math.pow(0.18, dt);
-          d.rot += d.vRot * dt;
+        for (const sh of ex.shards) {
+          sh.x += sh.vx * dt;
+          sh.y += sh.vy * dt;
+          sh.vx *= 0.94;
+          sh.vy *= 0.94;
+          sh.rot += sh.vrot * dt;
         }
         if (ex.life <= 0) bs.explosions.splice(i, 1);
       }
@@ -3399,37 +3758,40 @@
         if (tx.life <= 0) bs.texts.splice(i, 1);
       }
 
-      // Telecamera fluida centrata sul giocatore (o alleato vivo se sconfitto in 3v3)
+      // Telecamera fluida centrata sul giocatore con zoom ridotto (CAM_ZOOM)
       const effW = VIEW_W / CAM_ZOOM;
       const effH = VIEW_H / CAM_ZOOM;
       const camTarget = bs.player.hp > 0 ? bs.player : (bs.fighters.find(f => f.team === 'blue' && f.hp > 0) || bs.player);
-      const targetCamX = clamp(camTarget.x - effW / 2, 0, Math.max(0, ARENA_W - effW));
-      const targetCamY = clamp(camTarget.y - effH / 2, 0, Math.max(0, ARENA_H - effH));
+      const targetCamX = clamp(camTarget.x - effW / 2, 0, ARENA_W - effW);
+      const targetCamY = clamp(camTarget.y - effH / 2, 0, ARENA_H - effH);
       bs.camX += (targetCamX - bs.camX) * Math.min(1, dt * 8);
       bs.camY += (targetCamY - bs.camY) * Math.min(1, dt * 8);
 
-      updateBattleHud();
+      updateMobileBattleHud();
 
-      // Controllo fine partita con ritardo di 1.2s per mostrare l'esplosione finale
-      if (bs.pendingEnd) {
-        bs.pendingEnd.timer -= dt;
-        if (bs.pendingEnd.timer <= 0) {
-          endMatch(bs.pendingEnd.victory);
+      // Ritardo di 1.2 secondi dopo l'ultimo K.O. prima di mostrare il popup di fine partita
+      if (bs.pendingVictory !== null) {
+        bs.pendingEndTimer -= dt;
+        if (bs.pendingEndTimer <= 0) {
+          endMatch(bs.pendingVictory);
         }
-      } else {
-        const blueAlive = bs.fighters.filter(f => f.team === 'blue' && f.hp > 0).length;
-        const redAlive = bs.fighters.filter(f => f.team === 'red' && f.hp > 0).length;
-        if (redAlive === 0 || blueAlive === 0) {
-          bs.pendingEnd = { victory: redAlive === 0, timer: 1.2 };
-        }
+        return;
+      }
+
+      const blueAlive = bs.fighters.filter(f => f.team === 'blue' && f.hp > 0).length;
+      const redAlive = bs.fighters.filter(f => f.team === 'red' && f.hp > 0).length;
+      if (redAlive === 0) {
+        bs.pendingVictory = true;
+        bs.pendingEndTimer = 1.2;
+      } else if (blueAlive === 0) {
+        bs.pendingVictory = false;
+        bs.pendingEndTimer = 1.2;
       }
     }
 
-    function updateBattleHud() {
-      if (state.controlMode !== 'mobile') return;
+    function updateMobileBattleHud() {
+      if (state.controlMode !== 'mobile' || !battleState) return;
       const p = battleState.player;
-      const ovPct = Math.round(p.overrideCharge);
-
       const setMobCd = (id, cur, max) => {
         const el = document.getElementById(`mcd-${id}`);
         if (el) el.style.height = `${max > 0 ? clamp((cur / max) * 100, 0, 100) : 0}%`;
@@ -3439,6 +3801,7 @@
       setMobCd('legs', p.cd.legs, ITEMS[p.loadout.legs].cooldown);
       setMobCd('core', p.cd.core, ITEMS[p.loadout.core].cooldown);
 
+      const ovPct = Math.round(p.overrideCharge);
       const mOvCd = document.getElementById('mcd-override');
       const mOvLbl = document.getElementById('mlbl-override');
       const mOvBtn = document.getElementById('mbtn-override');
@@ -3456,6 +3819,11 @@
       const modeMult = battleState.mode === '3v3' ? 1.25 : 1.0;
       const reward = victory ? Math.round(diff.reward * modeMult) : Math.round(diff.reward * 0.25);
 
+      const baseXp = victory ? 60 : 25;
+      const diffXpMult = selectedDifficulty === 'hard' ? 1.35 : (selectedDifficulty === 'easy' ? 0.85 : 1.0);
+      const xpEarned = Math.round(baseXp * modeMult * diffXpMult);
+      const xpRes = addCharXp(battleState.player.charId, xpEarned);
+
       state.coins += reward;
       if (victory) {
         state.wins += 1;
@@ -3465,7 +3833,7 @@
       }
       saveState();
       updateHud();
-      playSound(victory ? 'win' : 'lose');
+      playSound(xpRes.leveledUp ? 'super' : (victory ? 'win' : 'lose'));
 
       document.getElementById('matchEndIcon').textContent = victory ? '🏆' : '💥';
       document.getElementById('matchEndTitle').textContent = victory ? 'VITTORIA!' : 'SCONFITTA';
@@ -3473,6 +3841,22 @@
         ? 'Ottimo combattimento nell\'arena!'
         : 'Potenzia il tuo Herobot nel Garage o apri nuovi pacchetti!';
       document.getElementById('matchEndReward').innerHTML = `+${reward} ${COIN_SVG}`;
+
+      const xpBox = document.getElementById('matchEndXp');
+      if (xpBox) {
+        const chName = CHARACTERS[battleState.player.charId]?.name || 'Herobot';
+        const lvlNote = xpRes.unlockedOverride
+          ? `<div class="mt-1.5 px-2 py-1 rounded-lg bg-amber-500/25 border-2 border-amber-400 text-amber-300 font-black">🔓 LIVELLO 10! CHIP OVERRIDE SBLOCCATO!</div>`
+          : (xpRes.leveledUp
+              ? `<div class="mt-1.5 text-emerald-300 font-black">⬆️ LEVEL UP! Lv. ${xpRes.startLevel} → Lv. ${xpRes.newLevel}</div>`
+              : '');
+        xpBox.innerHTML = `
+          <div class="font-black text-sky-300 mb-1.5">${chName.toUpperCase()} ${xpRes.gained > 0 ? `+${xpRes.gained} XP` : '(LIVELLO MAX)'}</div>
+          ${renderCharLevelHtml(battleState.player.charId)}
+          ${lvlNote}
+        `;
+      }
+
       document.getElementById('matchEndOverlay').classList.remove('hidden');
     }
 
@@ -3579,18 +3963,13 @@
       ctx.restore();
     }
 
-    function renderArena() {
-      const canvas = document.getElementById('arenaCanvas');
-      if (!canvas || !battleState) return;
-      const ctx = canvas.getContext('2d');
-      const bs = battleState;
-
+    function drawArenaScene(ctx, bs) {
       ctx.clearRect(0, 0, VIEW_W, VIEW_H);
       ctx.save();
+      ctx.scale(CAM_ZOOM, CAM_ZOOM);
 
       const sx = bs.shake > 0 ? (Math.random() - 0.5) * bs.shake : 0;
       const sy = bs.shake > 0 ? (Math.random() - 0.5) * bs.shake : 0;
-      ctx.scale(CAM_ZOOM, CAM_ZOOM);
       ctx.translate(-bs.camX + sx, -bs.camY + sy);
 
       // Pavimento arena a piastrelle
@@ -3658,6 +4037,42 @@
         drawTopDownFighter(ctx, f);
       }
 
+      // Esplosioni / Distruzione Herobot
+      for (const ex of bs.explosions) {
+        const t = 1 - clamp(ex.life / ex.maxLife, 0, 1);
+        const alpha = clamp(ex.life / ex.maxLife, 0, 1);
+
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 9 * (1 - t * 0.6);
+        ctx.beginPath();
+        ctx.arc(ex.x, ex.y, 18 + t * 88, 0, Math.PI * 2);
+        ctx.stroke();
+
+        if (t < 0.45) {
+          ctx.globalAlpha = (1 - t / 0.45) * 0.95;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(ex.x, ex.y, 38 * (1 - t * 0.7), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.globalAlpha = alpha;
+        for (const sh of ex.shards) {
+          ctx.save();
+          ctx.translate(sh.x, sh.y);
+          ctx.rotate(sh.rot);
+          ctx.fillStyle = sh.color;
+          ctx.strokeStyle = '#090d1a';
+          ctx.lineWidth = 2.5;
+          ctx.fillRect(-sh.size / 2, -sh.size / 2, sh.size, sh.size * 0.7);
+          ctx.strokeRect(-sh.size / 2, -sh.size / 2, sh.size, sh.size * 0.7);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
       // Proiettili
       for (const p of bs.projectiles) {
         ctx.fillStyle = p.color;
@@ -3667,47 +4082,6 @@
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-      }
-
-      // Esplosioni di distruzione Herobot
-      for (const ex of bs.explosions) {
-        const progress = 1 - clamp(ex.life / ex.maxLife, 0, 1);
-        const alpha = clamp(ex.life / ex.maxLife, 0, 1);
-        ctx.save();
-
-        // Onda d'urto esterna
-        ctx.globalAlpha = alpha * 0.9;
-        ctx.strokeStyle = progress < 0.4 ? '#fef08a' : '#f97316';
-        ctx.lineWidth = Math.max(2, 10 * alpha);
-        ctx.beginPath();
-        ctx.arc(ex.x, ex.y, 16 + ex.maxRadius * progress, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Lampo centrale incandescente
-        if (progress < 0.45) {
-          const coreAlpha = 1 - (progress / 0.45);
-          ctx.globalAlpha = coreAlpha;
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(ex.x, ex.y, 34 * (1 - progress * 0.6), 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // Detriti robotici rotanti
-        ctx.globalAlpha = alpha;
-        for (const d of ex.debris) {
-          ctx.save();
-          ctx.translate(d.x, d.y);
-          ctx.rotate(d.rot);
-          ctx.fillStyle = d.color;
-          ctx.strokeStyle = '#090d1a';
-          ctx.lineWidth = 2.5;
-          ctx.fillRect(-d.size / 2, -d.size / 2, d.size, d.size);
-          ctx.strokeRect(-d.size / 2, -d.size / 2, d.size, d.size);
-          ctx.restore();
-        }
-
-        ctx.restore();
       }
 
       // Particelle
@@ -3760,6 +4134,12 @@
       }
     }
 
+    function renderArena() {
+      const canvas = document.getElementById('arenaCanvas');
+      if (!canvas || !battleState) return;
+      drawArenaScene(canvas.getContext('2d'), battleState);
+    }
+
     function battleLoop(now) {
       const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
       lastFrameTime = now;
@@ -3769,6 +4149,18 @@
         battleAnimId = requestAnimationFrame(battleLoop);
       }
     }
+
+    window.addEventListener('resize', () => {
+      if (state.controlMode === 'mobile') {
+        if (currentView === 'battle' && battleState) {
+          setupMobileBattleControls(battleState.player);
+        }
+        const mobPanel = document.getElementById('settings-mobile-panel');
+        if (mobPanel && !mobPanel.classList.contains('hidden')) {
+          renderMobileLayoutEditor();
+        }
+      }
+    });
 
     // =========================================================================
     // 9. AVVIO APPLICAZIONE
