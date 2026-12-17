@@ -593,11 +593,38 @@
     } catch (e) {}
     const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
 
+    const SESSION_KEY = 'herobot_saved_account_v1';
     let db = null;
     let auth = null;
     let currentUser = null;
     let activeAccount = null;
     let saveTimeout = null;
+
+    function saveLocalSession(acc) {
+      try {
+        if (acc && acc.type === 'credentials') {
+          localStorage.setItem(SESSION_KEY, JSON.stringify({
+            type: 'credentials',
+            username: acc.username,
+            docId: acc.docId
+          }));
+        } else {
+          localStorage.removeItem(SESSION_KEY);
+        }
+      } catch (e) {}
+    }
+
+    function loadLocalSession() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.type === 'credentials' && parsed.docId) {
+          return parsed;
+        }
+      } catch (e) {}
+      return null;
+    }
 
     async function hashPassword(text) {
       try {
@@ -633,20 +660,39 @@
           }
 
           currentUser = auth.currentUser;
-          if (!currentUser) return;
 
-          if (!currentUser.isAnonymous && currentUser.email) {
+          if (currentUser && !currentUser.isAnonymous && currentUser.email) {
             activeAccount = {
               type: 'google',
               username: currentUser.displayName || currentUser.email.split('@')[0],
               email: currentUser.email
             };
+            const profileRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'saveData', 'profile');
+            const snap = await getDoc(profileRef);
+            if (typeof onDataLoaded === 'function') {
+              onDataLoaded(snap.exists() ? snap.data() : null);
+            }
+            return;
           }
 
-          const profileRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'saveData', 'profile');
-          const snap = await getDoc(profileRef);
-          if (snap.exists() && typeof onDataLoaded === 'function') {
-            onDataLoaded(snap.data());
+          const savedSession = loadLocalSession();
+          if (savedSession) {
+            const accRef = doc(db, 'artifacts', appId, 'public', 'data', 'herobot_accounts', savedSession.docId);
+            const snap = await getDoc(accRef);
+            if (snap.exists()) {
+              const docData = snap.data();
+              activeAccount = {
+                type: 'credentials',
+                username: docData.username || savedSession.username,
+                docId: savedSession.docId
+              };
+              if (typeof onDataLoaded === 'function') {
+                onDataLoaded(docData.saveData || null);
+              }
+              return;
+            } else {
+              saveLocalSession(null);
+            }
           }
         } catch (err) {
           console.error('Errore inizializzazione salvataggio online:', err);
@@ -677,6 +723,7 @@
             updatedAt: Date.now()
           });
           activeAccount = { type: 'credentials', username: username.trim(), docId: clean };
+          saveLocalSession(activeAccount);
           return { ok: true, account: activeAccount };
         } catch (err) {
           console.error('Errore registrazione:', err);
@@ -701,6 +748,7 @@
             return { ok: false, error: 'Password errata!' };
           }
           activeAccount = { type: 'credentials', username: docData.username || username.trim(), docId: clean };
+          saveLocalSession(activeAccount);
           return { ok: true, account: activeAccount, data: docData.saveData || null };
         } catch (err) {
           console.error('Errore login:', err);
@@ -714,6 +762,7 @@
           const provider = new GoogleAuthProvider();
           const result = await signInWithPopup(auth, provider);
           currentUser = result.user;
+          saveLocalSession(null);
           activeAccount = {
             type: 'google',
             username: currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'Utente Google'),
@@ -737,6 +786,7 @@
       async logoutAccount() {
         const wasGoogle = activeAccount && activeAccount.type === 'google';
         activeAccount = null;
+        saveLocalSession(null);
         if (wasGoogle && auth) {
           try {
             await signOut(auth);
@@ -3583,7 +3633,9 @@
 
       if (window.CloudStorage) {
         window.CloudStorage.init((cloudData) => {
-          state = mergeSavedState(cloudData);
+          if (cloudData) {
+            state = mergeSavedState(cloudData);
+          }
           refreshActiveView();
         });
       }
