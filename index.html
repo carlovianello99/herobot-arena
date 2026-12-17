@@ -828,6 +828,11 @@
 
     const JET_SVG = `<svg class="jet-svg" viewBox="0 0 36 36" aria-label="Ali Jet"><path d="M18 19 L4 8 L7 22 L15 24 Z" fill="#facc15" stroke="#090d1a" stroke-width="2.6" stroke-linejoin="round"/><path d="M18 19 L32 8 L29 22 L21 24 Z" fill="#facc15" stroke="#090d1a" stroke-width="2.6" stroke-linejoin="round"/><path d="M18 11 L22 25 L18 29 L14 25 Z" fill="#38bdf8" stroke="#090d1a" stroke-width="2.4" stroke-linejoin="round"/></svg>`;
 
+    function getHeroBotIconSvg(charId) {
+      const ch = CHARACTERS[charId] || CHARACTERS.brawler;
+      return `<svg class="inline-block w-6 h-6 align-middle shrink-0" viewBox="0 0 36 36" aria-label="${ch.name}" title="Sblocca ${ch.name}"><rect x="4" y="7" width="28" height="23" rx="8" fill="${ch.color}" stroke="#090d1a" stroke-width="3"/><rect x="8" y="13" width="20" height="10" rx="4" fill="#090d1a"/><circle cx="14" cy="18" r="2.6" fill="#fef08a"/><circle cx="22" cy="18" r="2.6" fill="#fef08a"/><rect x="13" y="2" width="10" height="5" rx="2" fill="${ch.accent}" stroke="#090d1a" stroke-width="2.2"/></svg>`;
+    }
+
     function clamp(v, min, max) {
       return Math.max(min, Math.min(max, v));
     }
@@ -1309,36 +1314,95 @@
       {
         id: 'win_3',
         title: 'Velocista dell\'Arena',
-        desc: 'Vinci 3 scontri per sbloccare Herobot Speedster.',
-        target: 3,
-        rewardCoins: 150,
-        unlockChar: 'speedster',
-        getVal: (s) => s.wins
+        getDesc: (step) => step.unlockChar
+          ? `Vinci ${step.target} scontri per sbloccare Herobot Speedster.`
+          : `Vinci ${step.target} scontri in arena.`,
+        getVal: (s) => s.wins,
+        steps: [
+          { target: 3, rewardCoins: 150, unlockChar: 'speedster' },
+          { target: 15, rewardCoins: 300 },
+          { target: 40, rewardCoins: 550 },
+          { target: 80, rewardCoins: 900 }
+        ]
       },
       {
         id: 'high_hp_win',
         title: 'Corazza Impenetrabile',
-        desc: 'Vinci 1 scontro restando sopra il 50% di vita per sbloccare Herobot Tank.',
-        target: 1,
-        rewardCoins: 150,
-        unlockChar: 'tank',
-        getVal: (s) => s.highHpWins
+        getDesc: (step) => step.unlockChar
+          ? `Vinci ${step.target} scontro restando sopra il 50% di vita per sbloccare Herobot Tank.`
+          : `Vinci ${step.target} scontri restando sopra il 50% di vita.`,
+        getVal: (s) => s.highHpWins,
+        steps: [
+          { target: 1, rewardCoins: 150, unlockChar: 'tank' },
+          { target: 5, rewardCoins: 300 },
+          { target: 15, rewardCoins: 550 },
+          { target: 35, rewardCoins: 900 }
+        ]
       },
       {
         id: 'open_3_packs',
         title: 'Collezionista Gacha',
-        desc: 'Apri 3 pacchetti nel negozio per ottenere un bonus monete.',
-        target: 3,
-        rewardCoins: 200,
-        getVal: (s) => s.packsOpened
+        getDesc: (step) => `Apri ${step.target} pacchetti nel negozio.`,
+        getVal: (s) => s.packsOpened,
+        steps: [
+          { target: 5, rewardCoins: 150 },
+          { target: 25, rewardCoins: 350 },
+          { target: 50, rewardCoins: 600 },
+          { target: 75, rewardCoins: 900 },
+          { target: 100, rewardCoins: 1300 }
+        ]
       },
       {
         id: 'win_10',
         title: 'Campione Herobot',
-        desc: 'Raggiungi 10 vittorie totali in arena.',
-        target: 10,
-        rewardCoins: 400,
-        getVal: (s) => s.wins
+        getDesc: (step) => `Raggiungi ${step.target} vittorie totali in arena.`,
+        getVal: (s) => s.wins,
+        steps: [
+          { target: 5, rewardCoins: 150 },
+          { target: 25, rewardCoins: 400 },
+          { target: 50, rewardCoins: 700 },
+          { target: 75, rewardCoins: 1050 },
+          { target: 100, rewardCoins: 1500 }
+        ]
+      },
+      {
+        id: 'kills_brawler',
+        title: 'Assaltatore Base',
+        getDesc: (step) => `Elimina ${step.target} nemici usando Herobot Base.`,
+        getVal: (s) => (s.killsByChar && s.killsByChar.brawler) || 0,
+        steps: [
+          { target: 5, rewardCoins: 120 },
+          { target: 25, rewardCoins: 320 },
+          { target: 50, rewardCoins: 600 },
+          { target: 75, rewardCoins: 900 },
+          { target: 100, rewardCoins: 1300 }
+        ]
+      },
+      {
+        id: 'kills_speedster',
+        title: 'Lampo Letale',
+        getDesc: (step) => `Elimina ${step.target} nemici usando Herobot Speedster.`,
+        getVal: (s) => (s.killsByChar && s.killsByChar.speedster) || 0,
+        steps: [
+          { target: 5, rewardCoins: 120 },
+          { target: 25, rewardCoins: 320 },
+          { target: 50, rewardCoins: 600 },
+          { target: 75, rewardCoins: 900 },
+          { target: 100, rewardCoins: 1300 }
+        ]
+      },
+      {
+        id: 'kills_tank',
+        title: 'Distruttore Corazzato',
+        getDesc: (step) => `Elimina ${step.target} nemici usando Herobot Tank.`,
+        getVal: (s) => (s.killsByChar && s.killsByChar.tank) || 0,
+        steps: [
+          { target: 5, rewardCoins: 120 },
+          { target: 25, rewardCoins: 320 },
+          { target: 50, rewardCoins: 600 },
+          { target: 75, rewardCoins: 900 },
+          { target: 100, rewardCoins: 1300 }
+        ]
       }
     ];
 
@@ -1436,6 +1500,35 @@
       return overrides;
     }
 
+    function createInitialKillsByChar() {
+      const kills = {};
+      for (const id of Object.keys(CHARACTERS)) {
+        kills[id] = 0;
+      }
+      return kills;
+    }
+
+    function isChallengeStepClaimed(chId, stepIdx) {
+      if (state.claimedChallenges.includes(`${chId}_s${stepIdx}`)) return true;
+      if (stepIdx === 0 && state.claimedChallenges.includes(chId)) return true;
+      return false;
+    }
+
+    function getChallengeStatus(c) {
+      const totalSteps = c.steps.length;
+      let stepIdx = 0;
+      while (stepIdx < totalSteps && isChallengeStepClaimed(c.id, stepIdx)) {
+        stepIdx++;
+      }
+      const allClaimed = stepIdx >= totalSteps;
+      const activeIdx = allClaimed ? totalSteps - 1 : stepIdx;
+      const step = c.steps[activeIdx];
+      const rawVal = c.getVal(state);
+      const val = Math.min(step.target, rawVal);
+      const canClaim = !allClaimed && rawVal >= step.target;
+      return { stepIdx: activeIdx, totalSteps, step, val, rawVal, allClaimed, canClaim };
+    }
+
     function getXpForNextLevel(level) {
       return 60 + (level - 1) * 35;
     }
@@ -1525,6 +1618,7 @@
         wins: 0,
         highHpWins: 0,
         packsOpened: 0,
+        killsByChar: createInitialKillsByChar(),
         selectedChar: 'brawler',
         unlockedChars: ['brawler'],
         claimedChallenges: [],
@@ -1583,6 +1677,16 @@
         }
       }
 
+      const mergedKillsByChar = createInitialKillsByChar();
+      if (saved.killsByChar && typeof saved.killsByChar === 'object') {
+        for (const id of Object.keys(CHARACTERS)) {
+          const k = Number(saved.killsByChar[id]);
+          if (!Number.isNaN(k) && k > 0) {
+            mergedKillsByChar[id] = Math.floor(k);
+          }
+        }
+      }
+
       const mergedLoadout = { ...base.loadout };
       if (saved.loadout && typeof saved.loadout === 'object') {
         if (ITEMS[saved.loadout.leftArm]?.slot === 'arm' && (mergedInventory[saved.loadout.leftArm] || 0) > 0) {
@@ -1623,6 +1727,7 @@
         wins: typeof saved.wins === 'number' ? saved.wins : base.wins,
         highHpWins: typeof saved.highHpWins === 'number' ? saved.highHpWins : base.highHpWins,
         packsOpened: typeof saved.packsOpened === 'number' ? saved.packsOpened : base.packsOpened,
+        killsByChar: mergedKillsByChar,
         selectedChar,
         unlockedChars,
         claimedChallenges: Array.isArray(saved.claimedChallenges) ? saved.claimedChallenges : [],
@@ -2153,7 +2258,7 @@
       if (coinsEl) coinsEl.textContent = state.coins;
       if (winsEl) winsEl.textContent = state.wins;
 
-      const claimable = CHALLENGES.filter(c => c.getVal(state) >= c.target && !state.claimedChallenges.includes(c.id)).length;
+      const claimable = CHALLENGES.filter(c => getChallengeStatus(c).canClaim).length;
       const badge = document.getElementById('challengesBadge');
       if (badge) {
         if (claimable > 0) {
@@ -2639,51 +2744,65 @@
 
     function claimChallenge(id) {
       const ch = CHALLENGES.find(c => c.id === id);
-      if (!ch || state.claimedChallenges.includes(id)) return;
-      if (ch.getVal(state) < ch.target) return;
+      if (!ch) return;
+      const st = getChallengeStatus(ch);
+      if (st.allClaimed || !st.canClaim) return;
 
-      state.claimedChallenges.push(id);
-      state.coins += ch.rewardCoins;
-      if (ch.unlockChar && !state.unlockedChars.includes(ch.unlockChar)) {
-        state.unlockedChars.push(ch.unlockChar);
+      state.claimedChallenges.push(`${ch.id}_s${st.stepIdx}`);
+      state.coins += st.step.rewardCoins;
+      let unlockMsg = '';
+      if (st.step.unlockChar && !state.unlockedChars.includes(st.step.unlockChar)) {
+        state.unlockedChars.push(st.step.unlockChar);
+        const unlockedName = CHARACTERS[st.step.unlockChar]?.name || st.step.unlockChar;
+        unlockMsg = ` • Sbloccato <b>${unlockedName}</b>!`;
       }
       saveState();
       updateHud();
       playSound('win');
       renderChallenges();
-      showToast(`🎉 Sfida riscattata! +${ch.rewardCoins} ${COIN_SVG}`);
+      showToast(`🎉 Sfida riscattata! +${st.step.rewardCoins} ${COIN_SVG}${unlockMsg}`);
     }
 
     function renderChallenges() {
       const list = document.getElementById('challengesList');
       if (!list) return;
       list.innerHTML = CHALLENGES.map(c => {
-        const val = Math.min(c.target, c.getVal(state));
-        const pct = Math.round((val / c.target) * 100);
-        const claimed = state.claimedChallenges.includes(c.id);
-        const done = val >= c.target;
+        const st = getChallengeStatus(c);
+        const pct = Math.round((st.val / st.step.target) * 100);
+        const stepLabel = st.allClaimed
+          ? `COMPLETATA (${st.totalSteps}/${st.totalSteps})`
+          : `STEP ${st.stepIdx + 1}/${st.totalSteps}`;
+
+        const rewardsHtml = st.allClaimed
+          ? `<div class="text-[11px] font-black text-slate-400 text-center sm:text-right">TUTTI GLI STEP RISCOSSI</div>`
+          : `<div class="flex items-center justify-center sm:justify-end gap-2 bg-[#1b2442] border-2 border-[#090d1a] rounded-xl px-2.5 py-1">
+              <span class="text-xs font-black text-yellow-300 flex items-center gap-1">+${st.step.rewardCoins} ${COIN_SVG}</span>
+              ${st.step.unlockChar ? `<span class="flex items-center pl-2 border-l-2 border-slate-600" title="Sblocca ${CHARACTERS[st.step.unlockChar].name}">${getHeroBotIconSvg(st.step.unlockChar)}</span>` : ''}
+            </div>`;
+
+        const statusHtml = st.allClaimed
+          ? `<div class="px-4 py-2 rounded-xl bg-slate-700 border-2 border-[#090d1a] font-brawl text-sm text-slate-300 text-center">✅ COMPLETATA</div>`
+          : (st.canClaim
+              ? `<button onclick="claimChallenge('${c.id}')" class="brawl-btn px-5 py-2 text-lg bg-emerald-500 animate-pulse w-full sm:w-auto">RISCUOTI!</button>`
+              : `<div class="px-4 py-2 rounded-xl bg-slate-800 border-2 border-[#090d1a] font-brawl text-sm text-slate-400 text-center">IN CORSO</div>`
+            );
 
         return `
           <div class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex-1">
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <h3 class="font-brawl text-2xl text-yellow-300 leading-none">${c.title}</h3>
-                <span class="text-xs font-black text-emerald-300">+${c.rewardCoins} ${COIN_SVG}</span>
+                <span class="px-2 py-0.5 rounded-lg bg-[#243056] border border-slate-600 text-[10px] font-black ${st.allClaimed ? 'text-emerald-300' : 'text-sky-300'}">${stepLabel}</span>
               </div>
-              <p class="text-xs text-slate-300 mt-0.5">${c.desc}</p>
+              <p class="text-xs text-slate-300 mt-1">${c.getDesc(st.step)}</p>
               <div class="w-full h-3 bg-slate-800 rounded-full border-2 border-[#090d1a] overflow-hidden mt-2">
-                <div class="h-full bg-emerald-400" style="width:${pct}%"></div>
+                <div class="h-full ${st.allClaimed ? 'bg-yellow-400' : 'bg-emerald-400'}" style="width:${pct}%"></div>
               </div>
-              <div class="text-[11px] font-black text-slate-400 mt-1">Progresso: ${val} / ${c.target}</div>
+              <div class="text-[11px] font-black text-slate-400 mt-1">Progresso: ${st.val} / ${st.step.target}</div>
             </div>
-            <div>
-              ${claimed
-                ? `<div class="px-4 py-2 rounded-xl bg-slate-700 border-2 border-[#090d1a] font-brawl text-sm text-slate-300 text-center">✅ RISCOSSA</div>`
-                : (done
-                    ? `<button onclick="claimChallenge('${c.id}')" class="brawl-btn px-5 py-2 text-lg bg-emerald-500 animate-pulse">RISCUOTI!</button>`
-                    : `<div class="px-4 py-2 rounded-xl bg-slate-800 border-2 border-[#090d1a] font-brawl text-sm text-slate-400 text-center">IN CORSO</div>`
-                  )
-              }
+            <div class="flex flex-col items-stretch sm:items-end justify-center gap-2 shrink-0 min-w-[145px]">
+              ${rewardsHtml}
+              ${statusHtml}
             </div>
           </div>
         `;
@@ -3518,28 +3637,10 @@
       if (target.hp <= 0) {
         spawnExplosion(target.x, target.y, target.color);
         spawnFloatingText(target.x, target.y - 36, 'K.O.!', '#facc15');
-      }
-    }
-
-    function resolveWallCollision(f) {
-      f.x = clamp(f.x, f.radius + 8, ARENA_W - f.radius - 8);
-      f.y = clamp(f.y, f.radius + 8, ARENA_H - f.radius - 8);
-      if (f.flyTimer > 0) return;
-
-      for (const w of ARENA_WALLS) {
-        const cx = clamp(f.x, w.x, w.x + w.w);
-        const cy = clamp(f.y, w.y, w.y + w.h);
-        const dx = f.x - cx;
-        const dy = f.y - cy;
-        const d = Math.hypot(dx, dy);
-        if (d < f.radius) {
-          if (d === 0) {
-            f.y -= f.radius;
-          } else {
-            const push = f.radius - d;
-            f.x += (dx / d) * push;
-            f.y += (dy / d) * push;
-          }
+        if (attacker && attacker.isPlayer && target.team !== attacker.team) {
+          if (!state.killsByChar) state.killsByChar = createInitialKillsByChar();
+          state.killsByChar[attacker.charId] = (state.killsByChar[attacker.charId] || 0) + 1;
+          saveState();
         }
       }
     }
