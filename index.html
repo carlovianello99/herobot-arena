@@ -105,12 +105,12 @@
       animation: popIn 0.25s ease-out forwards;
     }
 
-    /* Canvas Arena Verticale */
+    /* Canvas Arena Verticale a schermo pulito */
     #arenaCanvas {
       display: block;
       width: auto;
-      max-width: 100%;
-      max-height: 74vh;
+      max-width: 96vw;
+      max-height: 95vh;
       height: auto;
       aspect-ratio: 480 / 800;
       margin: 0 auto;
@@ -198,7 +198,7 @@
 <body class="flex flex-col min-h-screen">
 
   <!-- Barra Superiore -->
-  <header class="sticky top-0 z-40 bg-[#121932]/95 backdrop-blur border-b-4 border-[#090d1a] px-3 py-2">
+  <header id="mainHeader" class="sticky top-0 z-40 bg-[#121932]/95 backdrop-blur border-b-4 border-[#090d1a] px-3 py-2">
     <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <!-- Logo -->
       <div class="flex items-center gap-2 cursor-pointer order-1" onclick="switchView('lobby')">
@@ -288,8 +288,29 @@
     </div>
   </div>
 
+  <!-- Modal Pausa / Impostazioni in Partita -->
+  <div id="battlePauseModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 overflow-y-auto">
+    <div class="brawl-card p-4 sm:p-5 w-full max-w-2xl max-h-[92vh] overflow-y-auto animate-pop-in">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="font-brawl text-3xl text-yellow-300 leading-none">PAUSA — IMPOSTAZIONI</h2>
+          <p class="text-xs text-slate-300 mt-1">La partita è in pausa. Modifica i comandi e poi riprendi.</p>
+        </div>
+      </div>
+
+      <!-- Contenitore dinamico per i controlli Impostazioni -->
+      <div id="pauseSettingsMount"></div>
+
+      <!-- Azioni di Pausa -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4 pt-3 border-t-2 border-slate-700">
+        <button onclick="resumeBattleFromPause()" class="brawl-btn py-2.5 text-xl bg-emerald-500">▶ RIPRENDI PARTITA</button>
+        <button onclick="exitMatchEarly()" class="brawl-btn py-2.5 text-xl bg-rose-600">🏠 ESCI DALLA PARTITA</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Contenuto Principale -->
-  <main class="flex-1 w-full max-w-5xl mx-auto p-3 sm:p-4">
+  <main id="mainContainer" class="flex-1 w-full max-w-5xl mx-auto p-3 sm:p-4">
 
     <!-- ===================== VISTA LOBBY ===================== -->
     <section id="view-lobby" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -305,7 +326,7 @@
         <h2 id="lobbyCharName" class="font-brawl text-3xl text-yellow-300 leading-none">HEROBOT BASE</h2>
         <p id="lobbyCharDesc" class="text-xs text-slate-300 mt-1 mb-3"></p>
 
-        <div id="lobbyCharStats" class="w-full grid grid-cols-3 gap-2 mb-3 text-xs"></div>
+        <div id="lobbyCharStats" class="w-full grid grid-cols-2 gap-2 mb-3 text-xs"></div>
 
         <div id="lobbyBuildSummary" class="w-full grid grid-cols-2 gap-1.5 text-left"></div>
       </div>
@@ -358,76 +379,36 @@
       </div>
     </section>
 
-    <!-- ===================== VISTA BATTAGLIA ===================== -->
-    <section id="view-battle" class="hidden">
-      <div class="max-w-lg mx-auto flex flex-col items-center gap-2">
-        <!-- Barra Info Match -->
-        <div class="w-full flex items-center justify-between gap-2 px-1">
-          <button onclick="exitMatchEarly()" class="brawl-btn px-3 py-1 text-sm bg-rose-600">← ESCI</button>
-          <div id="battleTeamStatus" class="font-brawl text-lg sm:text-xl text-yellow-300 text-center">⚔️ 1 vs 1</div>
-          <div id="battleModeBadge" class="text-xs font-black px-2.5 py-1 rounded-xl bg-[#243056] border-2 border-[#090d1a] text-sky-300">NORMALE</div>
+    <!-- ===================== VISTA BATTAGLIA (SCHERMATA PULITA) ===================== -->
+    <section id="view-battle" class="hidden relative w-full min-h-screen flex items-center justify-center p-2">
+      <!-- Pulsante Impostazioni fisso in alto a destra -->
+      <button onclick="openBattlePauseModal()" class="fixed top-3 right-3 z-40 brawl-btn px-3 py-2 text-sm sm:text-base bg-slate-700">
+        ⚙️ IMPOSTAZIONI
+      </button>
+
+      <!-- Campo di Gioco Verticale + Overlay di gioco -->
+      <div class="relative inline-block">
+        <canvas id="arenaCanvas" width="480" height="800"></canvas>
+
+        <!-- Overlay Comandi Touch Mobile -->
+        <div id="mobileControlsOverlay" class="hidden absolute inset-0 z-20 pointer-events-none overflow-hidden rounded-[18px] touch-zone"></div>
+
+        <!-- Overlay Countdown -->
+        <div id="countdownOverlay" class="hidden absolute inset-0 z-30 flex items-center justify-center bg-black/45 rounded-[18px] pointer-events-none">
+          <div id="countdownText" class="font-brawl text-7xl text-yellow-300 animate-pop-in">3</div>
         </div>
 
-        <!-- Canvas Verticale di Gioco + Overlay Comandi Mobile / Countdown / Fine Match -->
-        <div class="relative w-full flex justify-center">
-          <div class="relative inline-block">
-            <canvas id="arenaCanvas" width="480" height="800"></canvas>
-
-            <!-- Overlay Comandi Touch Mobile -->
-            <div id="mobileControlsOverlay" class="hidden absolute inset-0 z-20 pointer-events-none overflow-hidden rounded-[18px] touch-zone"></div>
-
-            <!-- Overlay Countdown -->
-            <div id="countdownOverlay" class="hidden absolute inset-0 z-30 flex items-center justify-center bg-black/45 rounded-[18px] pointer-events-none">
-              <div id="countdownText" class="font-brawl text-7xl text-yellow-300 animate-pop-in">3</div>
+        <!-- Overlay Fine Match -->
+        <div id="matchEndOverlay" class="hidden absolute inset-0 z-30 flex items-center justify-center bg-black/70 rounded-[18px] p-4">
+          <div class="brawl-card p-5 w-full max-w-sm text-center animate-pop-in">
+            <div id="matchEndIcon" class="text-5xl mb-1">🏆</div>
+            <h2 id="matchEndTitle" class="font-brawl text-4xl text-yellow-300">VITTORIA!</h2>
+            <p id="matchEndSubtitle" class="text-xs text-slate-300 mt-1 mb-3"></p>
+            <div id="matchEndReward" class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-3 mb-4 font-brawl text-2xl text-yellow-300"></div>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="startMatch()" class="brawl-btn py-2 text-lg bg-emerald-500">🔄 RIVINCITA</button>
+              <button onclick="switchView('lobby')" class="brawl-btn py-2 text-lg bg-sky-500">🏠 LOBBY</button>
             </div>
-
-            <!-- Overlay Fine Match -->
-            <div id="matchEndOverlay" class="hidden absolute inset-0 z-30 flex items-center justify-center bg-black/70 rounded-[18px] p-4">
-              <div class="brawl-card p-5 w-full max-w-sm text-center animate-pop-in">
-                <div id="matchEndIcon" class="text-5xl mb-1">🏆</div>
-                <h2 id="matchEndTitle" class="font-brawl text-4xl text-yellow-300">VITTORIA!</h2>
-                <p id="matchEndSubtitle" class="text-xs text-slate-300 mt-1 mb-3"></p>
-                <div id="matchEndReward" class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-3 mb-4 font-brawl text-2xl text-yellow-300"></div>
-                <div class="grid grid-cols-2 gap-2">
-                  <button onclick="startMatch()" class="brawl-btn py-2 text-lg bg-emerald-500">🔄 RIVINCITA</button>
-                  <button onclick="switchView('lobby')" class="brawl-btn py-2 text-lg bg-sky-500">🏠 LOBBY</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- HUD Cooldown dei 5 Slot -->
-        <div class="w-full grid grid-cols-5 gap-1.5">
-          <div class="bg-[#1b2442] border-3 border-[#090d1a] rounded-xl p-1.5 text-center relative overflow-hidden">
-            <div id="cd-leftArm" class="absolute bottom-0 left-0 right-0 bg-black/55 pointer-events-none" style="height:0%"></div>
-            <div class="relative z-10 text-lg leading-none" id="hud-leftArmIcon">🔫</div>
-            <div class="relative z-10 text-[9px] font-black text-sky-300 mt-0.5">BR. SX</div>
-            <div class="relative z-10 text-[9px] font-extrabold text-yellow-300" id="hud-key-leftArm">J</div>
-          </div>
-          <div class="bg-[#1b2442] border-3 border-[#090d1a] rounded-xl p-1.5 text-center relative overflow-hidden">
-            <div id="cd-rightArm" class="absolute bottom-0 left-0 right-0 bg-black/55 pointer-events-none" style="height:0%"></div>
-            <div class="relative z-10 text-lg leading-none" id="hud-rightArmIcon">🔫</div>
-            <div class="relative z-10 text-[9px] font-black text-sky-300 mt-0.5">BR. DX</div>
-            <div class="relative z-10 text-[9px] font-extrabold text-yellow-300" id="hud-key-rightArm">K</div>
-          </div>
-          <div class="bg-[#1b2442] border-3 border-[#090d1a] rounded-xl p-1.5 text-center relative overflow-hidden">
-            <div id="cd-legs" class="absolute bottom-0 left-0 right-0 bg-black/55 pointer-events-none" style="height:0%"></div>
-            <div class="relative z-10 text-lg leading-none" id="hud-legsIcon">👟</div>
-            <div class="relative z-10 text-[9px] font-black text-emerald-300 mt-0.5">GAMBE</div>
-            <div class="relative z-10 text-[9px] font-extrabold text-yellow-300" id="hud-key-legs">SPAZIO</div>
-          </div>
-          <div class="bg-[#1b2442] border-3 border-[#090d1a] rounded-xl p-1.5 text-center relative overflow-hidden">
-            <div id="cd-core" class="absolute bottom-0 left-0 right-0 bg-black/55 pointer-events-none" style="height:0%"></div>
-            <div class="relative z-10 text-lg leading-none" id="hud-coreIcon">🛡️</div>
-            <div class="relative z-10 text-[9px] font-black text-purple-300 mt-0.5">NUCLEO</div>
-            <div class="relative z-10 text-[9px] font-extrabold text-yellow-300" id="hud-key-core">L</div>
-          </div>
-          <div id="overrideHudBox" class="bg-[#1b2442] border-3 border-[#090d1a] rounded-xl p-1.5 text-center relative overflow-hidden">
-            <div id="cd-override" class="absolute bottom-0 left-0 top-0 bg-yellow-400/35 pointer-events-none" style="width:0%"></div>
-            <div class="relative z-10 text-lg leading-none" id="hud-overrideIcon">⚡</div>
-            <div class="relative z-10 text-[9px] font-black text-yellow-300 mt-0.5" id="hud-overridePct">0%</div>
-            <div class="relative z-10 text-[9px] font-extrabold text-white" id="hud-key-override">I</div>
           </div>
         </div>
       </div>
@@ -435,10 +416,11 @@
 
     <!-- ===================== VISTA GARAGE ===================== -->
     <section id="view-garage" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-      <!-- Anteprima Frontale + Selezione Herobot -->
+      <!-- Anteprima Frontale + Statistiche + Selezione Herobot -->
       <div class="lg:col-span-5 brawl-card p-4 flex flex-col items-center">
         <h2 class="font-brawl text-2xl text-yellow-300 mb-1">ANTEPRIMA HEROBOT</h2>
         <canvas id="garagePreviewCanvas" width="240" height="240" class="w-52 h-52 sm:w-60 sm:h-60 rounded-2xl bg-[#151c33] border-3 border-[#090d1a] my-2"></canvas>
+        <div id="garageCharStats" class="w-full grid grid-cols-2 gap-2 my-2 text-xs"></div>
         <div class="w-full mt-2">
           <div class="text-xs font-black text-slate-300 mb-2 text-center">SCEGLI HEROBOT</div>
           <div id="garageCharList" class="grid grid-cols-3 gap-2"></div>
@@ -513,55 +495,60 @@
           </div>
         </div>
 
-        <!-- Selettore Computer / Mobile -->
-        <div class="grid grid-cols-2 gap-2.5 mb-4">
-          <button onclick="setControlMode('pc')" id="ctrlMode-pc" class="brawl-btn py-2.5 px-3 text-base bg-sky-500 ring-4 ring-white">
-            💻 COMPUTER (PC)<br><span class="text-[11px] font-sans font-bold opacity-95">Tastiera e Mouse</span>
-          </button>
-          <button onclick="setControlMode('mobile')" id="ctrlMode-mobile" class="brawl-btn py-2.5 px-3 text-base bg-indigo-600">
-            📱 MOBILE (TOUCH)<br><span class="text-[11px] font-sans font-bold opacity-95">Joystick e Pulsanti</span>
-          </button>
-        </div>
-
-        <!-- Pannello Impostazioni PC -->
-        <div id="settings-pc-panel">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <p class="text-xs sm:text-sm text-slate-300">Clicca su un'azione e premi un tasto della <b>tastiera</b> o del <b>mouse</b> per assegnarlo (ESC per annullare).</p>
-            <button onclick="resetKeybinds()" class="brawl-btn px-3 py-1.5 text-xs bg-rose-600">↺ RIPRISTINA TASTI</button>
-          </div>
-
-          <div id="keybindStatusMsg" class="hidden mb-3 px-4 py-2 rounded-xl bg-yellow-400/20 border-2 border-yellow-300 text-yellow-200 text-sm font-black text-center"></div>
-
-          <div id="settingsKeybindList" class="space-y-2 mt-3"></div>
-        </div>
-
-        <!-- Pannello Impostazioni Mobile -->
-        <div id="settings-mobile-panel" class="hidden space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="text-xs sm:text-sm text-slate-300"><b>Trascina</b> il joystick e i pulsanti per spostarli. Tocca un elemento per <b>ingrandirlo o rimpicciolirlo</b>.</p>
-            <button onclick="resetMobileLayout()" class="brawl-btn px-3 py-1.5 text-xs bg-rose-600">↺ RIPRISTINA LAYOUT</button>
-          </div>
-
-          <!-- Controllo Dimensione Elemento Selezionato -->
-          <div class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-3 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div class="text-center sm:text-left">
-              <div class="text-[10px] font-black text-slate-400">ELEMENTO SELEZIONATO</div>
-              <div id="mobileSelectedLabel" class="font-brawl text-xl text-sky-300">🕹️ JOYSTICK</div>
+        <!-- Contenitore condiviso con il modal di Pausa in battaglia -->
+        <div id="settingsPageMount">
+          <div id="settingsSharedContent">
+            <!-- Selettore Computer / Mobile -->
+            <div class="grid grid-cols-2 gap-2.5 mb-4">
+              <button onclick="setControlMode('pc')" id="ctrlMode-pc" class="brawl-btn py-2.5 px-3 text-base bg-sky-500 ring-4 ring-white">
+                💻 COMPUTER (PC)<br><span class="text-[11px] font-sans font-bold opacity-95">Tastiera e Mouse</span>
+              </button>
+              <button onclick="setControlMode('mobile')" id="ctrlMode-mobile" class="brawl-btn py-2.5 px-3 text-base bg-indigo-600">
+                📱 MOBILE (TOUCH)<br><span class="text-[11px] font-sans font-bold opacity-95">Joystick e Pulsanti</span>
+              </button>
             </div>
-            <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
-              <button onclick="stepMobileScale(-0.1)" class="brawl-btn px-3 py-1 text-base bg-slate-700">−</button>
-              <input id="mobileScaleSlider" type="range" min="0.6" max="1.6" step="0.05" value="1" oninput="setMobileControlScale(parseFloat(this.value))" class="w-32 sm:w-40 accent-yellow-400 cursor-pointer" />
-              <button onclick="stepMobileScale(0.1)" class="brawl-btn px-3 py-1 text-base bg-slate-700">+</button>
-              <span id="mobileScaleValue" class="font-brawl text-yellow-300 text-base w-12 text-right">100%</span>
-            </div>
-          </div>
 
-          <!-- Area Editor Drag & Drop -->
-          <div id="mobileLayoutEditor">
-            <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
-              <div class="text-center opacity-35">
-                <div class="font-brawl text-2xl text-[#090d1a]">ANTEPRIMA ARENA</div>
-                <div class="text-xs font-black text-[#090d1a]">Trascina i controlli qui</div>
+            <!-- Pannello Impostazioni PC -->
+            <div id="settings-pc-panel">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <p class="text-xs sm:text-sm text-slate-300">Clicca su un'azione e premi un tasto della <b>tastiera</b> o del <b>mouse</b> per assegnarlo (ESC per annullare).</p>
+                <button onclick="resetKeybinds()" class="brawl-btn px-3 py-1.5 text-xs bg-rose-600">↺ RIPRISTINA TASTI</button>
+              </div>
+
+              <div id="keybindStatusMsg" class="hidden mb-3 px-4 py-2 rounded-xl bg-yellow-400/20 border-2 border-yellow-300 text-yellow-200 text-sm font-black text-center"></div>
+
+              <div id="settingsKeybindList" class="space-y-2 mt-3"></div>
+            </div>
+
+            <!-- Pannello Impostazioni Mobile -->
+            <div id="settings-mobile-panel" class="hidden space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-xs sm:text-sm text-slate-300"><b>Trascina</b> il joystick e i pulsanti per spostarli. Tocca un elemento per <b>ingrandirlo o rimpicciolirlo</b>.</p>
+                <button onclick="resetMobileLayout()" class="brawl-btn px-3 py-1.5 text-xs bg-rose-600">↺ RIPRISTINA LAYOUT</button>
+              </div>
+
+              <!-- Controllo Dimensione Elemento Selezionato -->
+              <div class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div class="text-center sm:text-left">
+                  <div class="text-[10px] font-black text-slate-400">ELEMENTO SELEZIONATO</div>
+                  <div id="mobileSelectedLabel" class="font-brawl text-xl text-sky-300">🕹️ JOYSTICK</div>
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
+                  <button onclick="stepMobileScale(-0.1)" class="brawl-btn px-3 py-1 text-base bg-slate-700">−</button>
+                  <input id="mobileScaleSlider" type="range" min="0.6" max="1.6" step="0.05" value="1" oninput="setMobileControlScale(parseFloat(this.value))" class="w-32 sm:w-40 accent-yellow-400 cursor-pointer" />
+                  <button onclick="stepMobileScale(0.1)" class="brawl-btn px-3 py-1 text-base bg-slate-700">+</button>
+                  <span id="mobileScaleValue" class="font-brawl text-yellow-300 text-base w-12 text-right">100%</span>
+                </div>
+              </div>
+
+              <!-- Area Editor Drag & Drop -->
+              <div id="mobileLayoutEditor">
+                <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
+                  <div class="text-center opacity-35">
+                    <div class="font-brawl text-2xl text-[#090d1a]">ANTEPRIMA ARENA</div>
+                    <div class="text-xs font-black text-[#090d1a]">Trascina i controlli qui</div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -841,6 +828,30 @@
       return Math.hypot(x2 - x1, y2 - y1);
     }
 
+    function renderStatBlocks(val, activeColor) {
+      const filled = clamp(Math.round(val), 1, 5);
+      let html = '<div class="flex items-center justify-center gap-1 mt-1.5">';
+      for (let i = 1; i <= 5; i++) {
+        const bg = i <= filled ? activeColor : '#1e293b';
+        html += `<span class="flex-1 h-3.5 rounded-sm border-2 border-[#090d1a]" style="background:${bg};"></span>`;
+      }
+      html += '</div>';
+      return html;
+    }
+
+    function renderCharStatsHtml(ch) {
+      return `
+        <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-2 text-center">
+          <div class="text-[11px] font-black text-emerald-300 tracking-wide">VITA</div>
+          ${renderStatBlocks(ch.hpRating, '#22c55e')}
+        </div>
+        <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-2 text-center">
+          <div class="text-[11px] font-black text-sky-300 tracking-wide">VELOCITÀ</div>
+          ${renderStatBlocks(ch.speedRating, '#38bdf8')}
+        </div>
+      `;
+    }
+
     let toastTimer = null;
     function showToast(html) {
       const box = document.getElementById('toastBox');
@@ -963,7 +974,9 @@
         name: 'Herobot Base',
         desc: 'Equilibrato in ogni parametro, ideale per ogni build.',
         hp: 1000,
-        speed: 108,
+        speed: 135,
+        hpRating: 3,
+        speedRating: 3,
         dmgMult: 1.0,
         color: '#3b82f6',
         accent: '#60a5fa'
@@ -973,18 +986,22 @@
         name: 'Herobot Speedster',
         desc: 'Agilissimo e letale nelle schivate, ma con meno vita.',
         hp: 820,
-        speed: 133,
-        dmgMult: 1.08,
+        speed: 166,
+        hpRating: 2,
+        speedRating: 5,
+        dmgMult: 1.0,
         color: '#10b981',
         accent: '#34d399'
       },
       tank: {
         id: 'tank',
         name: 'Herobot Tank',
-        desc: 'Corazza pesantissima e colpi potenti, ma più lento.',
+        desc: 'Corazza pesantissima e alta resistenza, ma più lento.',
         hp: 1420,
-        speed: 88,
-        dmgMult: 1.12,
+        speed: 110,
+        hpRating: 5,
+        speedRating: 2,
+        dmgMult: 1.0,
         color: '#f59e0b',
         accent: '#fbbf24'
       }
@@ -1543,6 +1560,7 @@
       if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
 
       if (currentView === 'battle') {
+        if (battleState && battleState.paused) return;
         if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
           e.preventDefault();
         }
@@ -1567,6 +1585,7 @@
         return;
       }
       if (currentView === 'battle' && state.controlMode === 'pc') {
+        if (battleState && battleState.paused) return;
         const code = `Mouse${e.button}`;
         const firstPress = !activeInputs.has(code);
         activeInputs.add(code);
@@ -1982,12 +2001,35 @@
       }
     }
 
+    function mountSettingsContent(targetId) {
+      const content = document.getElementById('settingsSharedContent');
+      const target = document.getElementById(targetId);
+      if (content && target && content.parentElement !== target) {
+        target.appendChild(content);
+      }
+    }
+
     function switchView(view) {
       if (currentView === 'battle' && view !== 'battle') {
         stopBattleLoop();
       }
       listeningAction = null;
+      const pauseModal = document.getElementById('battlePauseModal');
+      if (pauseModal) pauseModal.classList.add('hidden');
+
       currentView = view;
+
+      // Nascondi header e padding extra in partita per schermata pulita
+      const header = document.getElementById('mainHeader');
+      const mainEl = document.getElementById('mainContainer');
+      if (header) header.classList.toggle('hidden', view === 'battle');
+      if (mainEl) {
+        if (view === 'battle') {
+          mainEl.className = 'flex-1 w-full';
+        } else {
+          mainEl.className = 'flex-1 w-full max-w-5xl mx-auto p-3 sm:p-4';
+        }
+      }
 
       ['lobby', 'battle', 'garage', 'gacha', 'challenges', 'settings'].forEach(v => {
         const el = document.getElementById(`view-${v}`);
@@ -2003,7 +2045,10 @@
       if (view === 'garage') renderGarage();
       if (view === 'gacha') renderGacha();
       if (view === 'challenges') renderChallenges();
-      if (view === 'settings') renderSettings();
+      if (view === 'settings') {
+        mountSettingsContent('settingsPageMount');
+        renderSettings();
+      }
       updateHud();
     }
 
@@ -2036,23 +2081,7 @@
       document.getElementById('lobbyCharName').textContent = ch.name.toUpperCase();
       document.getElementById('lobbyCharDesc').textContent = ch.desc;
 
-      const legsItem = ITEMS[state.loadout.legs] || ITEMS.dash;
-      const realSpeed = Math.round(ch.speed * (legsItem.speedBonus || 1));
-
-      document.getElementById('lobbyCharStats').innerHTML = `
-        <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-1.5">
-          <div class="text-[10px] font-black text-emerald-300">VITA</div>
-          <div class="font-brawl text-lg text-white">${ch.hp}</div>
-        </div>
-        <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-1.5">
-          <div class="text-[10px] font-black text-sky-300">VELOCITÀ</div>
-          <div class="font-brawl text-lg text-white">${realSpeed}</div>
-        </div>
-        <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-1.5">
-          <div class="text-[10px] font-black text-rose-300">POTENZA</div>
-          <div class="font-brawl text-lg text-white">${Math.round(ch.dmgMult * 100)}%</div>
-        </div>
-      `;
+      document.getElementById('lobbyCharStats').innerHTML = renderCharStatsHtml(ch);
 
       const slots = [
         { label: 'BRACCIO SX', item: ITEMS[state.loadout.leftArm] },
@@ -2139,6 +2168,12 @@
     }
 
     function renderGarage() {
+      const activeChar = CHARACTERS[state.selectedChar] || CHARACTERS.brawler;
+      const garageStatsEl = document.getElementById('garageCharStats');
+      if (garageStatsEl) {
+        garageStatsEl.innerHTML = renderCharStatsHtml(activeChar);
+      }
+
       // Lista Herobot
       const charList = document.getElementById('garageCharList');
       charList.innerHTML = Object.values(CHARACTERS).map(ch => {
@@ -2148,7 +2183,7 @@
           <button onclick="selectChar('${ch.id}')" class="brawl-btn p-2 text-center ${selected ? 'bg-yellow-500 ring-3 ring-white' : (unlocked ? 'bg-[#243056]' : 'bg-slate-800 opacity-60')}">
             <div class="w-7 h-7 rounded-full mx-auto mb-1 border-2 border-[#090d1a]" style="background:${ch.color}"></div>
             <div class="text-xs leading-tight">${ch.name.replace('Herobot ', '')}</div>
-            <div class="text-[10px] font-sans font-bold text-slate-200">${unlocked ? `${ch.hp} HP` : '🔒'}</div>
+            <div class="text-[10px] font-sans font-bold text-slate-200">${unlocked ? (selected ? 'ATTIVO' : 'PRONTO') : '🔒'}</div>
           </button>
         `;
       }).join('');
@@ -2339,8 +2374,38 @@
     }
 
     // =========================================================================
-    // 7. IMPOSTAZIONI (PC & EDITOR MOBILE TOUCH)
+    // 7. IMPOSTAZIONI (PC & EDITOR MOBILE TOUCH + PAUSA IN PARTITA)
     // =========================================================================
+    function openBattlePauseModal() {
+      if (!battleState || battleState.ended) return;
+      battleState.paused = true;
+      activeInputs.clear();
+      mobileActions.clear();
+      mobileMove.x = 0;
+      mobileMove.y = 0;
+      listeningAction = null;
+
+      mountSettingsContent('pauseSettingsMount');
+      const modal = document.getElementById('battlePauseModal');
+      if (modal) modal.classList.remove('hidden');
+      renderSettings();
+      playSound('click');
+    }
+
+    function resumeBattleFromPause() {
+      listeningAction = null;
+      const modal = document.getElementById('battlePauseModal');
+      if (modal) modal.classList.add('hidden');
+      mountSettingsContent('settingsPageMount');
+
+      if (battleState && !battleState.ended) {
+        setupMobileBattleControls(battleState.player);
+        lastFrameTime = performance.now();
+        battleState.paused = false;
+      }
+      playSound('click');
+    }
+
     function setControlMode(mode) {
       if (mode !== 'pc' && mode !== 'mobile') return;
       state.controlMode = mode;
@@ -2590,18 +2655,6 @@
       };
     }
 
-    function updateBattleControlsUI() {
-      const setLbl = (id, key) => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = state.controlMode === 'mobile' ? 'TOUCH' : formatKeyCode(state.keybinds[key]);
-      };
-      setLbl('hud-key-leftArm', 'leftArm');
-      setLbl('hud-key-rightArm', 'rightArm');
-      setLbl('hud-key-legs', 'legs');
-      setLbl('hud-key-core', 'core');
-      setLbl('hud-key-override', 'override');
-    }
-
     function startMatch() {
       initAudio();
       switchView('battle');
@@ -2677,16 +2730,10 @@
         camY: clamp(player.y - VIEW_H / 2, 0, ARENA_H - VIEW_H),
         shake: 0,
         countdown: 2.2,
+        paused: false,
         ended: false
       };
 
-      document.getElementById('battleModeBadge').textContent = diff.label;
-      document.getElementById('hud-leftArmIcon').innerHTML = ITEMS[player.loadout.leftArm].icon;
-      document.getElementById('hud-rightArmIcon').innerHTML = ITEMS[player.loadout.rightArm].icon;
-      document.getElementById('hud-legsIcon').innerHTML = ITEMS[player.loadout.legs].icon;
-      document.getElementById('hud-coreIcon').innerHTML = ITEMS[player.loadout.core].icon;
-      document.getElementById('hud-overrideIcon').innerHTML = ITEMS[player.loadout.override].icon;
-      updateBattleControlsUI();
       setupMobileBattleControls(player);
 
       document.getElementById('matchEndOverlay').classList.add('hidden');
@@ -2763,6 +2810,7 @@
       };
 
       joyBase.addEventListener('pointerdown', (e) => {
+        if (battleState && battleState.paused) return;
         e.preventDefault();
         joyPointerId = e.pointerId;
         try { joyBase.setPointerCapture(e.pointerId); } catch (_) {}
@@ -2803,6 +2851,7 @@
 
         const btnEl = wrap.querySelector('.mobile-action-btn');
         const onPress = (e) => {
+          if (battleState && battleState.paused) return;
           e.preventDefault();
           btnEl.classList.add('pressed');
           mobileActions.add(actId);
@@ -2829,6 +2878,7 @@
 
     function exitMatchEarly() {
       stopBattleLoop();
+      mountSettingsContent('settingsPageMount');
       switchView('lobby');
     }
 
@@ -3114,7 +3164,7 @@
 
     function updateBattle(dt) {
       const bs = battleState;
-      if (!bs || bs.ended) return;
+      if (!bs || bs.ended || bs.paused) return;
 
       if (bs.countdown > 0) {
         bs.countdown -= dt;
@@ -3285,13 +3335,6 @@
       const blueAlive = bs.fighters.filter(f => f.team === 'blue' && f.hp > 0).length;
       const redAlive = bs.fighters.filter(f => f.team === 'red' && f.hp > 0).length;
 
-      const teamStatus = document.getElementById('battleTeamStatus');
-      if (teamStatus) {
-        teamStatus.textContent = bs.mode === '3v3'
-          ? `🔵 BLU ${blueAlive}  vs  ${redAlive} ROSSI 🔴`
-          : `⚔️ 1 vs 1`;
-      }
-
       if (redAlive === 0) {
         endMatch(true);
       } else if (blueAlive === 0) {
@@ -3300,46 +3343,27 @@
     }
 
     function updateBattleHud() {
+      if (state.controlMode !== 'mobile') return;
       const p = battleState.player;
-      const setCd = (id, cur, max) => {
-        const el = document.getElementById(id);
+      const ovPct = Math.round(p.overrideCharge);
+
+      const setMobCd = (id, cur, max) => {
+        const el = document.getElementById(`mcd-${id}`);
         if (el) el.style.height = `${max > 0 ? clamp((cur / max) * 100, 0, 100) : 0}%`;
       };
-      setCd('cd-leftArm', p.cd.leftArm, ITEMS[p.loadout.leftArm].cooldown);
-      setCd('cd-rightArm', p.cd.rightArm, ITEMS[p.loadout.rightArm].cooldown);
-      setCd('cd-legs', p.cd.legs, ITEMS[p.loadout.legs].cooldown);
-      setCd('cd-core', p.cd.core, ITEMS[p.loadout.core].cooldown);
+      setMobCd('leftArm', p.cd.leftArm, ITEMS[p.loadout.leftArm].cooldown);
+      setMobCd('rightArm', p.cd.rightArm, ITEMS[p.loadout.rightArm].cooldown);
+      setMobCd('legs', p.cd.legs, ITEMS[p.loadout.legs].cooldown);
+      setMobCd('core', p.cd.core, ITEMS[p.loadout.core].cooldown);
 
-      const ovPct = Math.round(p.overrideCharge);
-      const ovBar = document.getElementById('cd-override');
-      const ovTxt = document.getElementById('hud-overridePct');
-      const ovBox = document.getElementById('overrideHudBox');
-      if (ovBar) ovBar.style.width = `${ovPct}%`;
-      if (ovTxt) ovTxt.textContent = ovPct >= 100 ? 'PRONTO!' : `${ovPct}%`;
-      if (ovBox) {
-        ovBox.classList.toggle('ring-2', ovPct >= 100);
-        ovBox.classList.toggle('ring-yellow-300', ovPct >= 100);
-      }
-
-      if (state.controlMode === 'mobile') {
-        const setMobCd = (id, cur, max) => {
-          const el = document.getElementById(`mcd-${id}`);
-          if (el) el.style.height = `${max > 0 ? clamp((cur / max) * 100, 0, 100) : 0}%`;
-        };
-        setMobCd('leftArm', p.cd.leftArm, ITEMS[p.loadout.leftArm].cooldown);
-        setMobCd('rightArm', p.cd.rightArm, ITEMS[p.loadout.rightArm].cooldown);
-        setMobCd('legs', p.cd.legs, ITEMS[p.loadout.legs].cooldown);
-        setMobCd('core', p.cd.core, ITEMS[p.loadout.core].cooldown);
-
-        const mOvCd = document.getElementById('mcd-override');
-        const mOvLbl = document.getElementById('mlbl-override');
-        const mOvBtn = document.getElementById('mbtn-override');
-        if (mOvCd) mOvCd.style.height = `${100 - ovPct}%`;
-        if (mOvLbl) mOvLbl.textContent = ovPct >= 100 ? 'PRONTO!' : `${ovPct}%`;
-        if (mOvBtn) {
-          mOvBtn.classList.toggle('ring-4', ovPct >= 100);
-          mOvBtn.classList.toggle('ring-white', ovPct >= 100);
-        }
+      const mOvCd = document.getElementById('mcd-override');
+      const mOvLbl = document.getElementById('mlbl-override');
+      const mOvBtn = document.getElementById('mbtn-override');
+      if (mOvCd) mOvCd.style.height = `${100 - ovPct}%`;
+      if (mOvLbl) mOvLbl.textContent = ovPct >= 100 ? 'PRONTO!' : `${ovPct}%`;
+      if (mOvBtn) {
+        mOvBtn.classList.toggle('ring-4', ovPct >= 100);
+        mOvBtn.classList.toggle('ring-white', ovPct >= 100);
       }
     }
 
