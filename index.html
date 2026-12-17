@@ -333,9 +333,22 @@
         <div id="lobbyBuildSummary" class="w-full grid grid-cols-2 gap-1.5 text-left"></div>
       </div>
 
-      <!-- Pannello Gioca + Modalità + Difficoltà + Comandi -->
+      <!-- Pannello Gioca + Tipo Partita + Modalità + Difficoltà + Comandi -->
       <div class="lg:col-span-7 flex flex-col gap-4">
         <div class="brawl-card p-5 flex flex-col gap-4">
+          <!-- Tipo di Partita -->
+          <div>
+            <h3 class="font-brawl text-xl text-emerald-300 mb-2">TIPO DI PARTITA</h3>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button onclick="setGameType('elimination')" id="gtype-elimination" class="brawl-btn py-2.5 px-3 text-lg bg-emerald-600 ring-4 ring-white">
+                ⚔️ ELIMINAZIONE<br><span class="text-[11px] font-sans font-bold opacity-95">Elimina gli avversari</span>
+              </button>
+              <button onclick="setGameType('ctf')" id="gtype-ctf" class="brawl-btn py-2.5 px-3 text-lg bg-rose-600">
+                🚩 CATTURA LA BANDIERA<br><span class="text-[11px] font-sans font-bold opacity-95">2 min o 10 bandiere</span>
+              </button>
+            </div>
+          </div>
+
           <!-- Modalità di Battaglia -->
           <div>
             <h3 class="font-brawl text-xl text-sky-300 mb-2">MODALITÀ ARENA</h3>
@@ -1745,6 +1758,7 @@
     let currentView = 'lobby';
     let selectedDifficulty = 'normal';
     let selectedBattleMode = '1v1';
+    let selectedGameType = 'elimination';
     let selectedGarageSlot = 'leftArm';
     let battlePaused = false;
 
@@ -2319,6 +2333,18 @@
         renderSettings();
       }
       updateHud();
+    }
+
+    function setGameType(type) {
+      selectedGameType = type;
+      playSound('click');
+      ['elimination', 'ctf'].forEach(t => {
+        const btn = document.getElementById(`gtype-${t}`);
+        if (btn) {
+          btn.classList.toggle('ring-4', t === type);
+          btn.classList.toggle('ring-white', t === type);
+        }
+      });
     }
 
     function setBattleMode(mode) {
@@ -2911,6 +2937,8 @@
       const effW = VIEW_W / CAM_ZOOM;
       const effH = VIEW_H / CAM_ZOOM;
       return {
+        ctf: null,
+        player,
         fighters: [player, enemy],
         projectiles: [],
         beams: [],
@@ -3072,7 +3100,7 @@
     }
 
     // =========================================================================
-    // 8. MOTORE ARENA VERTICALE RADDOPPIATA (960x1600, ZOOM 0.82, 1vs1 e 3vs3)
+    // 8. MOTORE ARENA VERTICALE (960x1600, ZOOM 0.82, 1vs1 e 3vs3, ELIM + CTF)
     // =========================================================================
     const VIEW_W = 480;
     const VIEW_H = 800;
@@ -3115,10 +3143,13 @@
       };
     }
 
-    function createFighter({ id, team, isPlayer, charId, loadout, x, y, diff }) {
+    function createFighter({ id, team, isPlayer, charId, loadout, x, y, diff, isCtf = false }) {
       const ch = CHARACTERS[charId] || CHARACTERS.brawler;
       const isEnemy = team === 'red';
-      const maxHp = Math.round(ch.hp * (isEnemy ? diff.hpMult : 1));
+      let maxHp = Math.round(ch.hp * (isEnemy ? diff.hpMult : 1));
+      if (isCtf) {
+        maxHp = Math.round(maxHp * 0.5);
+      }
       return {
         id,
         team,
@@ -3130,6 +3161,9 @@
         loadout: { ...loadout },
         x,
         y,
+        spawnX: x,
+        spawnY: y,
+        respawnTimer: 0,
         vx: 0,
         vy: 0,
         radius: charId === 'tank' ? 26 : (charId === 'speedster' ? 20 : 22),
@@ -3167,6 +3201,7 @@
       const diff = DIFFICULTIES[selectedDifficulty] || DIFFICULTIES.normal;
       const charKeys = Object.keys(CHARACTERS);
       const fighters = [];
+      const isCtf = selectedGameType === 'ctf';
 
       const playerLoadout = {
         ...state.loadout,
@@ -3181,7 +3216,8 @@
         loadout: playerLoadout,
         x: ARENA_W / 2,
         y: ARENA_H - 130,
-        diff
+        diff,
+        isCtf
       });
       fighters.push(player);
 
@@ -3196,7 +3232,8 @@
             loadout: randomLoadout(cid),
             x: ARENA_W / 2 + ox,
             y: ARENA_H - 170,
-            diff
+            diff,
+            isCtf
           }));
         });
         [-220, 0, 220].forEach((ox, idx) => {
@@ -3209,7 +3246,8 @@
             loadout: randomLoadout(cid),
             x: ARENA_W / 2 + ox,
             y: 150 + (ox === 0 ? -20 : 20),
-            diff
+            diff,
+            isCtf
           }));
         });
       } else {
@@ -3222,16 +3260,34 @@
           loadout: randomLoadout(cid),
           x: ARENA_W / 2,
           y: 140,
-          diff
+          diff,
+          isCtf
         }));
       }
 
       const effW = VIEW_W / CAM_ZOOM;
       const effH = VIEW_H / CAM_ZOOM;
 
+      const ctfState = isCtf ? {
+        scores: { blue: 0, red: 0 },
+        targetScore: 10,
+        timeLeft: 120,
+        goldenFlag: false,
+        bases: {
+          blue: { x: ARENA_W / 2, y: ARENA_H - 90 },
+          red: { x: ARENA_W / 2, y: 90 }
+        },
+        flags: {
+          blue: { team: 'blue', x: ARENA_W / 2, y: ARENA_H - 90, state: 'home', carrier: null },
+          red: { team: 'red', x: ARENA_W / 2, y: 90, state: 'home', carrier: null }
+        }
+      } : null;
+
       battleState = {
         diff,
         mode: selectedBattleMode,
+        gameType: selectedGameType,
+        ctf: ctfState,
         player,
         fighters,
         projectiles: [],
@@ -3447,6 +3503,14 @@
       battleState.texts.push({ x, y, text, color, life: 0.75, vy: -45 });
     }
 
+    function getCarriedFlag(fighter) {
+      if (!battleState || !battleState.ctf || !fighter) return null;
+      const flags = battleState.ctf.flags;
+      if (flags.blue.carrier === fighter) return flags.blue;
+      if (flags.red.carrier === fighter) return flags.red;
+      return null;
+    }
+
     function findNearestEnemy(fighter) {
       let best = null;
       let bestD = Infinity;
@@ -3637,6 +3701,17 @@
       if (target.hp <= 0) {
         spawnExplosion(target.x, target.y, target.color);
         spawnFloatingText(target.x, target.y - 36, 'K.O.!', '#facc15');
+        if (battleState && battleState.ctf) {
+          const carried = getCarriedFlag(target);
+          if (carried) {
+            carried.carrier = null;
+            carried.state = 'dropped';
+            carried.x = target.x;
+            carried.y = target.y;
+            spawnFloatingText(target.x, target.y - 54, 'BANDIERA CADUTA!', carried.team === 'blue' ? '#38bdf8' : '#f43f5e');
+          }
+          target.respawnTimer = 5.0;
+        }
         if (attacker && attacker.isPlayer && target.team !== attacker.team) {
           if (!state.killsByChar) state.killsByChar = createInitialKillsByChar();
           state.killsByChar[attacker.charId] = (state.killsByChar[attacker.charId] || 0) + 1;
@@ -3668,8 +3743,86 @@
       }
     }
 
+    function isPointBlockedByWall(x, y, pad = 18) {
+      for (const w of ARENA_WALLS) {
+        if (x + pad > w.x && x - pad < w.x + w.w && y + pad > w.y && y - pad < w.y + w.h) {
+          return true;
+        }
+      }
+      return false;
+    }
+
     function updateAI(f, dt) {
       const target = findNearestEnemy(f);
+
+      // IA dedicata per Cattura la Bandiera
+      if (battleState && battleState.ctf) {
+        const ctf = battleState.ctf;
+        const ownBase = ctf.bases[f.team];
+        const ownFlag = ctf.flags[f.team];
+        const enemyTeam = f.team === 'blue' ? 'red' : 'blue';
+        const enemyFlag = ctf.flags[enemyTeam];
+        const carried = getCarriedFlag(f);
+
+        let goalX = enemyFlag.x;
+        let goalY = enemyFlag.y;
+
+        if (carried) {
+          goalX = ownBase.x;
+          goalY = ownBase.y;
+        } else if (ownFlag.state !== 'home') {
+          if (ownFlag.state === 'dropped') {
+            goalX = ownFlag.x;
+            goalY = ownFlag.y;
+          } else if (ownFlag.carrier && ownFlag.carrier.team !== f.team) {
+            goalX = ownFlag.carrier.x;
+            goalY = ownFlag.carrier.y;
+          } else {
+            goalX = enemyFlag.x;
+            goalY = enemyFlag.y;
+          }
+        } else if (enemyFlag.carrier && enemyFlag.carrier.team === f.team && target) {
+          goalX = target.x;
+          goalY = target.y;
+        }
+
+        f.aiStrafeTimer -= dt;
+        if (f.aiStrafeTimer <= 0) {
+          f.aiStrafeDir *= -1;
+          f.aiStrafeTimer = 1.2 + Math.random() * 1.4;
+        }
+
+        const goalAng = Math.atan2(goalY - f.y, goalX - f.x);
+        let moveX = Math.cos(goalAng);
+        let moveY = Math.sin(goalAng);
+
+        if (f.flyTimer <= 0 && isPointBlockedByWall(f.x + moveX * 42, f.y + moveY * 42, f.radius + 4)) {
+          const perpAng = goalAng + (Math.PI / 2) * f.aiStrafeDir;
+          moveX = moveX * 0.25 + Math.cos(perpAng) * 0.95;
+          moveY = moveY * 0.25 + Math.sin(perpAng) * 0.95;
+        }
+
+        const mLen = Math.hypot(moveX, moveY) || 1;
+        f.vx = moveX / mLen;
+        f.vy = moveY / mLen;
+
+        if (target) {
+          const d = dist(f.x, f.y, target.x, target.y);
+          f.angle = Math.atan2(target.y - f.y, target.x - f.x);
+          if (d < 540) {
+            fireArm(f, 'leftArm');
+            fireArm(f, 'rightArm');
+          }
+          if (f.overrideCharge >= 100 && d < 520) activateOverride(f);
+        } else {
+          f.angle = goalAng;
+        }
+
+        if (f.cd.legs <= 0 && Math.random() < (carried ? 0.025 : 0.012)) activateLegs(f);
+        if (f.cd.core <= 0 && f.hp < f.maxHp * 0.65 && Math.random() < 0.025) activateCore(f);
+        return;
+      }
+
       if (!target) {
         f.vx = 0;
         f.vy = 0;
@@ -3733,7 +3886,33 @@
       // Aggiorna tutti gli Herobot (se non siamo nel ritardo finale)
       if (bs.pendingVictory === null) {
         for (const f of bs.fighters) {
-          if (f.hp <= 0) continue;
+          if (f.hp <= 0) {
+            if (bs.ctf && f.respawnTimer > 0) {
+              f.respawnTimer -= dt;
+              if (f.respawnTimer <= 0) {
+                f.respawnTimer = 0;
+                f.hp = f.maxHp;
+                f.x = f.spawnX;
+                f.y = f.spawnY;
+                f.vx = 0;
+                f.vy = 0;
+                f.cd.leftArm = 0;
+                f.cd.rightArm = 0;
+                f.cd.legs = 0;
+                f.cd.core = 0;
+                f.dashTimer = 0;
+                f.turboTimer = 0;
+                f.stealthTimer = 0;
+                f.flyTimer = 0;
+                f.overclockTimer = 0;
+                f.hitFlash = 0;
+                f.shieldTimer = 1.2;
+                spawnParticles(f.x, f.y, f.team === 'blue' ? '#38bdf8' : '#f43f5e', 14, 130);
+                spawnFloatingText(f.x, f.y - 30, 'RESPAWN!', '#4ade80');
+              }
+            }
+            continue;
+          }
 
           f.cd.leftArm = Math.max(0, f.cd.leftArm - dt);
           f.cd.rightArm = Math.max(0, f.cd.rightArm - dt);
@@ -3790,6 +3969,97 @@
           }
 
           resolveWallCollision(f);
+        }
+
+        // Logica Cattura la Bandiera (timer, raccolta, recupero, consegna e Golden Flag)
+        if (bs.ctf) {
+          const ctf = bs.ctf;
+
+          if (!ctf.goldenFlag) {
+            ctf.timeLeft = Math.max(0, ctf.timeLeft - dt);
+            if (ctf.timeLeft <= 0) {
+              if (ctf.scores.blue > ctf.scores.red) {
+                bs.pendingVictory = true;
+                bs.pendingEndTimer = 1.2;
+              } else if (ctf.scores.red > ctf.scores.blue) {
+                bs.pendingVictory = false;
+                bs.pendingEndTimer = 1.2;
+              } else {
+                ctf.goldenFlag = true;
+                playSound('super');
+                spawnFloatingText(bs.player.x, bs.player.y - 48, '⚡ GOLDEN FLAG!', '#facc15');
+              }
+            }
+          }
+
+          // Aggiorna posizione bandiere trasportate
+          for (const flag of [ctf.flags.blue, ctf.flags.red]) {
+            if (flag.carrier) {
+              if (flag.carrier.hp <= 0) {
+                flag.x = flag.carrier.x;
+                flag.y = flag.carrier.y;
+                flag.carrier = null;
+                flag.state = 'dropped';
+              } else {
+                flag.x = flag.carrier.x;
+                flag.y = flag.carrier.y;
+              }
+            }
+          }
+
+          // Raccolta e consegna bandiere
+          if (bs.pendingVictory === null) {
+            for (const f of bs.fighters) {
+              if (f.hp <= 0) continue;
+              const carried = getCarriedFlag(f);
+
+              if (!carried) {
+                for (const flag of [ctf.flags.blue, ctf.flags.red]) {
+                  if (flag.carrier !== null) continue;
+                  if (flag.team === f.team && flag.state === 'home') continue;
+                  if (dist(f.x, f.y, flag.x, flag.y) <= f.radius + 26) {
+                    flag.carrier = f;
+                    flag.state = 'carried';
+                    playSound('dash');
+                    if (flag.team === f.team) {
+                      spawnFloatingText(f.x, f.y - 36, 'RECUPERO BANDIERA!', '#38bdf8');
+                    } else {
+                      spawnFloatingText(f.x, f.y - 36, 'BANDIERA PRESA!', '#facc15');
+                    }
+                    break;
+                  }
+                }
+              } else {
+                const ownBase = ctf.bases[f.team];
+                if (dist(f.x, f.y, ownBase.x, ownBase.y) <= 42) {
+                  if (carried.team === f.team) {
+                    carried.carrier = null;
+                    carried.state = 'home';
+                    carried.x = ownBase.x;
+                    carried.y = ownBase.y;
+                    playSound('click');
+                    spawnParticles(ownBase.x, ownBase.y, f.team === 'blue' ? '#38bdf8' : '#ef4444', 14, 130);
+                    spawnFloatingText(ownBase.x, ownBase.y - 35, 'BANDIERA RIPORTATA!', '#4ade80');
+                  } else {
+                    ctf.scores[f.team] += 1;
+                    const enemyBase = ctf.bases[carried.team];
+                    carried.carrier = null;
+                    carried.state = 'home';
+                    carried.x = enemyBase.x;
+                    carried.y = enemyBase.y;
+                    playSound('win');
+                    spawnParticles(ownBase.x, ownBase.y, '#facc15', 22, 190);
+                    spawnFloatingText(ownBase.x, ownBase.y - 40, '+1 PUNTO!', '#facc15');
+                    if (ctf.goldenFlag || ctf.scores[f.team] >= ctf.targetScore) {
+                      bs.pendingVictory = f.team === 'blue';
+                      bs.pendingEndTimer = 1.2;
+                      break;
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
 
@@ -3893,7 +4163,7 @@
 
       updateMobileBattleHud();
 
-      // Ritardo di 1.2 secondi dopo l'ultimo K.O. prima di mostrare il popup di fine partita
+      // Ritardo di 1.2 secondi dopo l'ultimo K.O. o punto decisivo prima di mostrare il popup di fine partita
       if (bs.pendingVictory !== null) {
         bs.pendingEndTimer -= dt;
         if (bs.pendingEndTimer <= 0) {
@@ -3902,14 +4172,16 @@
         return;
       }
 
-      const blueAlive = bs.fighters.filter(f => f.team === 'blue' && f.hp > 0).length;
-      const redAlive = bs.fighters.filter(f => f.team === 'red' && f.hp > 0).length;
-      if (redAlive === 0) {
-        bs.pendingVictory = true;
-        bs.pendingEndTimer = 1.2;
-      } else if (blueAlive === 0) {
-        bs.pendingVictory = false;
-        bs.pendingEndTimer = 1.2;
+      if (!bs.ctf) {
+        const blueAlive = bs.fighters.filter(f => f.team === 'blue' && f.hp > 0).length;
+        const redAlive = bs.fighters.filter(f => f.team === 'red' && f.hp > 0).length;
+        if (redAlive === 0) {
+          bs.pendingVictory = true;
+          bs.pendingEndTimer = 1.2;
+        } else if (blueAlive === 0) {
+          bs.pendingVictory = false;
+          bs.pendingEndTimer = 1.2;
+        }
       }
     }
 
@@ -3961,9 +4233,11 @@
 
       document.getElementById('matchEndIcon').textContent = victory ? '🏆' : '💥';
       document.getElementById('matchEndTitle').textContent = victory ? 'VITTORIA!' : 'SCONFITTA';
-      document.getElementById('matchEndSubtitle').textContent = victory
-        ? 'Ottimo combattimento nell\'arena!'
-        : 'Potenzia il tuo Herobot nel Garage o apri nuovi pacchetti!';
+      document.getElementById('matchEndSubtitle').textContent = battleState.ctf
+        ? `Cattura la Bandiera${battleState.ctf.goldenFlag ? ' (Golden Flag)' : ''} • Punteggio: Blu ${battleState.ctf.scores.blue} - ${battleState.ctf.scores.red} Rosso`
+        : (victory
+          ? 'Ottimo combattimento nell\'arena!'
+          : 'Potenzia il tuo Herobot nel Garage o apri nuovi pacchetti!');
       document.getElementById('matchEndReward').innerHTML = `+${reward} ${COIN_SVG}`;
 
       const xpBox = document.getElementById('matchEndXp');
@@ -4084,6 +4358,91 @@
       ctx.fillStyle = '#ffffff';
       ctx.fillText(Math.ceil(f.hp), f.x, by - 4);
 
+      // Bandierina sopra la barra della vita se l'Herobot trasporta una bandiera
+      const carriedFlag = getCarriedFlag(f);
+      if (carriedFlag) {
+        const fx = f.x;
+        const fy = by - 18;
+        const flagColor = carriedFlag.team === 'blue' ? '#38bdf8' : '#ef4444';
+        ctx.save();
+        ctx.strokeStyle = '#090d1a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(fx - 6, fy + 2);
+        ctx.lineTo(fx - 6, fy - 18);
+        ctx.stroke();
+
+        ctx.fillStyle = flagColor;
+        ctx.beginPath();
+        ctx.moveTo(fx - 5, fy - 18);
+        ctx.lineTo(fx + 11, fy - 13);
+        ctx.lineTo(fx - 5, fy - 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function drawGroundFlag(ctx, flag) {
+      const flagColor = flag.team === 'blue' ? '#38bdf8' : '#ef4444';
+      const darkColor = flag.team === 'blue' ? '#0284c7' : '#b91c1c';
+      ctx.save();
+      ctx.translate(flag.x, flag.y);
+
+      if (flag.state === 'dropped') {
+        const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.14;
+        ctx.strokeStyle = flagColor;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 24 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Ombra
+      ctx.fillStyle = 'rgba(9, 13, 26, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 15, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Base asta
+      ctx.fillStyle = darkColor;
+      ctx.strokeStyle = '#090d1a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 2, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Asta
+      ctx.strokeStyle = '#090d1a';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 2);
+      ctx.lineTo(0, -34);
+      ctx.stroke();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 2);
+      ctx.lineTo(0, -34);
+      ctx.stroke();
+
+      // Bandiera
+      ctx.fillStyle = flagColor;
+      ctx.strokeStyle = '#090d1a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(1, -33);
+      ctx.lineTo(25, -24);
+      ctx.lineTo(1, -15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
       ctx.restore();
     }
 
@@ -4119,6 +4478,32 @@
       ctx.strokeStyle = '#090d1a';
       ctx.lineWidth = 10;
       ctx.strokeRect(5, 5, ARENA_W - 10, ARENA_H - 10);
+
+      // Pedane spawn (Cattura la Bandiera)
+      if (bs.ctf) {
+        const drawBase = (base, team) => {
+          const isBlue = team === 'blue';
+          ctx.save();
+          ctx.fillStyle = isBlue ? 'rgba(56, 189, 248, 0.22)' : 'rgba(239, 68, 68, 0.22)';
+          ctx.strokeStyle = isBlue ? '#0284c7' : '#dc2626';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(base.x, base.y, 42, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.setLineDash([7, 5]);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(base.x, base.y, 32, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        };
+        drawBase(bs.ctf.bases.blue, 'blue');
+        drawBase(bs.ctf.bases.red, 'red');
+      }
 
       // Ostacoli 2.5D stile Brawl Stars
       for (const w of ARENA_WALLS) {
@@ -4159,6 +4544,12 @@
       // Herobot
       for (const f of bs.fighters) {
         drawTopDownFighter(ctx, f);
+      }
+
+      // Bandiere a terra o allo spawn (Cattura la Bandiera)
+      if (bs.ctf) {
+        if (bs.ctf.flags.blue.carrier === null) drawGroundFlag(ctx, bs.ctf.flags.blue);
+        if (bs.ctf.flags.red.carrier === null) drawGroundFlag(ctx, bs.ctf.flags.red);
       }
 
       // Esplosioni / Distruzione Herobot
@@ -4256,6 +4647,106 @@
           ctx.restore();
         }
       }
+
+      // HUD e indicatori Cattura la Bandiera
+      if (bs.ctf) {
+        const ctf = bs.ctf;
+
+        // Frecce ai bordi per bandiera nemica e propria bandiera se rubata/caduta
+        const flagIndicators = [];
+        if (ctf.flags.red.carrier !== bs.player) {
+          flagIndicators.push({ flag: ctf.flags.red, color: '#facc15' });
+        }
+        if (ctf.flags.blue.state !== 'home' && ctf.flags.blue.carrier !== bs.player) {
+          flagIndicators.push({ flag: ctf.flags.blue, color: '#38bdf8' });
+        }
+        for (const ind of flagIndicators) {
+          const fxPos = (ind.flag.x - bs.camX) * CAM_ZOOM;
+          const fyPos = (ind.flag.y - bs.camY) * CAM_ZOOM;
+          if (fxPos < 10 || fxPos > VIEW_W - 10 || fyPos < 10 || fyPos > VIEW_H - 10) {
+            const ix = clamp(fxPos, 24, VIEW_W - 24);
+            const iy = clamp(fyPos, 56, VIEW_H - 24);
+            const ang = Math.atan2(fyPos - VIEW_H / 2, fxPos - VIEW_W / 2);
+            ctx.save();
+            ctx.translate(ix, iy);
+            ctx.rotate(ang);
+            ctx.fillStyle = ind.color;
+            ctx.strokeStyle = '#090d1a';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(14, 0); ctx.lineTo(-8, -9); ctx.lineTo(-4, 0); ctx.lineTo(-8, 9); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // Barra HUD in alto al centro: Blu | Timer / Golden Flag | Rosso
+        const hudW = 290;
+        const hudH = 38;
+        const hx = (VIEW_W - hudW) / 2;
+        const hy = 12;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        ctx.strokeStyle = '#090d1a';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.roundRect(hx, hy, hudW, hudH, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '900 18px Nunito, sans-serif';
+        ctx.textBaseline = 'middle';
+
+        // Punteggio Blu
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(`🚩 ${ctf.scores.blue}`, hx + 14, hy + hudH / 2);
+
+        // Timer o Golden Flag
+        ctx.textAlign = 'center';
+        if (ctf.goldenFlag) {
+          ctx.font = '900 14px Nunito, sans-serif';
+          ctx.fillStyle = '#facc15';
+          ctx.fillText('⚡ GOLDEN FLAG', VIEW_W / 2, hy + hudH / 2);
+        } else {
+          const totalSec = Math.ceil(ctf.timeLeft);
+          const mins = Math.floor(totalSec / 60);
+          const secs = String(totalSec % 60).padStart(2, '0');
+          ctx.font = '900 17px Nunito, sans-serif';
+          ctx.fillStyle = totalSec <= 15 ? '#fb7185' : '#ffffff';
+          ctx.fillText(`${mins}:${secs}`, VIEW_W / 2, hy + hudH / 2);
+        }
+
+        // Punteggio Rosso
+        ctx.font = '900 18px Nunito, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillText(`${ctf.scores.red} 🚩`, hx + hudW - 14, hy + hudH / 2);
+
+        // Banner Respawn giocatore
+        if (bs.player.hp <= 0 && bs.player.respawnTimer > 0 && bs.pendingVictory === null) {
+          const rSec = Math.ceil(bs.player.respawnTimer);
+          const rw = 210;
+          const rh = 34;
+          const rx = (VIEW_W - rw) / 2;
+          const ry = hy + hudH + 10;
+          ctx.fillStyle = 'rgba(225, 29, 72, 0.92)';
+          ctx.strokeStyle = '#090d1a';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(rx, ry, rw, rh, 10);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.font = '900 15px Nunito, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(`RESPAWN IN ${rSec}s...`, VIEW_W / 2, ry + rh / 2);
+        }
+
+        ctx.restore();
+      }
     }
 
     function renderArena() {
@@ -4294,6 +4785,7 @@
       updateAccountUI();
       setDifficulty('normal');
       setBattleMode('1v1');
+      setGameType('elimination');
       switchView('lobby');
 
       if (window.CloudStorage) {
