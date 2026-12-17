@@ -574,18 +574,23 @@
   <!-- Salvataggio Automatico Online & Login -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken, GoogleAuthProvider, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getAuth, signInWithCustomToken, GoogleAuthProvider, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-    let firebaseConfig = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'herobot-arena';
+    let firebaseConfig = {
+      apiKey: "AIzaSyCORvtSQqz1yeRe1lyywPnCG1INmHC387U",
+      authDomain: "herobot-arena.firebaseapp.com",
+      projectId: "herobot-arena",
+      storageBucket: "herobot-arena.firebasestorage.app",
+      messagingSenderId: "1056261142664",
+      appId: "1:1056261142664:web:3f62025cabffdcdc89473d"
+    };
     try {
       if (typeof __firebase_config !== 'undefined' && __firebase_config) {
         firebaseConfig = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
       }
-    } catch (e) {
-      firebaseConfig = null;
-    }
+    } catch (e) {}
     const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
 
     let db = null;
@@ -623,9 +628,10 @@
 
           if (initialAuthToken) {
             await signInWithCustomToken(auth, initialAuthToken);
-          } else {
-            await signInAnonymously(auth);
+          } else if (typeof auth.authStateReady === 'function') {
+            await auth.authStateReady();
           }
+
           currentUser = auth.currentUser;
           if (!currentUser) return;
 
@@ -655,7 +661,7 @@
         const clean = normalizeUsername(username);
         if (clean.length < 3) return { ok: false, error: 'Il nome utente deve avere almeno 3 caratteri (lettere o numeri).' };
         if (password.length < 4) return { ok: false, error: 'La password deve avere almeno 4 caratteri.' };
-        if (!db || !currentUser) return { ok: false, error: 'Servizio cloud non disponibile su questo host.' };
+        if (!db) return { ok: false, error: 'Servizio cloud non disponibile su questo host.' };
 
         try {
           const accRef = doc(db, 'artifacts', appId, 'public', 'data', 'herobot_accounts', clean);
@@ -681,7 +687,7 @@
       async loginAccount(username, password) {
         const clean = normalizeUsername(username);
         if (!clean || !password) return { ok: false, error: 'Inserisci nome utente e password.' };
-        if (!db || !currentUser) return { ok: false, error: 'Servizio cloud non disponibile su questo host.' };
+        if (!db) return { ok: false, error: 'Servizio cloud non disponibile su questo host.' };
 
         try {
           const accRef = doc(db, 'artifacts', appId, 'public', 'data', 'herobot_accounts', clean);
@@ -721,7 +727,10 @@
           if (err.code === 'auth/popup-closed-by-user') {
             return { ok: false, error: 'Finestra Google chiusa prima di completare l\'accesso.' };
           }
-          return { ok: false, error: 'Login Google bloccato in questa anteprima: usa Nome Utente e Password!' };
+          if (err.code === 'auth/unauthorized-domain') {
+            return { ok: false, error: 'Dominio non autorizzato su Firebase: verifica Authorized domains.' };
+          }
+          return { ok: false, error: 'Errore login Google (' + (err.code || 'sconosciuto') + '). Riprova o usa Nome Utente e Password!' };
         }
       },
 
@@ -731,12 +740,7 @@
         if (wasGoogle && auth) {
           try {
             await signOut(auth);
-            if (initialAuthToken) {
-              await signInWithCustomToken(auth, initialAuthToken);
-            } else {
-              await signInAnonymously(auth);
-            }
-            currentUser = auth.currentUser;
+            currentUser = null;
           } catch (err) {
             console.error('Errore logout Google:', err);
           }
@@ -744,10 +748,10 @@
       },
 
       save(data) {
-        if (!db || !currentUser) return;
+        if (!db) return;
         clearTimeout(saveTimeout);
         saveTimeout = setTimeout(async () => {
-          if (!db || !currentUser) return;
+          if (!db) return;
           try {
             if (activeAccount && activeAccount.type === 'credentials') {
               const accRef = doc(db, 'artifacts', appId, 'public', 'data', 'herobot_accounts', activeAccount.docId);
@@ -755,7 +759,7 @@
                 saveData: data,
                 updatedAt: Date.now()
               }, { merge: true });
-            } else {
+            } else if (currentUser) {
               const profileRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'saveData', 'profile');
               await setDoc(profileRef, {
                 ...data,
