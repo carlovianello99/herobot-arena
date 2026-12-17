@@ -3645,6 +3645,29 @@
       }
     }
 
+    function resolveWallCollision(f) {
+      f.x = clamp(f.x, f.radius + 8, ARENA_W - f.radius - 8);
+      f.y = clamp(f.y, f.radius + 8, ARENA_H - f.radius - 8);
+      if (f.flyTimer > 0) return;
+
+      for (const w of ARENA_WALLS) {
+        const cx = clamp(f.x, w.x, w.x + w.w);
+        const cy = clamp(f.y, w.y, w.y + w.h);
+        const dx = f.x - cx;
+        const dy = f.y - cy;
+        const d = Math.hypot(dx, dy);
+        if (d < f.radius) {
+          if (d === 0) {
+            f.y -= f.radius;
+          } else {
+            const push = f.radius - d;
+            f.x += (dx / d) * push;
+            f.y += (dy / d) * push;
+          }
+        }
+      }
+    }
+
     function updateAI(f, dt) {
       const target = findNearestEnemy(f);
       if (!target) {
