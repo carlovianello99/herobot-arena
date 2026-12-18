@@ -166,8 +166,11 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      margin-top: -28px;
+      justify-content: flex-end;
+      gap: 4px;
+      margin-top: -36px;
+      padding-bottom: 10px;
+      pointer-events: none;
     }
 
     .lobby-canvas-box {
@@ -175,8 +178,24 @@
       width: min(46vh, 380px);
       height: min(46dvh, 380px);
       width: min(46dvh, 380px);
-      max-width: 84vw;
-      max-height: 100%;
+      max-width: 86vw;
+      max-height: calc(100% - 30px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      touch-action: none;
+      position: relative;
+      pointer-events: auto;
+    }
+
+    .lobby-canvas-box {
+      height: min(46vh, 380px);
+      width: min(46vh, 380px);
+      height: min(46dvh, 380px);
+      width: min(46dvh, 380px);
+      max-width: 86vw;
+      max-height: calc(100% - 30px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -593,9 +612,9 @@
         <div class="lobby-pedestal-glow"></div>
 
         <!-- Riga superiore: Riquadri laterali -->
-        <div class="relative z-10 flex items-start justify-between gap-2">
+        <div class="relative z-30 flex items-start justify-between gap-2 pointer-events-none">
           <!-- Sinistra: Impostazioni & Garage -->
-          <div class="flex flex-col gap-2">
+          <div class="flex flex-col gap-2 pointer-events-auto">
             <button onclick="switchView('settings')" class="lobby-side-tile relative">
               <span class="text-base leading-none">⚙️</span>
               <span class="font-brawl text-[8px] text-white leading-none">IMPOST.</span>
@@ -608,7 +627,7 @@
           </div>
 
           <!-- Destra: Sfide & Negozio -->
-          <div class="flex flex-col gap-2">
+          <div class="flex flex-col gap-2 pointer-events-auto">
             <button onclick="switchView('challenges')" class="lobby-side-tile relative">
               <span id="lobbyChallengesBadge" class="lobby-badge hidden">0</span>
               <span class="text-base leading-none">🏆</span>
@@ -624,7 +643,7 @@
 
         <!-- Centro: blocco compatto sopra la testa + Anteprima 3D HD Herobot -->
         <div class="lobby-hero-wrap relative z-10">
-          <div class="hero-tag-pill relative z-20 -mb-2">
+          <div class="hero-tag-pill relative z-20 shrink-0">
             <span id="lobbyCharName" class="font-brawl text-yellow-300 text-[11px] px-0.5">HEROBOT BASE</span>
             <span class="bg-indigo-600 text-white font-brawl px-1.5 py-0.5 rounded text-[10px]">LIV. <span id="lobbyLevelVal">1</span></span>
           </div>
@@ -633,7 +652,7 @@
         </div>
 
         <!-- Barra inferiore: Card Modalità + COMBATTI -->
-        <div class="relative z-10 flex items-stretch justify-center gap-2 w-full max-w-[360px] mx-auto">
+        <div class="relative z-30 flex items-stretch justify-center gap-2 w-full max-w-[360px] mx-auto">
           <button onclick="openModePickerModal()" class="flex-1 bg-[#121932]/95 hover:bg-[#192344] border-2 border-[#090d1a] rounded-xl px-2 py-1 shadow-[0_3px_0_#090d1a] flex items-center gap-2 text-left cursor-pointer transition min-w-0">
             <div id="lobbyModeThumb" class="w-8 h-8 rounded-lg bg-emerald-600 border-2 border-[#090d1a] flex items-center justify-center text-base shrink-0">⚔️</div>
             <div class="min-w-0 flex-1 leading-tight">
@@ -1542,7 +1561,7 @@
 
     let sharedRenderer = null;
     let previewScene = null, previewCamera = null, previewHeroAnim = null, previewPedestal = null;
-    let previewCamYaw = 0.22, previewCamPitch = 0.16, previewCamDist = 5.4;
+    let previewCamYaw = 0.22, previewCamPitch = 0.18, previewCamDist = 7.0;
     let previewLoopId = null, previewLastTime = 0;
 
     let arenaScene = null, arenaCamera = null;
@@ -2445,7 +2464,7 @@
         host.addEventListener('wheel', e => {
           if (hostId !== 'garage3dHost') return;
           e.preventDefault();
-          previewCamDist = clamp(previewCamDist + e.deltaY * 0.004, 3.8, 8.2);
+          previewCamDist = clamp(previewCamDist + e.deltaY * 0.004, 4.8, 10.5);
         }, { passive: false });
       });
     }
@@ -2465,14 +2484,16 @@
         if (previewHeroAnim) {
           animateHerobot3D(previewHeroAnim, t, dt, { isMoving: false });
         }
-        const distVal = currentView === 'lobby' ? 5.15 : previewCamDist;
-        const pitchVal = currentView === 'lobby' ? clamp(previewCamPitch, -0.05, 0.55) : previewCamPitch;
+        const isLobby = currentView === 'lobby';
+        const distVal = isLobby ? 6.35 : previewCamDist;
+        const lookY = isLobby ? 2.02 : 1.82;
+        const pitchVal = isLobby ? clamp(previewCamPitch, -0.05, 0.55) : previewCamPitch;
         previewCamera.position.set(
           Math.sin(previewCamYaw) * Math.cos(pitchVal) * distVal,
-          1.45 + Math.sin(pitchVal) * distVal,
+          lookY + Math.sin(pitchVal) * distVal,
           Math.cos(previewCamYaw) * Math.cos(pitchVal) * distVal
         );
-        previewCamera.lookAt(0, 1.38, 0);
+        previewCamera.lookAt(0, lookY, 0);
         sharedRenderer.setClearColor(0x000000, 0);
         sharedRenderer.render(previewScene, previewCamera);
 
