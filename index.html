@@ -117,7 +117,7 @@
       border: 5px solid var(--outline);
       border-radius: 18px;
       box-shadow: 0 8px 0 var(--outline);
-      background: #e9d8a6;
+      background: #8d99a6;
     }
 
     /* Controlli Mobile Touch e Editor Layout */
@@ -188,7 +188,7 @@
       margin: 0 auto;
       border: 4px solid #090d1a;
       border-radius: 18px;
-      background: #e9d8a6;
+      background: #8d99a6;
       overflow: hidden;
       touch-action: none;
       box-shadow: 0 6px 0 #090d1a;
@@ -3108,6 +3108,50 @@
     const ARENA_W = 960;
     const ARENA_H = 1600;
 
+    // =========================================================================
+    // 8A. ASSET GRAFICI ARENA (assets/pavimento.png, cassa.png, cespuglio.png)
+    // =========================================================================
+    const ARENA_ASSETS = {
+      pavimento: { img: new Image(), loaded: false, pattern: null, tileSize: 80 },
+      cassa: { img: new Image(), loaded: false },
+      cespuglio: { img: new Image(), loaded: false }
+    };
+
+    function initArenaAssets() {
+      const loadAsset = (key, src, onReady) => {
+        const entry = ARENA_ASSETS[key];
+        entry.img.onload = () => {
+          entry.loaded = true;
+          if (typeof onReady === 'function') onReady(entry);
+          // Aggiorna l'anteprima nell'editor mobile se aperta
+          const mobPanel = document.getElementById('settings-mobile-panel');
+          if (mobPanel && !mobPanel.classList.contains('hidden')) {
+            renderMobileLayoutEditor();
+          }
+        };
+        entry.img.onerror = () => {
+          entry.loaded = false;
+        };
+        entry.img.src = src;
+      };
+
+      loadAsset('pavimento', 'assets/pavimento.png', (entry) => {
+        const tile = document.createElement('canvas');
+        tile.width = entry.tileSize;
+        tile.height = entry.tileSize;
+        const tctx = tile.getContext('2d');
+        tctx.imageSmoothingEnabled = true;
+        tctx.imageSmoothingQuality = 'high';
+        tctx.drawImage(entry.img, 0, 0, tile.width, tile.height);
+        entry.patternCanvas = tile;
+        entry.pattern = null;
+      });
+      loadAsset('cassa', 'assets/cassa.png');
+      loadAsset('cespuglio', 'assets/cespuglio.png');
+    }
+
+    initArenaAssets();
+
     const ARENA_WALLS = [
       // Ripari laterali superiori e inferiori
       { x: 110, y: 280, w: 150, h: 46 },
@@ -4805,8 +4849,21 @@
       ctx.restore();
     }
 
-    // Layer inferiore del cluster di cespugli Brawl Stars: ombra morbida, contorno #090d1a e parete frontale 2.5D con steli
+    // Layer inferiore del cluster di cespugli: ombra morbida a terra (con fallback procedurale se lo sprite non è caricato)
     function drawArenaBushesBase(ctx) {
+      if (ARENA_ASSETS.cespuglio.loaded) {
+        for (const bg of BUSH_GRAPHICS) {
+          const b = bg.bush;
+          ctx.save();
+          ctx.fillStyle = 'rgba(9, 13, 26, 0.30)';
+          ctx.beginPath();
+          ctx.roundRect(b.x + 2, b.y + 8, b.w - 4, b.h - 2, 16);
+          ctx.fill();
+          ctx.restore();
+        }
+        return;
+      }
+
       const wallH = 12;
       const cornerR = 13;
 
@@ -4876,9 +4933,41 @@
       }
     }
 
-    // Layer superiore della chioma Brawl Stars: cuscinetti modulari fusi + iconici ciuffi a 3 lame con "pop" elastico
+    // Layer superiore della chioma: sprite assets/cespuglio.png con trasparenza fluida, oscillazione e "pop" elastico (con fallback procedurale)
     function drawArenaBushesCanopy(ctx, bs) {
       const nowSec = performance.now() * 0.001;
+
+      if (ARENA_ASSETS.cespuglio.loaded) {
+        const bushImg = ARENA_ASSETS.cespuglio.img;
+        const aspect = bushImg.naturalHeight / (bushImg.naturalWidth || 1);
+
+        for (const bg of BUSH_GRAPHICS) {
+          ctx.save();
+          ctx.globalAlpha = clamp(bg.alpha, 0.42, 0.98);
+
+          for (const tl of bg.tiles) {
+            const pop = tl.stepPop || 0;
+            const sway = Math.sin(nowSec * 2.3 + tl.phase) * 0.04 + Math.sin(nowSec * 16 + tl.phase) * 0.12 * pop;
+            const scaleX = 1 + pop * 0.07;
+            const scaleY = 1 - pop * 0.14;
+            const popOffsetY = pop * 2.5;
+
+            const drawW = tl.tw * 1.28;
+            const drawH = drawW * aspect;
+
+            ctx.save();
+            ctx.translate(tl.cx, tl.cy - 2 + popOffsetY);
+            ctx.rotate(tl.tuftTilt * 0.7 + sway);
+            ctx.scale(scaleX, scaleY);
+            ctx.drawImage(bushImg, -drawW / 2, -drawH / 2, drawW, drawH);
+            ctx.restore();
+          }
+
+          ctx.restore();
+        }
+        return;
+      }
+
       const cornerR = 13;
 
       for (const bg of BUSH_GRAPHICS) {
@@ -4965,16 +5054,22 @@
       const sy = bs.shake > 0 ? (Math.random() - 0.5) * bs.shake : 0;
       ctx.translate(-bs.camX + sx, -bs.camY + sy);
 
-      // Pavimento arena a piastrelle
-      ctx.fillStyle = '#e9d8a6';
-      ctx.fillRect(0, 0, ARENA_W, ARENA_H);
-      ctx.strokeStyle = 'rgba(9, 13, 26, 0.08)';
-      ctx.lineWidth = 2;
-      for (let gx = 0; gx <= ARENA_W; gx += 80) {
-        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, ARENA_H); ctx.stroke();
-      }
-      for (let gy = 0; gy <= ARENA_H; gy += 80) {
-        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(ARENA_W, gy); ctx.stroke();
+      // Pavimento arena a piastrelle (assets/pavimento.png con fallback procedurale)
+      if (ARENA_ASSETS.pavimento.loaded && ARENA_ASSETS.pavimento.patternCanvas) {
+        const floorPat = ctx.createPattern(ARENA_ASSETS.pavimento.patternCanvas, 'repeat');
+        ctx.fillStyle = floorPat || '#8d99a6';
+        ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+      } else {
+        ctx.fillStyle = '#8d99a6';
+        ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+        ctx.strokeStyle = 'rgba(9, 13, 26, 0.12)';
+        ctx.lineWidth = 2;
+        for (let gx = 0; gx <= ARENA_W; gx += 80) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, ARENA_H); ctx.stroke();
+        }
+        for (let gy = 0; gy <= ARENA_H; gy += 80) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(ARENA_W, gy); ctx.stroke();
+        }
       }
 
       // Linea centrale dell'arena
@@ -5018,18 +5113,49 @@
       // Zone d'erba alta (base sotto gli Herobot)
       drawArenaBushesBase(ctx);
 
-      // Ostacoli 2.5D stile Brawl Stars
-      for (const w of ARENA_WALLS) {
-        ctx.fillStyle = 'rgba(9, 13, 26, 0.25)';
-        ctx.beginPath(); ctx.roundRect(w.x + 6, w.y + 10, w.w, w.h, 10); ctx.fill();
+      // Ostacoli 2.5D (casse metalliche assets/cassa.png con fallback procedurale)
+      if (ARENA_ASSETS.cassa.loaded) {
+        const crateImg = ARENA_ASSETS.cassa.img;
+        const aspect = crateImg.naturalHeight / (crateImg.naturalWidth || 1);
 
-        ctx.fillStyle = '#b45309';
-        ctx.strokeStyle = '#090d1a';
-        ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.roundRect(w.x, w.y, w.w, w.h, 10); ctx.fill(); ctx.stroke();
+        for (const w of ARENA_WALLS) {
+          // Ombra morbida sotto il blocco di casse
+          ctx.fillStyle = 'rgba(9, 13, 26, 0.32)';
+          ctx.beginPath();
+          ctx.roundRect(w.x + 4, w.y + 9, w.w - 2, w.h - 2, 10);
+          ctx.fill();
 
-        ctx.fillStyle = '#d97706';
-        ctx.beginPath(); ctx.roundRect(w.x + 4, w.y + 4, w.w - 8, w.h - 14, 7); ctx.fill();
+          const cols = Math.max(1, Math.round(w.w / 50));
+          const rows = Math.max(1, Math.round(w.h / 42));
+          const cellW = w.w / cols;
+          const cellH = w.h / rows;
+          const drawW = cellW + 4;
+          const drawH = drawW * aspect;
+
+          // Disegno dall'alto verso il basso per sovrapposizione 2.5D naturale
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const cellX = w.x + c * cellW;
+              const cellY = w.y + r * cellH;
+              const drawX = cellX + (cellW - drawW) / 2;
+              const drawY = cellY + cellH - drawH + 3;
+              ctx.drawImage(crateImg, drawX, drawY, drawW, drawH);
+            }
+          }
+        }
+      } else {
+        for (const w of ARENA_WALLS) {
+          ctx.fillStyle = 'rgba(9, 13, 26, 0.25)';
+          ctx.beginPath(); ctx.roundRect(w.x + 6, w.y + 10, w.w, w.h, 10); ctx.fill();
+
+          ctx.fillStyle = '#64748b';
+          ctx.strokeStyle = '#090d1a';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.roundRect(w.x, w.y, w.w, w.h, 10); ctx.fill(); ctx.stroke();
+
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath(); ctx.roundRect(w.x + 4, w.y + 4, w.w - 8, w.h - 14, 7); ctx.fill();
+        }
       }
 
       // Raggi / Onde d'urto
