@@ -245,7 +245,7 @@
       box-shadow: 0 1.5px 0 var(--outline);
     }
 
-    /* Blocco unico compatto Livello / Potenza / Nome sopra la testa dell'Herobot */
+    /* Blocco unico compatto Nome / Livello sopra la testa dell'Herobot (non cliccabile) */
     .hero-tag-pill {
       display: inline-flex;
       align-items: center;
@@ -257,12 +257,7 @@
       box-shadow: 0 2.5px 0 var(--outline);
       font-size: 10px;
       line-height: 1;
-      cursor: pointer;
-      transition: transform 0.08s ease, filter 0.1s ease;
-    }
-
-    .hero-tag-pill:hover {
-      filter: brightness(1.1);
+      cursor: default;
     }
 
     /* Pulsante COMBATTI ridotto del 50% */
@@ -582,20 +577,20 @@
 
         <!-- Riga superiore: Riquadri laterali ridotti del 50% -->
         <div class="relative z-10 flex items-start justify-between gap-2">
-          <!-- Sinistra: Garage & Impostazioni -->
+          <!-- Sinistra: Impostazioni & Garage -->
           <div class="flex flex-col gap-2">
-            <button onclick="switchView('garage')" class="lobby-side-tile relative">
-              <span id="lobbyGarageBadge" class="lobby-badge hidden">!</span>
-              <span class="text-base leading-none">🔧</span>
-              <span class="font-brawl text-[8px] text-white leading-none">GARAGE</span>
-            </button>
             <button onclick="switchView('settings')" class="lobby-side-tile relative">
               <span class="text-base leading-none">⚙️</span>
               <span class="font-brawl text-[8px] text-white leading-none">IMPOST.</span>
             </button>
+            <button onclick="switchView('garage')" class="lobby-side-tile relative">
+              <span id="lobbyGarageBadge" class="lobby-badge hidden">!</span>
+              <span class="text-base leading-none">🛠️</span>
+              <span class="font-brawl text-[8px] text-white leading-none">GARAGE</span>
+            </button>
           </div>
 
-          <!-- Destra: Sfide & Pacchetti -->
+          <!-- Destra: Sfide & Negozio -->
           <div class="flex flex-col gap-2">
             <button onclick="switchView('challenges')" class="lobby-side-tile relative">
               <span id="lobbyChallengesBadge" class="lobby-badge hidden">0</span>
@@ -604,18 +599,17 @@
             </button>
             <button onclick="switchView('gacha')" class="lobby-side-tile relative">
               <span id="lobbyPacksBadge" class="lobby-badge hidden">!</span>
-              <span class="text-base leading-none">🎁</span>
-              <span class="font-brawl text-[8px] text-white leading-none">PACCHETTI</span>
+              <span class="text-base leading-none">🏪</span>
+              <span class="font-brawl text-[8px] text-white leading-none">NEGOZIO</span>
             </button>
           </div>
         </div>
 
-        <!-- Centro: blocco compatto sopra la testa + Anteprima Herobot (senza filter CSS sul canvas per Safari iOS) -->
+        <!-- Centro: blocco compatto sopra la testa (non cliccabile) + Anteprima Herobot (senza filter CSS sul canvas per Safari iOS) -->
         <div class="lobby-hero-wrap relative z-10">
-          <div class="hero-tag-pill relative z-20 -mb-4" onclick="switchView('garage')" title="Apri Garage">
-            <span class="bg-indigo-600 text-white font-brawl px-1.5 py-0.5 rounded text-[10px]">LIV. <span id="lobbyLevelVal">1</span></span>
-            <span class="bg-amber-500 text-[#090d1a] font-black px-1.5 py-0.5 rounded text-[10px]">⚡ <span id="lobbyPowerVal">3</span></span>
+          <div class="hero-tag-pill relative z-20 -mb-4">
             <span id="lobbyCharName" class="font-brawl text-yellow-300 text-[11px] px-0.5">HEROBOT BASE</span>
+            <span class="bg-indigo-600 text-white font-brawl px-1.5 py-0.5 rounded text-[10px]">LIV. <span id="lobbyLevelVal">1</span></span>
           </div>
 
           <div class="lobby-canvas-box hero-float" onclick="switchView('garage')" title="Apri Garage">
@@ -1971,11 +1965,9 @@
     function renderLobby() {
       const ch = CHARACTERS[state.selectedChar] || CHARACTERS.brawler;
       const prog = getCharProgress(ch.id);
-      const powerScore = Math.round((ch.hpRating + ch.speedRating) / 2) + Math.floor((prog.level - 1) / 2);
 
-      document.getElementById('lobbyLevelVal').textContent = prog.level;
-      document.getElementById('lobbyPowerVal').textContent = powerScore;
       document.getElementById('lobbyCharName').textContent = ch.name.toUpperCase();
+      document.getElementById('lobbyLevelVal').textContent = prog.level;
 
       const isCtf = selectedGameType === 'ctf';
       const thumb = document.getElementById('lobbyModeThumb');
