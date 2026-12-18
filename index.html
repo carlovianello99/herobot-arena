@@ -305,6 +305,7 @@
 
     .mobile-ctrl-item {
       position: absolute;
+      z-index: 20;
       transform: translate(-50%, -50%);
       touch-action: none;
       user-select: none;
@@ -359,6 +360,7 @@
 
     #mobileLayoutEditor {
       position: relative;
+      isolation: isolate;
       width: 100%;
       max-width: 300px;
       aspect-ratio: 480 / 800;
@@ -422,7 +424,7 @@
           </span>
         </button>
 
-        <button onclick="toggleMute()" id="muteBtn" class="brawl-btn px-1.5 py-0.5 text-xs bg-emerald-500" title="Audio">🔊</button>
+        <button type="button" onclick="toggleMute()" id="muteBtn" class="brawl-btn px-1.5 py-0.5 text-xs bg-emerald-500" title="Audio">🔊</button>
       </div>
     </div>
   </header>
@@ -549,12 +551,13 @@
 
   <!-- Modal Pausa / Impostazioni in Partita -->
   <div id="battlePauseModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 overflow-y-auto">
-    <div class="brawl-card p-4 w-full max-w-2xl max-h-[92vh] overflow-y-auto animate-pop-in">
+    <div id="battlePauseCard" class="brawl-card p-4 w-full max-w-2xl max-h-[92vh] max-h-[92dvh] overflow-y-auto">
       <div class="flex items-center justify-between gap-2 mb-3">
         <div>
           <h2 class="font-brawl text-2xl text-yellow-300 leading-none">PAUSA — IMPOSTAZIONI</h2>
           <p class="text-xs text-slate-300 mt-1">La partita è in pausa. Modifica i comandi e poi riprendi.</p>
         </div>
+        <button type="button" onclick="toggleMute()" id="pauseMuteBtn" class="brawl-btn px-2 py-1 text-xs bg-emerald-500 shrink-0">🔊 AUDIO ON</button>
       </div>
 
       <div id="pauseSettingsMount"></div>
@@ -796,7 +799,8 @@
               </div>
 
               <div id="mobileLayoutEditor">
-                <canvas id="mobileEditorBgCanvas" width="480" height="800" class="absolute inset-0 w-full h-full block pointer-events-none"></canvas>
+                <canvas id="mobileEditorBgCanvas" width="480" height="800" class="relative z-0 block w-full h-auto pointer-events-none"></canvas>
+                <div id="mobileEditorControlsLayer" class="absolute inset-0 z-20 touch-zone"></div>
               </div>
             </div>
           </div>
@@ -1124,37 +1128,70 @@
       toastTimer = setTimeout(() => { box.classList.add('hidden'); }, 2800);
     }
 
+    const MUTE_KEY = 'herobot_muted_v1';
     let audioCtx = null;
+    let masterGain = null;
     let isMuted = false;
 
-    function initAudio() {
-      if (!audioCtx) {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (AudioContextClass) audioCtx = new AudioContextClass();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-    }
+    try {
+      isMuted = localStorage.getItem(MUTE_KEY) === '1';
+    } catch (_) {}
 
-    function toggleMute() {
-      isMuted = !isMuted;
+    function updateMuteUI() {
       const btn = document.getElementById('muteBtn');
       if (btn) {
         btn.textContent = isMuted ? '🔇' : '🔊';
         btn.classList.toggle('bg-emerald-500', !isMuted);
         btn.classList.toggle('bg-slate-600', isMuted);
       }
+      const pauseBtn = document.getElementById('pauseMuteBtn');
+      if (pauseBtn) {
+        pauseBtn.textContent = isMuted ? '🔇 AUDIO OFF' : '🔊 AUDIO ON';
+        pauseBtn.classList.toggle('bg-emerald-500', !isMuted);
+        pauseBtn.classList.toggle('bg-slate-600', isMuted);
+      }
+    }
+
+    function initAudio() {
+      if (isMuted) return;
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.setValueAtTime(1, audioCtx.currentTime);
+          masterGain.connect(audioCtx.destination);
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      if (masterGain && audioCtx) masterGain.gain.setValueAtTime(1, audioCtx.currentTime);
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      try { localStorage.setItem(MUTE_KEY, isMuted ? '1' : '0'); } catch (_) {}
+
+      if (audioCtx) {
+        if (masterGain) masterGain.gain.setValueAtTime(isMuted ? 0 : 1, audioCtx.currentTime);
+        if (isMuted && audioCtx.state === 'running') audioCtx.suspend().catch(() => {});
+        else if (!isMuted && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      }
+
+      updateMuteUI();
+      document.getElementById('muteBtn')?.blur();
+      document.getElementById('pauseMuteBtn')?.blur();
     }
 
     function playSound(type) {
       if (isMuted) return;
       try {
         initAudio();
-        if (!audioCtx) return;
+        if (!audioCtx || !masterGain || isMuted) return;
         const now = audioCtx.currentTime;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
+        gain.connect(masterGain);
         if (type === 'click') {
           osc.type = 'triangle'; osc.frequency.setValueAtTime(520, now); osc.frequency.exponentialRampToValueAtTime(760, now + 0.06);
           gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07); osc.start(now); osc.stop(now + 0.07);
@@ -2124,7 +2161,11 @@
       if (currentView !== 'battle' || !battleState || battleState.ended) return;
       battlePaused = true; activeInputs.clear(); mobileActions.clear(); mobileMove.x = 0; mobileMove.y = 0;
       mountSettingsInto('pauseSettingsMount');
-      document.getElementById('battlePauseModal')?.classList.remove('hidden');
+      const modal = document.getElementById('battlePauseModal');
+      if (modal) modal.classList.remove('hidden');
+      const card = document.getElementById('battlePauseCard');
+      if (card) card.scrollTop = 0;
+      updateMuteUI();
       renderSettings();
     }
     function resumeBattleFromPause() {
@@ -2148,8 +2189,9 @@
 
     function renderMobileLayoutEditor() {
       const editor = document.getElementById('mobileLayoutEditor');
+      const controlsLayer = document.getElementById('mobileEditorControlsLayer') || editor;
       const bgCanvas = document.getElementById('mobileEditorBgCanvas');
-      if (!editor) return;
+      if (!editor || !controlsLayer) return;
       if (bgCanvas) drawArenaScene(bgCanvas.getContext('2d'), battleState || createPreviewArenaState());
       const selCfg = state.mobileLayout[selectedMobileCtrl] || state.mobileLayout.joystick;
       const selMeta = MOBILE_CONTROL_META[selectedMobileCtrl] || MOBILE_CONTROL_META.joystick;
@@ -2158,30 +2200,42 @@
       document.getElementById('mobileScaleValue').textContent = `${Math.round(selCfg.scale * 100)}%`;
       document.getElementById('mobileOpacitySlider').value = selCfg.opacity ?? 0.9;
       document.getElementById('mobileOpacityValue').textContent = `${Math.round((selCfg.opacity ?? 0.9) * 100)}%`;
-      editor.querySelectorAll('.mobile-ctrl-item').forEach(el => el.remove());
-      const f = editor.clientWidth > 0 ? (editor.clientWidth / VIEW_W) : 0.6;
+      controlsLayer.querySelectorAll('.mobile-ctrl-item').forEach(el => el.remove());
+      const editorW = editor.clientWidth || editor.getBoundingClientRect().width || 292;
+      const f = editorW / VIEW_W;
       Object.entries(state.mobileLayout).forEach(([ctrlId, cfg]) => {
         const meta = MOBILE_CONTROL_META[ctrlId];
+        if (!meta) return;
+        const itemId = ctrlId === 'override' ? getEffectiveOverride(state.selectedChar) : state.loadout[ctrlId];
         const wrap = document.createElement('div');
         wrap.className = 'mobile-ctrl-item cursor-grab';
         wrap.style.left = `${cfg.x}%`; wrap.style.top = `${cfg.y}%`; wrap.style.opacity = String(cfg.opacity ?? 0.9);
         wrap.style.transform = `translate(-50%, -50%) scale(${cfg.scale * f})`;
         wrap.innerHTML = ctrlId === 'joystick'
           ? `<div class="joystick-base ${ctrlId === selectedMobileCtrl ? 'ring-4 ring-yellow-300' : ''}"><div class="joystick-knob"></div></div>`
-          : `<div class="mobile-action-btn ${ctrlId === selectedMobileCtrl ? 'ring-4 ring-yellow-300' : ''}" style="background:${meta.bg}"><div class="text-xl">${ITEMS[state.loadout[ctrlId]]?.icon || '⚡'}</div><div class="text-[9px]">${meta.short}</div></div>`;
+          : `<div class="mobile-action-btn ${ctrlId === selectedMobileCtrl ? 'ring-4 ring-yellow-300' : ''}" style="background:${meta.bg}"><div class="text-xl">${ITEMS[itemId]?.icon || '⚡'}</div><div class="text-[9px]">${meta.short}</div></div>`;
         wrap.addEventListener('pointerdown', (e) => {
           e.preventDefault(); e.stopPropagation(); selectedMobileCtrl = ctrlId;
           try { wrap.setPointerCapture(e.pointerId); } catch (_) {}
           const rect = editor.getBoundingClientRect();
           const onMove = (ev) => {
+            ev.preventDefault();
+            if (!rect.width || !rect.height) return;
             state.mobileLayout[ctrlId].x = Math.round(clamp(((ev.clientX - rect.left) / rect.width) * 100, 8, 92) * 10) / 10;
             state.mobileLayout[ctrlId].y = Math.round(clamp(((ev.clientY - rect.top) / rect.height) * 100, 10, 92) * 10) / 10;
             wrap.style.left = `${state.mobileLayout[ctrlId].x}%`; wrap.style.top = `${state.mobileLayout[ctrlId].y}%`;
           };
-          const onUp = () => { wrap.removeEventListener('pointermove', onMove); wrap.removeEventListener('pointerup', onUp); saveState(); renderMobileLayoutEditor(); };
-          wrap.addEventListener('pointermove', onMove); wrap.addEventListener('pointerup', onUp);
+          const onUp = () => {
+            wrap.removeEventListener('pointermove', onMove);
+            wrap.removeEventListener('pointerup', onUp);
+            wrap.removeEventListener('pointercancel', onUp);
+            saveState(); renderMobileLayoutEditor();
+          };
+          wrap.addEventListener('pointermove', onMove);
+          wrap.addEventListener('pointerup', onUp);
+          wrap.addEventListener('pointercancel', onUp);
         });
-        editor.appendChild(wrap);
+        controlsLayer.appendChild(wrap);
       });
     }
 
@@ -2191,7 +2245,11 @@
       document.getElementById('ctrlMode-mobile').classList.toggle('ring-2', isMobile);
       document.getElementById('settings-pc-panel').classList.toggle('hidden', isMobile);
       document.getElementById('settings-mobile-panel').classList.toggle('hidden', !isMobile);
-      if (isMobile) { requestAnimationFrame(() => renderMobileLayoutEditor()); return; }
+      if (isMobile) {
+        renderMobileLayoutEditor();
+        requestAnimationFrame(() => renderMobileLayoutEditor());
+        return;
+      }
       const status = document.getElementById('keybindStatusMsg');
       if (listeningAction) {
         const act = ACTION_LABELS.find(a => a.key === listeningAction);
@@ -2217,7 +2275,7 @@
         e.img.onload = () => {
           e.loaded = true;
           if (cb) cb(e);
-          if (currentView === 'settings' && state.controlMode === 'mobile') renderMobileLayoutEditor();
+          if ((currentView === 'settings' || battlePaused) && state.controlMode === 'mobile') renderMobileLayoutEditor();
         };
         e.img.onerror = () => { e.loaded = false; };
         e.img.src = src;
@@ -4148,8 +4206,10 @@
     function battleLoop(now) {
       const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
       lastFrameTime = now;
-      updateBattle(dt);
-      renderArena();
+      if (!battlePaused) {
+        updateBattle(dt);
+        renderArena();
+      }
       if (currentView === 'battle') battleAnimId = requestAnimationFrame(battleLoop);
     }
 
@@ -4159,9 +4219,11 @@
       appBooted = true;
       updateHud();
       updateAccountUI();
-      setDifficulty('normal');
-      setBattleMode('1v1');
-      setGameType('elimination');
+      updateMuteUI();
+      selectedDifficulty = 'normal';
+      selectedBattleMode = '1v1';
+      selectedGameType = 'elimination';
+      syncModePickerButtons();
       switchView('lobby');
       requestAnimationFrame(() => renderPreviewCanvas('lobbyPreviewCanvas', true));
       if (window.CloudStorage) {
