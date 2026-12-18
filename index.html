@@ -3406,7 +3406,17 @@
         inBush: false, bushStayTimer: 0, bushRevealTimer: 0, bushHealFxTimer: 0, bushHealAccum: 0,
         hitFlash: 0,
         aiStrafeDir: Math.random() < 0.5 ? -1 : 1,
-        aiStrafeTimer: 1 + Math.random() * 1.5
+        aiStrafeTimer: 1 + Math.random() * 1.5,
+        aiPath: null,
+        aiPathTimer: 0,
+        aiPathGoalX: 0,
+        aiPathGoalY: 0,
+        aiPatrolX: ARENA_W / 2,
+        aiPatrolY: ARENA_H / 2,
+        aiStuckTimer: 0,
+        aiUnstuckTimer: 0,
+        aiUnstuckVx: 0,
+        aiUnstuckVy: 0
       };
     }
 
@@ -3960,21 +3970,219 @@
       }
     }
 
-    function steerAroundWalls(f, gx, gy) {
-      const ang = Math.atan2(gy - f.y, gx - f.x);
-      let mx = Math.cos(ang), my = Math.sin(ang);
-      const probeX = f.x + mx * (f.radius + 28);
-      const probeY = f.y + my * (f.radius + 28);
+    function segmentHitsRectT(x1, y1, x2, y2, rx, ry, rw, rh) {
+      let t0 = 0, t1 = 1;
+      const dx = x2 - x1, dy = y2 - y1;
+      const p = [-dx, dx, -dy, dy];
+      const q = [x1 - rx, rx + rw - x1, y1 - ry, ry + rh - y1];
+      for (let i = 0; i < 4; i++) {
+        if (p[i] === 0) {
+          if (q[i] < 0) return -1;
+        } else {
+          const r = q[i] / p[i];
+          if (p[i] < 0) {
+            if (r > t1) return -1;
+            if (r > t0) t0 = r;
+          } else {
+            if (r < t0) return -1;
+            if (r < t1) t1 = r;
+          }
+        }
+      }
+      return t0 <= t1 ? t0 : -1;
+    }
+
+    // Griglia di navigazione A* (30x50 celle da 32px) per aggirare tutti i muri senza blocchi
+    const NAV_CELL = 32;
+    const NAV_COLS = Math.floor(ARENA_W / NAV_CELL);
+    const NAV_ROWS = Math.floor(ARENA_H / NAV_CELL);
+    const NAV_TOTAL = NAV_COLS * NAV_ROWS;
+    const NAV_WALKABLE = new Uint8Array(NAV_TOTAL);
+    const _navG = new Float32Array(NAV_TOTAL);
+    const _navF = new Float32Array(NAV_TOTAL);
+    const _navFrom = new Int32Array(NAV_TOTAL);
+    const _navClosed = new Uint8Array(NAV_TOTAL);
+    const _navInOpen = new Uint8Array(NAV_TOTAL);
+    const _navOpen = [];
+    const _navDirs = [
+      [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+      [1, 1, 1.4142], [-1, 1, 1.4142], [1, -1, 1.4142], [-1, -1, 1.4142]
+    ];
+    let navGridReady = false;
+
+    function initNavGrid() {
+      if (navGridReady) return;
+      navGridReady = true;
+      const wallPad = 34;
+      for (let r = 0; r < NAV_ROWS; r++) {
+        const cy = (r + 0.5) * NAV_CELL;
+        for (let c = 0; c < NAV_COLS; c++) {
+          const cx = (c + 0.5) * NAV_CELL;
+          let ok = cx >= 32 && cx <= ARENA_W - 32 && cy >= 32 && cy <= ARENA_H - 32;
+          if (ok) {
+            for (const w of ARENA_WALLS) {
+              if (cx > w.x - wallPad && cx < w.x + w.w + wallPad && cy > w.y - wallPad && cy < w.y + w.h + wallPad) {
+                ok = false;
+                break;
+              }
+            }
+          }
+          NAV_WALKABLE[r * NAV_COLS + c] = ok ? 1 : 0;
+        }
+      }
+    }
+
+    function hasClearPath(x1, y1, x2, y2, pad) {
       for (const w of ARENA_WALLS) {
-        if (probeX > w.x - 10 && probeX < w.x + w.w + 10 && probeY > w.y - 10 && probeY < w.y + w.h + 10) {
-          const side = f.x < (w.x + w.w / 2) ? -1 : 1;
-          mx += Math.cos(ang + Math.PI / 2) * side * 1.15;
-          my += Math.sin(ang + Math.PI / 2) * side * 1.15;
+        if (segmentHitsRectT(x1, y1, x2, y2, w.x - pad, w.y - pad, w.w + pad * 2, w.h + pad * 2) >= 0) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function findNearestWalkableCell(x, y) {
+      initNavGrid();
+      const c0 = clamp(Math.floor(x / NAV_CELL), 0, NAV_COLS - 1);
+      const r0 = clamp(Math.floor(y / NAV_CELL), 0, NAV_ROWS - 1);
+      if (NAV_WALKABLE[r0 * NAV_COLS + c0]) return { c: c0, r: r0 };
+      let best = null, bestD2 = Infinity;
+      for (let rad = 1; rad <= 10; rad++) {
+        for (let dr = -rad; dr <= rad; dr++) {
+          const r = r0 + dr;
+          if (r < 0 || r >= NAV_ROWS) continue;
+          for (let dc = -rad; dc <= rad; dc++) {
+            if (Math.abs(dr) !== rad && Math.abs(dc) !== rad) continue;
+            const c = c0 + dc;
+            if (c < 0 || c >= NAV_COLS) continue;
+            if (!NAV_WALKABLE[r * NAV_COLS + c]) continue;
+            const cx = (c + 0.5) * NAV_CELL, cy = (r + 0.5) * NAV_CELL;
+            const d2 = (cx - x) * (cx - x) + (cy - y) * (cy - y);
+            if (d2 < bestD2) { bestD2 = d2; best = { c, r }; }
+          }
+        }
+        if (best) return best;
+      }
+      return { c: c0, r: r0 };
+    }
+
+    function computeNavPath(sx, sy, gx, gy) {
+      initNavGrid();
+      const sCell = findNearestWalkableCell(sx, sy);
+      const gCell = findNearestWalkableCell(gx, gy);
+      const startIdx = sCell.r * NAV_COLS + sCell.c;
+      const goalIdx = gCell.r * NAV_COLS + gCell.c;
+
+      if (startIdx === goalIdx) {
+        return [{ x: (gCell.c + 0.5) * NAV_CELL, y: (gCell.r + 0.5) * NAV_CELL }];
+      }
+
+      _navG.fill(1e9);
+      _navF.fill(1e9);
+      _navFrom.fill(-1);
+      _navClosed.fill(0);
+      _navInOpen.fill(0);
+      _navOpen.length = 0;
+
+      _navG[startIdx] = 0;
+      _navF[startIdx] = Math.hypot(gCell.c - sCell.c, gCell.r - sCell.r);
+      _navInOpen[startIdx] = 1;
+      _navOpen.push(startIdx);
+
+      let found = false;
+      while (_navOpen.length > 0) {
+        let bestPos = 0;
+        let bestF = _navF[_navOpen[0]];
+        for (let i = 1; i < _navOpen.length; i++) {
+          const fi = _navF[_navOpen[i]];
+          if (fi < bestF) { bestF = fi; bestPos = i; }
+        }
+        const cur = _navOpen[bestPos];
+        _navOpen[bestPos] = _navOpen[_navOpen.length - 1];
+        _navOpen.pop();
+        _navInOpen[cur] = 0;
+        _navClosed[cur] = 1;
+
+        if (cur === goalIdx) { found = true; break; }
+
+        const cc = cur % NAV_COLS;
+        const cr = (cur - cc) / NAV_COLS;
+        const curG = _navG[cur];
+
+        for (let d = 0; d < 8; d++) {
+          const dc = _navDirs[d][0], dr = _navDirs[d][1], cost = _navDirs[d][2];
+          const nc = cc + dc, nr = cr + dr;
+          if (nc < 0 || nc >= NAV_COLS || nr < 0 || nr >= NAV_ROWS) continue;
+          const nIdx = nr * NAV_COLS + nc;
+          if (_navClosed[nIdx] || !NAV_WALKABLE[nIdx]) continue;
+          // Evita di tagliare gli spigoli dei muri in diagonale
+          if (dc !== 0 && dr !== 0 && (!NAV_WALKABLE[cr * NAV_COLS + nc] || !NAV_WALKABLE[nr * NAV_COLS + cc])) continue;
+
+          const tentG = curG + cost;
+          if (tentG < _navG[nIdx]) {
+            _navFrom[nIdx] = cur;
+            _navG[nIdx] = tentG;
+            _navF[nIdx] = tentG + Math.hypot(gCell.c - nc, gCell.r - nr);
+            if (!_navInOpen[nIdx]) {
+              _navInOpen[nIdx] = 1;
+              _navOpen.push(nIdx);
+            }
+          }
+        }
+      }
+
+      if (!found) return [{ x: (gCell.c + 0.5) * NAV_CELL, y: (gCell.r + 0.5) * NAV_CELL }];
+
+      const rev = [];
+      let cur = goalIdx;
+      while (cur !== -1) {
+        const c = cur % NAV_COLS;
+        const r = (cur - c) / NAV_COLS;
+        rev.push({ x: (c + 0.5) * NAV_CELL, y: (r + 0.5) * NAV_CELL });
+        cur = _navFrom[cur];
+      }
+      rev.reverse();
+      if (rev.length > 1 && dist(sx, sy, rev[0].x, rev[0].y) < 22) rev.shift();
+      return rev;
+    }
+
+    function steerAroundWalls(f, gx, gy) {
+      const dxGoal = gx - f.x, dyGoal = gy - f.y;
+      const distGoal = Math.hypot(dxGoal, dyGoal);
+      if (distGoal < 6) return { vx: 0, vy: 0, detouring: false };
+      if (f.flyTimer > 0 || hasClearPath(f.x, f.y, gx, gy, f.radius + 6)) {
+        f.aiPath = null;
+        return { vx: dxGoal / distGoal, vy: dyGoal / distGoal, detouring: false };
+      }
+
+      const needRefresh = !f.aiPath || f.aiPath.length === 0 || (f.aiPathTimer || 0) <= 0 || dist(gx, gy, f.aiPathGoalX || 0, f.aiPathGoalY || 0) > 56;
+      if (needRefresh) {
+        f.aiPath = computeNavPath(f.x, f.y, gx, gy);
+        f.aiPathGoalX = gx;
+        f.aiPathGoalY = gy;
+        f.aiPathTimer = 0.28;
+      }
+
+      while (f.aiPath.length > 1 && dist(f.x, f.y, f.aiPath[0].x, f.aiPath[0].y) < 26) {
+        f.aiPath.shift();
+      }
+
+      // Smussamento traiettoria: punta direttamente al waypoint più lontano visibile
+      let targetIdx = 0;
+      const maxLook = Math.min(f.aiPath.length - 1, 8);
+      for (let k = maxLook; k >= 1; k--) {
+        if (hasClearPath(f.x, f.y, f.aiPath[k].x, f.aiPath[k].y, f.radius + 5)) {
+          targetIdx = k;
           break;
         }
       }
-      const l = Math.hypot(mx, my) || 1;
-      return { vx: mx / l, vy: my / l };
+      if (targetIdx > 0) f.aiPath.splice(0, targetIdx);
+
+      const wp = f.aiPath[0];
+      const ddx = wp.x - f.x, ddy = wp.y - f.y;
+      const l = Math.hypot(ddx, ddy);
+      if (l < 1) return { vx: dxGoal / distGoal, vy: dyGoal / distGoal, detouring: true };
+      return { vx: ddx / l, vy: ddy / l, detouring: true };
     }
 
     function updateAI(f, dt) {
@@ -3984,6 +4192,19 @@
       if (f.aiStrafeTimer <= 0) {
         f.aiStrafeDir *= -1;
         f.aiStrafeTimer = 1.0 + Math.random() * 1.2;
+      }
+      if (f.aiPathTimer > 0) f.aiPathTimer = Math.max(0, f.aiPathTimer - dt);
+
+      if (f.aiUnstuckTimer > 0) {
+        f.aiUnstuckTimer = Math.max(0, f.aiUnstuckTimer - dt);
+        f.vx = f.aiUnstuckVx;
+        f.vy = f.aiUnstuckVy;
+        f.angle = target ? Math.atan2(target.y - f.y, target.x - f.x) : Math.atan2(f.vy, f.vx);
+        if (target && dist(f.x, f.y, target.x, target.y) < 540) {
+          if (f.cd.leftArm <= 0) { fireArm(f, 'leftArm'); f.firingL = true; }
+          if (f.cd.rightArm <= 0) { fireArm(f, 'rightArm'); f.firingR = true; }
+        }
+        return;
       }
 
       if (bs.ctf) {
@@ -4005,6 +4226,10 @@
           gx = enemyFlag.x; gy = enemyFlag.y;
         } else if (target) {
           gx = target.x; gy = target.y;
+        } else if (enemyFlag.carrier && enemyFlag.carrier.hp > 0) {
+          gx = enemyFlag.carrier.x; gy = enemyFlag.carrier.y;
+        } else {
+          gx = ARENA_W / 2; gy = ARENA_H / 2;
         }
 
         if (gx !== null && gy !== null) {
@@ -4028,12 +4253,43 @@
         return;
       }
 
-      if (!target) { f.vx = f.vy = 0; return; }
+      if (!target) {
+        // Pattuglia verso i cespugli / centro arena quando tutti i nemici sono nascosti
+        if (dist(f.x, f.y, f.aiPatrolX, f.aiPatrolY) < 42) {
+          const b = ARENA_BUSHES[Math.floor(Math.random() * ARENA_BUSHES.length)];
+          f.aiPatrolX = b.x + b.w / 2;
+          f.aiPatrolY = b.y + b.h / 2;
+        }
+        const mv = steerAroundWalls(f, f.aiPatrolX, f.aiPatrolY);
+        f.vx = mv.vx; f.vy = mv.vy;
+        if (Math.hypot(f.vx, f.vy) > 0.1) f.angle = Math.atan2(f.vy, f.vx);
+        return;
+      }
+
       const d = dist(f.x, f.y, target.x, target.y);
       const ang = Math.atan2(target.y - f.y, target.x - f.x);
       f.angle = ang;
-      let mx = (d > 300 ? Math.cos(ang) : (d < 160 ? -Math.cos(ang) : 0)) + Math.cos(ang + Math.PI / 2) * 0.7 * f.aiStrafeDir;
-      let my = (d > 300 ? Math.sin(ang) : (d < 160 ? -Math.sin(ang) : 0)) + Math.sin(ang + Math.PI / 2) * 0.7 * f.aiStrafeDir;
+
+      let gx = target.x, gy = target.y;
+      if (d < 160) {
+        gx = clamp(f.x - Math.cos(ang) * 180, 64, ARENA_W - 64);
+        gy = clamp(f.y - Math.sin(ang) * 180, 64, ARENA_H - 64);
+      } else if (d <= 300) {
+        gx = clamp(f.x + Math.cos(ang + Math.PI / 2) * 160 * f.aiStrafeDir, 64, ARENA_W - 64);
+        gy = clamp(f.y + Math.sin(ang + Math.PI / 2) * 160 * f.aiStrafeDir, 64, ARENA_H - 64);
+      }
+      if (dist(f.x, f.y, gx, gy) < 28) {
+        f.aiStrafeDir *= -1;
+        gx = ARENA_W / 2;
+        gy = ARENA_H / 2;
+      }
+
+      const mv = steerAroundWalls(f, gx, gy);
+      let mx = mv.vx, my = mv.vy;
+      if (!mv.detouring && d > 300) {
+        mx += Math.cos(ang + Math.PI / 2) * 0.35 * f.aiStrafeDir;
+        my += Math.sin(ang + Math.PI / 2) * 0.35 * f.aiStrafeDir;
+      }
       const l = Math.hypot(mx, my) || 1;
       f.vx = mx / l; f.vy = my / l;
       if (d < 560) {
@@ -4143,6 +4399,32 @@
 
           // Rotazione indipendente gambe (direzione movimento) vs busto (Lock-On)
           const moved = dist(prevX, prevY, f.x, f.y);
+          if (!f.isPlayer && f.dashTimer <= 0) {
+            if (moved < f.baseSpeed * dt * 0.25) {
+              f.aiStuckTimer += dt;
+              if (f.aiStuckTimer > 0.40) {
+                f.aiStuckTimer = 0;
+                f.aiPath = null;
+                f.aiPathTimer = 0;
+                const openCell = findNearestWalkableCell(f.x, f.y);
+                const ox = (openCell.c + 0.5) * NAV_CELL;
+                const oy = (openCell.r + 0.5) * NAV_CELL;
+                let ux = ox - f.x, uy = oy - f.y;
+                if (Math.hypot(ux, uy) < 12) {
+                  f.aiStrafeDir *= -1;
+                  const randAng = Math.atan2(ARENA_H / 2 - f.y, ARENA_W / 2 - f.x) + f.aiStrafeDir * 0.9;
+                  ux = Math.cos(randAng);
+                  uy = Math.sin(randAng);
+                }
+                const ul = Math.hypot(ux, uy) || 1;
+                f.aiUnstuckVx = ux / ul;
+                f.aiUnstuckVy = uy / ul;
+                f.aiUnstuckTimer = 0.42;
+              }
+            } else {
+              f.aiStuckTimer = Math.max(0, f.aiStuckTimer - dt * 2);
+            }
+          }
           const isMoving = moved > 0.35 || f.dashTimer > 0;
           if (Math.hypot(f.vx, f.vy) > 0.12) {
             const desiredLegYaw = Math.atan2(f.vx, f.vy);
