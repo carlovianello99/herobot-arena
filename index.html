@@ -39,24 +39,25 @@
     .font-brawl {
       font-family: 'Lilita One', 'Bangers', cursive;
       letter-spacing: 0.03em;
-      text-shadow: 0 3px 0 var(--outline), 2px 0 0 var(--outline), -2px 0 0 var(--outline), 0 -2px 0 var(--outline);
+      text-shadow: 0 2px 0 var(--outline), 1.5px 0 0 var(--outline), -1.5px 0 0 var(--outline), 0 -1.5px 0 var(--outline);
     }
 
     .brawl-card {
       background: var(--panel);
-      border: 4px solid var(--outline);
-      border-radius: 20px;
-      box-shadow: 0 6px 0 var(--outline);
+      border: 3px solid var(--outline);
+      border-radius: 16px;
+      box-shadow: 0 5px 0 var(--outline);
     }
 
+    /* Pulsanti cliccabili ridotti di ~50% */
     .brawl-btn {
       font-family: 'Lilita One', 'Bangers', cursive;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.02em;
       color: #ffffff;
-      border: 3.5px solid var(--outline);
-      border-radius: 14px;
-      box-shadow: 0 4px 0 var(--outline);
-      text-shadow: 0 2px 0 var(--outline), 1.5px 0 0 var(--outline), -1.5px 0 0 var(--outline), 0 -1.5px 0 var(--outline);
+      border: 2px solid var(--outline);
+      border-radius: 9px;
+      box-shadow: 0 2.5px 0 var(--outline);
+      text-shadow: 0 1px 0 var(--outline), 1px 0 0 var(--outline), -1px 0 0 var(--outline), 0 -1px 0 var(--outline);
       transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.1s ease;
       cursor: pointer;
     }
@@ -66,7 +67,7 @@
     }
 
     .brawl-btn:active:not(:disabled) {
-      transform: translateY(3px);
+      transform: translateY(2px);
       box-shadow: 0 1px 0 var(--outline);
     }
 
@@ -76,22 +77,22 @@
     }
 
     .border-3 {
-      border-width: 3px;
+      border-width: 2px;
     }
 
     .coin-svg {
       display: inline-block;
-      width: 1.15em;
-      height: 1.15em;
-      vertical-align: -0.2em;
+      width: 0.95em;
+      height: 0.95em;
+      vertical-align: -0.15em;
       flex-shrink: 0;
     }
 
     .jet-svg {
       display: inline-block;
-      width: 1.2em;
-      height: 1.2em;
-      vertical-align: -0.2em;
+      width: 1em;
+      height: 1em;
+      vertical-align: -0.15em;
       flex-shrink: 0;
     }
 
@@ -118,12 +119,12 @@
     .lobby-stage {
       position: relative;
       width: 100%;
-      max-width: 620px;
-      min-height: 610px;
+      max-width: 720px;
+      min-height: 680px;
       margin: 0 auto;
-      border-radius: 26px;
-      border: 4px solid var(--outline);
-      box-shadow: 0 8px 0 var(--outline);
+      border-radius: 24px;
+      border: 3.5px solid var(--outline);
+      box-shadow: 0 7px 0 var(--outline);
       overflow: hidden;
       background:
         radial-gradient(circle at 50% 62%, rgba(56, 189, 248, 0.35) 0%, rgba(14, 116, 144, 0.14) 38%, rgba(10, 22, 48, 0.85) 100%),
@@ -133,7 +134,7 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 14px;
+      padding: 12px;
     }
 
     .lobby-stage-bg {
@@ -150,71 +151,94 @@
     .lobby-pedestal-glow {
       position: absolute;
       left: 50%;
-      bottom: 118px;
+      bottom: 58px;
       transform: translateX(-50%);
-      width: 310px;
-      height: 76px;
+      width: 440px;
+      max-width: 90%;
+      height: 96px;
       border-radius: 9999px;
       background: radial-gradient(ellipse at center, rgba(125, 211, 252, 0.72) 0%, rgba(56, 189, 248, 0.25) 55%, transparent 75%);
-      border: 3px solid rgba(186, 230, 253, 0.55);
-      box-shadow: 0 0 28px rgba(56, 189, 248, 0.75);
+      border: 2.5px solid rgba(186, 230, 253, 0.55);
+      box-shadow: 0 0 30px rgba(56, 189, 248, 0.78);
       pointer-events: none;
       z-index: 1;
     }
 
+    /* Riquadri laterali ridotti del 50% */
     .lobby-side-tile {
-      width: 96px;
+      width: 52px;
       background: rgba(20, 30, 56, 0.92);
-      border: 3.5px solid var(--outline);
-      border-radius: 18px;
-      box-shadow: 0 5px 0 var(--outline);
-      padding: 8px 6px;
+      border: 2px solid var(--outline);
+      border-radius: 10px;
+      box-shadow: 0 2.5px 0 var(--outline);
+      padding: 4px 3px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 4px;
+      gap: 2px;
       cursor: pointer;
       transition: transform 0.08s ease, filter 0.1s ease;
     }
 
     .lobby-side-tile:hover {
       filter: brightness(1.1);
-      transform: translateY(-2px);
+      transform: translateY(-1px);
     }
 
     .lobby-side-tile:active {
-      transform: translateY(2px);
-      box-shadow: 0 2px 0 var(--outline);
+      transform: translateY(1.5px);
+      box-shadow: 0 1px 0 var(--outline);
     }
 
     .lobby-badge {
       position: absolute;
-      top: -8px;
-      right: -8px;
-      min-width: 24px;
-      height: 24px;
-      padding: 0 5px;
+      top: -5px;
+      right: -5px;
+      min-width: 14px;
+      height: 14px;
+      padding: 0 3px;
       border-radius: 9999px;
       background: #f43f5e;
-      border: 2.5px solid var(--outline);
+      border: 1.5px solid var(--outline);
       color: #ffffff;
       font-family: 'Nunito', sans-serif;
-      font-size: 12px;
+      font-size: 8px;
       font-weight: 900;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 2px 0 var(--outline);
+      box-shadow: 0 1.5px 0 var(--outline);
     }
 
+    /* Blocco unico compatto Livello / Potenza / Nome sopra la testa dell'Herobot */
+    .hero-tag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 2px solid var(--outline);
+      border-radius: 10px;
+      padding: 3px 8px;
+      box-shadow: 0 2.5px 0 var(--outline);
+      font-size: 10px;
+      line-height: 1;
+      cursor: pointer;
+      transition: transform 0.08s ease, filter 0.1s ease;
+    }
+
+    .hero-tag-pill:hover {
+      filter: brightness(1.1);
+    }
+
+    /* Pulsante COMBATTI ridotto del 50% */
     .combat-btn {
       background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
       color: #ffffff;
-      border: 4px solid var(--outline);
-      border-radius: 20px;
-      box-shadow: 0 6px 0 var(--outline);
-      text-shadow: 0 3px 0 var(--outline), 2px 0 0 var(--outline), -2px 0 0 var(--outline), 0 -2px 0 var(--outline);
+      border: 2px solid var(--outline);
+      border-radius: 11px;
+      box-shadow: 0 3px 0 var(--outline);
+      text-shadow: 0 1.5px 0 var(--outline), 1px 0 0 var(--outline), -1px 0 0 var(--outline), 0 -1px 0 var(--outline);
       cursor: pointer;
       transition: transform 0.08s ease, filter 0.1s ease;
     }
@@ -224,8 +248,8 @@
     }
 
     .combat-btn:active {
-      transform: translateY(3px);
-      box-shadow: 0 3px 0 var(--outline);
+      transform: translateY(1.5px);
+      box-shadow: 0 1.5px 0 var(--outline);
     }
 
     /* Canvas Arena Verticale a schermo pulito */
@@ -243,7 +267,7 @@
       background: #8d99a6;
     }
 
-    /* Controlli Mobile Touch e Editor Layout */
+    /* Controlli Mobile Touch e Editor Layout (invariati per giocabilità) */
     .touch-zone {
       touch-action: none;
       -webkit-touch-callout: none;
@@ -320,121 +344,121 @@
 </head>
 <body class="flex flex-col min-h-screen">
 
-  <!-- Barra Superiore (Banner Gioco + Risorse + Tessera Profilo + Audio) -->
-  <header id="mainHeader" class="bg-[#121932]/95 backdrop-blur border-b-4 border-[#090d1a] px-3 py-2 sticky top-0 z-30">
-    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
-      <!-- Logo / Banner Sinistra -->
-      <div class="flex items-center gap-2 cursor-pointer shrink-0" onclick="switchView('lobby')">
-        <img id="headerLogoImg" src="assets/logo.png" alt="Herobot Arena" class="hidden h-10 w-auto object-contain drop-shadow-[0_3px_0_#090d1a]" onload="this.classList.remove('hidden'); document.getElementById('headerLogoFallback').classList.add('hidden');" onerror="this.remove();" />
-        <div id="headerLogoFallback" class="flex items-center gap-2">
-          <div class="w-9 h-9 rounded-xl bg-yellow-400 border-3 border-[#090d1a] flex items-center justify-center text-xl shadow-[0_3px_0_#090d1a]">🤖</div>
+  <!-- Barra Superiore NON STICKY (scorre con il resto degli elementi) -->
+  <header id="mainHeader" class="bg-[#121932]/95 border-b-3 border-[#090d1a] px-2.5 py-1.5">
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-1.5">
+      <!-- Logo / Banner Sinistra (ridotto ~50%) -->
+      <div class="flex items-center gap-1.5 cursor-pointer shrink-0" onclick="switchView('lobby')">
+        <img id="headerLogoImg" src="assets/logo.png" alt="Herobot Arena" class="hidden h-6 w-auto object-contain drop-shadow-[0_2px_0_#090d1a]" onload="this.classList.remove('hidden'); document.getElementById('headerLogoFallback').classList.add('hidden');" onerror="this.remove();" />
+        <div id="headerLogoFallback" class="flex items-center gap-1.5">
+          <div class="w-6 h-6 rounded-lg bg-yellow-400 border-2 border-[#090d1a] flex items-center justify-center text-xs shadow-[0_2px_0_#090d1a]">🤖</div>
           <div class="leading-none">
-            <div class="font-brawl text-xl sm:text-2xl text-yellow-300">HEROBOT</div>
-            <div class="font-brawl text-sm sm:text-base text-sky-300 -mt-1">ARENA</div>
+            <div class="font-brawl text-sm sm:text-base text-yellow-300">HEROBOT</div>
+            <div class="font-brawl text-[10px] sm:text-xs text-sky-300 -mt-0.5">ARENA</div>
           </div>
         </div>
       </div>
 
-      <!-- Navigazione compatta per le altre sezioni -->
-      <nav id="secondaryNav" class="hidden flex-wrap items-center justify-center gap-1.5">
-        <button onclick="switchView('lobby')" id="nav-lobby" class="brawl-btn px-3 py-1 text-xs sm:text-sm bg-sky-500">🏠 LOBBY</button>
-        <button onclick="switchView('garage')" id="nav-garage" class="brawl-btn px-3 py-1 text-xs sm:text-sm bg-indigo-500">🔧 GARAGE</button>
-        <button onclick="switchView('gacha')" id="nav-gacha" class="brawl-btn px-3 py-1 text-xs sm:text-sm bg-amber-500">🎁 PACCHETTI</button>
-        <button onclick="switchView('challenges')" id="nav-challenges" class="brawl-btn relative px-3 py-1 text-xs sm:text-sm bg-emerald-500">
+      <!-- Navigazione compatta per le altre sezioni (ridotta ~50%) -->
+      <nav id="secondaryNav" class="hidden flex-wrap items-center justify-center gap-1">
+        <button onclick="switchView('lobby')" id="nav-lobby" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-sky-500">🏠 LOBBY</button>
+        <button onclick="switchView('garage')" id="nav-garage" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-indigo-500">🔧 GARAGE</button>
+        <button onclick="switchView('gacha')" id="nav-gacha" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-amber-500">🎁 PACCHETTI</button>
+        <button onclick="switchView('challenges')" id="nav-challenges" class="brawl-btn relative px-2 py-0.5 text-[10px] sm:text-xs bg-emerald-500">
           🏆 SFIDE
-          <span id="challengesBadge" class="hidden absolute -top-2 -right-2 min-w-[20px] h-[20px] px-1 rounded-full bg-rose-500 border-2 border-[#090d1a] text-white font-sans text-[10px] font-black flex items-center justify-center">!</span>
+          <span id="challengesBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-rose-500 border border-[#090d1a] text-white font-sans text-[8px] font-black flex items-center justify-center">!</span>
         </button>
-        <button onclick="switchView('settings')" id="nav-settings" class="brawl-btn px-3 py-1 text-xs sm:text-sm bg-slate-600">⚙️ IMPOSTAZIONI</button>
+        <button onclick="switchView('settings')" id="nav-settings" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-slate-600">⚙️ IMPOSTAZIONI</button>
       </nav>
 
-      <!-- Risorse (Monete, Trofei/Vittorie), Profilo e Audio -->
-      <div class="flex items-center gap-1.5 sm:gap-2">
-        <div class="flex items-center gap-1 bg-[#16203c] border-3 border-[#090d1a] rounded-xl px-2.5 py-1 shadow-[0_3px_0_#090d1a]">
-          <svg class="coin-svg text-lg" viewBox="0 0 32 32" aria-label="monete"><circle cx="16" cy="16" r="14" fill="#facc15" stroke="#090d1a" stroke-width="3"/><circle cx="16" cy="16" r="9.5" fill="#eab308" stroke="#fef08a" stroke-width="2"/><path d="M16 9.5l1.9 4.2 4.6.5-3.4 3.1.9 4.5L16 19.6l-4 2.2.9-4.5-3.4-3.1 4.6-.5z" fill="#fef9c3" stroke="#090d1a" stroke-width="1.2" stroke-linejoin="round"/></svg>
-          <span id="hudCoins" class="font-brawl text-yellow-300 text-base sm:text-lg leading-none">150</span>
+      <!-- Risorse, Profilo e Audio (ridotti ~50%) -->
+      <div class="flex items-center gap-1">
+        <div class="flex items-center gap-1 bg-[#16203c] border-2 border-[#090d1a] rounded-lg px-1.5 py-0.5 shadow-[0_2px_0_#090d1a]">
+          <svg class="coin-svg text-xs" viewBox="0 0 32 32" aria-label="monete"><circle cx="16" cy="16" r="14" fill="#facc15" stroke="#090d1a" stroke-width="3"/><circle cx="16" cy="16" r="9.5" fill="#eab308" stroke="#fef08a" stroke-width="2"/><path d="M16 9.5l1.9 4.2 4.6.5-3.4 3.1.9 4.5L16 19.6l-4 2.2.9-4.5-3.4-3.1 4.6-.5z" fill="#fef9c3" stroke="#090d1a" stroke-width="1.2" stroke-linejoin="round"/></svg>
+          <span id="hudCoins" class="font-brawl text-yellow-300 text-xs leading-none">150</span>
         </div>
 
-        <div class="flex items-center gap-1 bg-[#16203c] border-3 border-[#090d1a] rounded-xl px-2.5 py-1 shadow-[0_3px_0_#090d1a]" title="Trofei / Vittorie totali">
-          <span class="text-base leading-none">🏆</span>
-          <span id="hudWins" class="font-brawl text-amber-300 text-base sm:text-lg leading-none">0</span>
-          <span id="hudRankBadge" class="ml-0.5 px-1.5 py-0.5 rounded bg-amber-500 border border-[#090d1a] font-brawl text-[10px] text-white leading-none">R1</span>
+        <div class="flex items-center gap-1 bg-[#16203c] border-2 border-[#090d1a] rounded-lg px-1.5 py-0.5 shadow-[0_2px_0_#090d1a]" title="Trofei / Vittorie totali">
+          <span class="text-xs leading-none">🏆</span>
+          <span id="hudWins" class="font-brawl text-amber-300 text-xs leading-none">0</span>
+          <span id="hudRankBadge" class="px-1 py-0.5 rounded bg-amber-500 border border-[#090d1a] font-brawl text-[8px] text-white leading-none">R1</span>
         </div>
 
-        <button onclick="handleProfileCardClick()" id="accountBtn" class="flex items-center gap-1.5 bg-[#16203c] hover:bg-[#223059] border-3 border-[#090d1a] rounded-xl px-2.5 py-1 shadow-[0_3px_0_#090d1a] cursor-pointer transition" title="Profilo e Account">
-          <span class="text-base leading-none">🤖</span>
-          <span class="text-left leading-tight max-w-[96px] truncate">
-            <span id="accountNameLabel" class="block font-brawl text-xs sm:text-sm text-sky-300 truncate">OSPITE</span>
-            <span id="accountSubLabel" class="block text-[9px] font-black text-slate-300 leading-none">ACCEDI</span>
+        <button onclick="handleProfileCardClick()" id="accountBtn" class="flex items-center gap-1 bg-[#16203c] hover:bg-[#223059] border-2 border-[#090d1a] rounded-lg px-1.5 py-0.5 shadow-[0_2px_0_#090d1a] cursor-pointer transition" title="Profilo e Account">
+          <span class="text-xs leading-none">🤖</span>
+          <span class="text-left leading-tight max-w-[72px] truncate">
+            <span id="accountNameLabel" class="block font-brawl text-[10px] text-sky-300 truncate leading-none">OSPITE</span>
+            <span id="accountSubLabel" class="block text-[7px] font-black text-slate-300 leading-none mt-0.5">ACCEDI</span>
           </span>
         </button>
 
-        <button onclick="toggleMute()" id="muteBtn" class="brawl-btn px-2.5 py-1 text-base bg-emerald-500" title="Audio">🔊</button>
+        <button onclick="toggleMute()" id="muteBtn" class="brawl-btn px-1.5 py-0.5 text-xs bg-emerald-500" title="Audio">🔊</button>
       </div>
     </div>
   </header>
 
   <!-- Toast Notifiche -->
-  <div id="toastBox" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-2.5 rounded-2xl border-4 border-[#090d1a] bg-slate-900 text-white font-black text-sm shadow-[0_6px_0_#090d1a] text-center max-w-md"></div>
+  <div id="toastBox" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl border-3 border-[#090d1a] bg-slate-900 text-white font-black text-xs shadow-[0_4px_0_#090d1a] text-center max-w-md"></div>
 
   <!-- Modal Conferma Logout (quando già loggati) -->
   <div id="logoutConfirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-    <div class="brawl-card p-5 w-full max-w-sm text-center animate-pop-in">
-      <div class="text-4xl mb-1">🤖</div>
-      <h2 class="font-brawl text-3xl text-yellow-300">SEI GIÀ CONNESSO</h2>
-      <p id="logoutConfirmUser" class="text-sm font-extrabold text-sky-300 mt-1"></p>
-      <p class="text-xs text-slate-300 mt-1 mb-4">Vuoi effettuare il logout dal tuo account?</p>
-      <div class="grid grid-cols-2 gap-2.5">
-        <button onclick="closeLogoutConfirmModal()" class="brawl-btn py-2 text-base bg-slate-600">ANNULLA</button>
-        <button onclick="handleLogout()" class="brawl-btn py-2 text-base bg-rose-600">🚪 LOGOUT</button>
+    <div class="brawl-card p-4 w-full max-w-xs text-center animate-pop-in">
+      <div class="text-3xl mb-1">🤖</div>
+      <h2 class="font-brawl text-2xl text-yellow-300">SEI GIÀ CONNESSO</h2>
+      <p id="logoutConfirmUser" class="text-xs font-extrabold text-sky-300 mt-1"></p>
+      <p class="text-[11px] text-slate-300 mt-1 mb-3">Vuoi effettuare il logout dal tuo account?</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="closeLogoutConfirmModal()" class="brawl-btn py-1 text-xs bg-slate-600">ANNULLA</button>
+        <button onclick="handleLogout()" class="brawl-btn py-1 text-xs bg-rose-600">🚪 LOGOUT</button>
       </div>
     </div>
   </div>
 
   <!-- Modal Login / Account -->
   <div id="authModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-    <div class="brawl-card p-5 w-full max-w-md relative animate-pop-in">
-      <button onclick="closeAuthModal()" class="brawl-btn absolute top-3 right-3 px-2.5 py-1 text-sm bg-rose-600">✕</button>
-      <h2 class="font-brawl text-3xl text-yellow-300 mb-1">ACCOUNT & SALVATAGGIO</h2>
-      <p class="text-xs text-slate-300 mb-4">Accedi per salvare i tuoi progressi online e ritrovarli su qualsiasi dispositivo.</p>
+    <div class="brawl-card p-4 w-full max-w-sm relative animate-pop-in">
+      <button onclick="closeAuthModal()" class="brawl-btn absolute top-2.5 right-2.5 px-1.5 py-0.5 text-xs bg-rose-600">✕</button>
+      <h2 class="font-brawl text-2xl text-yellow-300 mb-1">ACCOUNT & SALVATAGGIO</h2>
+      <p class="text-[11px] text-slate-300 mb-3">Accedi per salvare i tuoi progressi online e ritrovarli su qualsiasi dispositivo.</p>
 
       <!-- Vista Utente Connesso -->
-      <div id="authLoggedInBox" class="hidden space-y-3">
-        <div class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-4 text-center">
-          <div class="text-4xl mb-1">🤖</div>
-          <div id="authUserLabel" class="font-brawl text-2xl text-sky-300">GIOCATORE</div>
-          <div id="authProviderLabel" class="text-xs font-bold text-emerald-300 mt-0.5">Connesso</div>
+      <div id="authLoggedInBox" class="hidden space-y-2.5">
+        <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-3 text-center">
+          <div class="text-3xl mb-1">🤖</div>
+          <div id="authUserLabel" class="font-brawl text-xl text-sky-300">GIOCATORE</div>
+          <div id="authProviderLabel" class="text-[11px] font-bold text-emerald-300 mt-0.5">Connesso</div>
         </div>
-        <button onclick="handleLogout()" class="brawl-btn w-full py-2.5 text-lg bg-rose-600">🚪 ESCI DALL'ACCOUNT</button>
+        <button onclick="handleLogout()" class="brawl-btn w-full py-1.5 text-sm bg-rose-600">🚪 ESCI DALL'ACCOUNT</button>
       </div>
 
       <!-- Vista Login / Registrazione -->
-      <div id="authFormBox" class="space-y-3">
-        <div class="grid grid-cols-2 gap-2">
-          <button onclick="setAuthTab('login')" id="authTab-login" class="brawl-btn py-1.5 text-sm bg-sky-500 ring-2 ring-white">ACCEDI</button>
-          <button onclick="setAuthTab('register')" id="authTab-register" class="brawl-btn py-1.5 text-sm bg-slate-600">REGISTRATI</button>
+      <div id="authFormBox" class="space-y-2.5">
+        <div class="grid grid-cols-2 gap-1.5">
+          <button onclick="setAuthTab('login')" id="authTab-login" class="brawl-btn py-1 text-xs bg-sky-500 ring-2 ring-white">ACCEDI</button>
+          <button onclick="setAuthTab('register')" id="authTab-register" class="brawl-btn py-1 text-xs bg-slate-600">REGISTRATI</button>
         </div>
 
-        <div class="space-y-2.5">
+        <div class="space-y-2">
           <div>
-            <label class="block text-xs font-black text-slate-300 mb-1">NOME UTENTE</label>
-            <input id="authUsername" type="text" autocomplete="username" placeholder="Es. RoboMaster99" class="w-full px-3 py-2 rounded-xl bg-[#151c33] border-3 border-[#090d1a] text-white font-bold text-sm focus:outline-none focus:border-sky-400" />
+            <label class="block text-[10px] font-black text-slate-300 mb-1">NOME UTENTE</label>
+            <input id="authUsername" type="text" autocomplete="username" placeholder="Es. RoboMaster99" class="w-full px-2.5 py-1.5 rounded-lg bg-[#151c33] border-2 border-[#090d1a] text-white font-bold text-xs focus:outline-none focus:border-sky-400" />
           </div>
           <div>
-            <label class="block text-xs font-black text-slate-300 mb-1">PASSWORD</label>
-            <input id="authPassword" type="password" autocomplete="current-password" placeholder="Minimo 4 caratteri" class="w-full px-3 py-2 rounded-xl bg-[#151c33] border-3 border-[#090d1a] text-white font-bold text-sm focus:outline-none focus:border-sky-400" />
+            <label class="block text-[10px] font-black text-slate-300 mb-1">PASSWORD</label>
+            <input id="authPassword" type="password" autocomplete="current-password" placeholder="Minimo 4 caratteri" class="w-full px-2.5 py-1.5 rounded-lg bg-[#151c33] border-2 border-[#090d1a] text-white font-bold text-xs focus:outline-none focus:border-sky-400" />
           </div>
-          <div id="authErrorMsg" class="hidden text-xs font-black text-rose-300 bg-rose-500/20 border-2 border-rose-400 rounded-xl px-3 py-2"></div>
-          <button onclick="handleAuthSubmit()" id="authSubmitBtn" class="brawl-btn w-full py-2.5 text-lg bg-emerald-500">🔑 ACCEDI</button>
+          <div id="authErrorMsg" class="hidden text-[11px] font-black text-rose-300 bg-rose-500/20 border border-rose-400 rounded-lg px-2.5 py-1.5"></div>
+          <button onclick="handleAuthSubmit()" id="authSubmitBtn" class="brawl-btn w-full py-1.5 text-sm bg-emerald-500">🔑 ACCEDI</button>
         </div>
 
         <div class="flex items-center gap-2 my-1">
           <div class="h-0.5 flex-1 bg-slate-600"></div>
-          <span class="text-[11px] font-black text-slate-400">OPPURE</span>
+          <span class="text-[10px] font-black text-slate-400">OPPURE</span>
           <div class="h-0.5 flex-1 bg-slate-600"></div>
         </div>
 
-        <button onclick="handleGoogleLogin()" id="googleLoginBtn" class="brawl-btn w-full py-2.5 text-base bg-white !text-slate-900 !shadow-[0_5px_0_#090d1a] flex items-center justify-center gap-2" style="text-shadow:none;">
-          <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+        <button onclick="handleGoogleLogin()" id="googleLoginBtn" class="brawl-btn w-full py-1.5 text-xs bg-white !text-slate-900 flex items-center justify-center gap-1.5" style="text-shadow:none;">
+          <svg width="14" height="14" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
           <span>ACCEDI CON GOOGLE</span>
         </button>
       </div>
@@ -443,158 +467,143 @@
 
   <!-- Modal Selezione Modalità & Formato (1v1 / 3v3) + Difficoltà -->
   <div id="modePickerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-    <div class="brawl-card p-5 w-full max-w-lg relative animate-pop-in space-y-4">
-      <button onclick="closeModePickerModal()" class="brawl-btn absolute top-3 right-3 px-2.5 py-1 text-sm bg-rose-600">✕</button>
+    <div class="brawl-card p-4 w-full max-w-md relative animate-pop-in space-y-3">
+      <button onclick="closeModePickerModal()" class="brawl-btn absolute top-2.5 right-2.5 px-1.5 py-0.5 text-xs bg-rose-600">✕</button>
       <div>
-        <h2 class="font-brawl text-3xl text-yellow-300 leading-none">SCEGLI MODALITÀ</h2>
-        <p class="text-xs text-slate-300 mt-1">Seleziona tipo di partita, formato (1v1 o 3v3) e difficoltà.</p>
+        <h2 class="font-brawl text-2xl text-yellow-300 leading-none">SCEGLI MODALITÀ</h2>
+        <p class="text-[11px] text-slate-300 mt-1">Seleziona tipo di partita, formato (1v1 o 3v3) e difficoltà.</p>
       </div>
 
-      <!-- Tipo Partita -->
       <div>
-        <div class="text-xs font-black text-sky-300 mb-1.5">TIPO DI PARTITA</div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <button onclick="setGameType('elimination')" id="gtype-elimination" class="brawl-btn py-2.5 px-3 text-base bg-emerald-600 ring-4 ring-white">
-            ⚔️ ELIMINAZIONE<br><span class="text-[11px] font-sans font-bold opacity-95">Elimina gli avversari</span>
+        <div class="text-[10px] font-black text-sky-300 mb-1">TIPO DI PARTITA</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="setGameType('elimination')" id="gtype-elimination" class="brawl-btn py-1.5 px-2 text-xs bg-emerald-600 ring-2 ring-white">
+            ⚔️ ELIMINAZIONE<br><span class="text-[9px] font-sans font-bold opacity-95">Elimina gli avversari</span>
           </button>
-          <button onclick="setGameType('ctf')" id="gtype-ctf" class="brawl-btn py-2.5 px-3 text-base bg-rose-600">
-            🚩 CATTURA LA BANDIERA<br><span class="text-[11px] font-sans font-bold opacity-95">2 min o 10 bandiere</span>
+          <button onclick="setGameType('ctf')" id="gtype-ctf" class="brawl-btn py-1.5 px-2 text-xs bg-rose-600">
+            🚩 CATTURA LA BANDIERA<br><span class="text-[9px] font-sans font-bold opacity-95">2 min o 10 bandiere</span>
           </button>
         </div>
       </div>
 
-      <!-- Formato 1v1 / 3v3 -->
       <div>
-        <div class="text-xs font-black text-purple-300 mb-1.5">FORMATO SQUADRE</div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <button onclick="setBattleMode('1v1')" id="mode-1v1" class="brawl-btn py-2.5 px-3 text-base bg-sky-500 ring-4 ring-white">
-            ⚔️ 1 vs 1<br><span class="text-[11px] font-sans font-bold opacity-95">Duello Classico</span>
+        <div class="text-[10px] font-black text-purple-300 mb-1">FORMATO SQUADRE</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="setBattleMode('1v1')" id="mode-1v1" class="brawl-btn py-1.5 px-2 text-xs bg-sky-500 ring-2 ring-white">
+            ⚔️ 1 vs 1<br><span class="text-[9px] font-sans font-bold opacity-95">Duello Classico</span>
           </button>
-          <button onclick="setBattleMode('3v3')" id="mode-3v3" class="brawl-btn py-2.5 px-3 text-base bg-purple-600">
-            👥 3 vs 3<br><span class="text-[11px] font-sans font-bold opacity-95">Squadre (+25% Monete)</span>
+          <button onclick="setBattleMode('3v3')" id="mode-3v3" class="brawl-btn py-1.5 px-2 text-xs bg-purple-600">
+            👥 3 vs 3<br><span class="text-[9px] font-sans font-bold opacity-95">Squadre (+25% Monete)</span>
           </button>
         </div>
       </div>
 
-      <!-- Difficoltà -->
       <div>
-        <div class="text-xs font-black text-yellow-300 mb-1.5">DIFFICOLTÀ AVVERSARI</div>
-        <div class="grid grid-cols-3 gap-2">
-          <button onclick="setDifficulty('easy')" id="diff-easy" class="brawl-btn py-2 px-2 text-sm bg-emerald-500">
-            FACILE<br><span class="text-[10px] font-sans font-extrabold">+60</span>
+        <div class="text-[10px] font-black text-yellow-300 mb-1">DIFFICOLTÀ AVVERSARI</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button onclick="setDifficulty('easy')" id="diff-easy" class="brawl-btn py-1 px-1.5 text-[11px] bg-emerald-500">
+            FACILE<br><span class="text-[9px] font-sans font-extrabold">+60</span>
           </button>
-          <button onclick="setDifficulty('normal')" id="diff-normal" class="brawl-btn py-2 px-2 text-sm bg-amber-500 ring-4 ring-white">
-            NORMALE<br><span class="text-[10px] font-sans font-extrabold">+100</span>
+          <button onclick="setDifficulty('normal')" id="diff-normal" class="brawl-btn py-1 px-1.5 text-[11px] bg-amber-500 ring-2 ring-white">
+            NORMALE<br><span class="text-[9px] font-sans font-extrabold">+100</span>
           </button>
-          <button onclick="setDifficulty('hard')" id="diff-hard" class="brawl-btn py-2 px-2 text-sm bg-rose-600">
-            DIFFICILE<br><span class="text-[10px] font-sans font-extrabold">+160</span>
+          <button onclick="setDifficulty('hard')" id="diff-hard" class="brawl-btn py-1 px-1.5 text-[11px] bg-rose-600">
+            DIFFICILE<br><span class="text-[9px] font-sans font-extrabold">+160</span>
           </button>
         </div>
       </div>
 
-      <button onclick="closeModePickerModal()" class="brawl-btn w-full py-2.5 text-xl bg-sky-500">CONFERMA</button>
+      <button onclick="closeModePickerModal()" class="brawl-btn w-full py-1.5 text-sm bg-sky-500">CONFERMA</button>
     </div>
   </div>
 
   <!-- Modal Pausa / Impostazioni in Partita -->
   <div id="battlePauseModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 overflow-y-auto">
-    <div class="brawl-card p-4 sm:p-5 w-full max-w-2xl max-h-[92vh] overflow-y-auto animate-pop-in">
+    <div class="brawl-card p-4 w-full max-w-2xl max-h-[92vh] overflow-y-auto animate-pop-in">
       <div class="flex items-center justify-between gap-2 mb-3">
         <div>
-          <h2 class="font-brawl text-3xl text-yellow-300 leading-none">PAUSA — IMPOSTAZIONI</h2>
+          <h2 class="font-brawl text-2xl text-yellow-300 leading-none">PAUSA — IMPOSTAZIONI</h2>
           <p class="text-xs text-slate-300 mt-1">La partita è in pausa. Modifica i comandi e poi riprendi.</p>
         </div>
       </div>
 
       <div id="pauseSettingsMount"></div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4 pt-3 border-t-2 border-slate-700">
-        <button onclick="resumeBattleFromPause()" class="brawl-btn py-2.5 text-xl bg-emerald-500">▶ RIPRENDI PARTITA</button>
-        <button onclick="exitMatchEarly()" class="brawl-btn py-2.5 text-xl bg-rose-600">🏠 ESCI DALLA PARTITA</button>
+      <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t-2 border-slate-700">
+        <button onclick="resumeBattleFromPause()" class="brawl-btn py-1.5 text-sm bg-emerald-500">▶ RIPRENDI PARTITA</button>
+        <button onclick="exitMatchEarly()" class="brawl-btn py-1.5 text-sm bg-rose-600">🏠 ESCI DALLA PARTITA</button>
       </div>
     </div>
   </div>
 
   <!-- Contenuto Principale -->
-  <main id="mainContainer" class="flex-1 w-full max-w-5xl mx-auto p-3 sm:p-4">
+  <main id="mainContainer" class="flex-1 w-full max-w-5xl mx-auto p-2.5 sm:p-3">
 
-    <!-- ===================== VISTA LOBBY (STILE MOCKUP) ===================== -->
+    <!-- ===================== VISTA LOBBY ===================== -->
     <section id="view-lobby" class="w-full">
       <div class="lobby-stage">
-        <!-- Sfondo stadio opzionale da assets/bg-lobby.webp o assets/bg-lobby.png -->
         <img id="lobbyBgImg" src="assets/bg-lobby.webp" alt="" class="lobby-stage-bg hidden" onload="this.classList.remove('hidden');" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='assets/bg-lobby.png';}else{this.remove();}" />
         <div class="lobby-pedestal-glow"></div>
 
-        <!-- Riga superiore: Riquadri laterali + Targhetta compatta Herobot -->
-        <div class="relative z-10 flex items-start justify-between gap-2 pt-1">
+        <!-- Riga superiore: Riquadri laterali ridotti del 50% -->
+        <div class="relative z-10 flex items-start justify-between gap-2">
           <!-- Sinistra: Garage & Impostazioni -->
-          <div class="flex flex-col gap-3">
+          <div class="flex flex-col gap-2">
             <button onclick="switchView('garage')" class="lobby-side-tile relative">
               <span id="lobbyGarageBadge" class="lobby-badge hidden">!</span>
-              <span class="text-3xl leading-none">🔧</span>
-              <span class="font-brawl text-sm text-white leading-none">GARAGE</span>
+              <span class="text-base leading-none">🔧</span>
+              <span class="font-brawl text-[8px] text-white leading-none">GARAGE</span>
             </button>
             <button onclick="switchView('settings')" class="lobby-side-tile relative">
-              <span class="text-3xl leading-none">⚙️</span>
-              <span class="font-brawl text-sm text-white leading-none">IMPOSTAZIONI</span>
-            </button>
-          </div>
-
-          <!-- Centro: Targhetta Livello / Potenza / Nome -->
-          <div class="flex flex-col items-center gap-1.5 mt-1">
-            <div class="flex items-center gap-1.5 bg-[#11192e]/95 border-3 border-[#090d1a] rounded-2xl px-3 py-1.5 shadow-[0_4px_0_#090d1a]">
-              <div class="bg-indigo-600 border-2 border-[#090d1a] rounded-lg px-2 py-0.5 text-center leading-none">
-                <div class="text-[9px] font-black text-sky-200">LIV.</div>
-                <div id="lobbyLevelVal" class="font-brawl text-lg text-white">1</div>
-              </div>
-              <div class="bg-[#1b2442] border-2 border-[#090d1a] rounded-lg px-2.5 py-0.5 text-center leading-none">
-                <div class="text-[9px] font-black text-amber-300">POTENZA</div>
-                <div id="lobbyPowerVal" class="font-brawl text-lg text-yellow-300">3</div>
-              </div>
-            </div>
-            <button onclick="switchView('garage')" class="bg-[#0f172a]/90 hover:bg-[#1e293b] border-2 border-[#090d1a] rounded-xl px-3 py-0.5 font-brawl text-sm text-white shadow-[0_3px_0_#090d1a]">
-              <span id="lobbyCharName">HEROBOT BASE</span>
+              <span class="text-base leading-none">⚙️</span>
+              <span class="font-brawl text-[8px] text-white leading-none">IMPOST.</span>
             </button>
           </div>
 
           <!-- Destra: Sfide & Pacchetti -->
-          <div class="flex flex-col gap-3">
+          <div class="flex flex-col gap-2">
             <button onclick="switchView('challenges')" class="lobby-side-tile relative">
               <span id="lobbyChallengesBadge" class="lobby-badge hidden">0</span>
-              <span class="text-3xl leading-none">🏆</span>
-              <span class="font-brawl text-sm text-white leading-none">SFIDE</span>
+              <span class="text-base leading-none">🏆</span>
+              <span class="font-brawl text-[8px] text-white leading-none">SFIDE</span>
             </button>
             <button onclick="switchView('gacha')" class="lobby-side-tile relative">
               <span id="lobbyPacksBadge" class="lobby-badge hidden">!</span>
-              <span class="text-3xl leading-none">🎁</span>
-              <span class="font-brawl text-sm text-white leading-none">PACCHETTI</span>
+              <span class="text-base leading-none">🎁</span>
+              <span class="font-brawl text-[8px] text-white leading-none">PACCHETTI</span>
             </button>
           </div>
         </div>
 
-        <!-- Centro-basso: Anteprima frontale Herobot abbassata sulla pedana -->
-        <div class="relative z-10 flex flex-col items-center justify-end mt-auto mb-2 pt-10">
-          <canvas id="lobbyPreviewCanvas" width="260" height="260" class="w-56 h-56 sm:w-64 sm:h-64 hero-float drop-shadow-[0_14px_18px_rgba(0,0,0,0.55)] cursor-pointer" onclick="switchView('garage')"></canvas>
+        <!-- Centro-basso: Unico blocco piccolo (Livello, Potenza, Nome) sopra la testa + Anteprima Herobot GRANDE IL DOPPIO -->
+        <div class="relative z-10 flex flex-col items-center justify-end mt-auto mb-1">
+          <div class="hero-tag-pill relative z-20 -mb-5" onclick="switchView('garage')" title="Apri Garage">
+            <span class="bg-indigo-600 text-white font-brawl px-1.5 py-0.5 rounded text-[10px]">LIV. <span id="lobbyLevelVal">1</span></span>
+            <span class="bg-amber-500 text-[#090d1a] font-black px-1.5 py-0.5 rounded text-[10px]">⚡ <span id="lobbyPowerVal">3</span></span>
+            <span id="lobbyCharName" class="font-brawl text-yellow-300 text-[11px] px-0.5">HEROBOT BASE</span>
+          </div>
+
+          <canvas id="lobbyPreviewCanvas" width="520" height="520" class="w-[340px] h-[340px] sm:w-[460px] sm:h-[460px] max-w-[92vw] aspect-square hero-float drop-shadow-[0_14px_18px_rgba(0,0,0,0.55)] cursor-pointer" onclick="switchView('garage')"></canvas>
         </div>
 
-        <!-- Barra inferiore: Card Modalità (apre popup 1v1/3v3 + Elim/CTF) + COMBATTI -->
-        <div class="relative z-10 grid grid-cols-12 gap-2.5 items-stretch">
-          <button onclick="openModePickerModal()" class="col-span-7 sm:col-span-8 bg-[#121932]/95 hover:bg-[#192344] border-4 border-[#090d1a] rounded-2xl p-2.5 shadow-[0_6px_0_#090d1a] flex items-center gap-2.5 text-left cursor-pointer transition">
-            <div id="lobbyModeThumb" class="w-16 h-14 sm:w-20 sm:h-16 rounded-xl bg-emerald-600 border-3 border-[#090d1a] flex items-center justify-center text-3xl shrink-0">⚔️</div>
-            <div class="min-w-0 flex-1">
-              <div class="text-[10px] font-black text-sky-300 uppercase leading-none">MODALITÀ SELEZIONATA</div>
-              <div id="lobbyModeTitle" class="font-brawl text-lg sm:text-xl text-white truncate leading-tight mt-0.5">ELIMINAZIONE</div>
-              <div class="flex items-center gap-1.5 mt-1 flex-wrap">
-                <span id="lobbyModeFormat" class="px-1.5 py-0.5 rounded bg-purple-600 border border-[#090d1a] text-[10px] font-black text-white leading-none">1 vs 1</span>
-                <span id="lobbyModeDiff" class="px-1.5 py-0.5 rounded bg-amber-500 border border-[#090d1a] text-[10px] font-black text-[#090d1a] leading-none">NORMALE</span>
-                <span class="text-[10px] font-extrabold text-yellow-300">⇄ Tocca per cambiare</span>
+        <!-- Barra inferiore: Card Modalità + COMBATTI (ridotti ~50%) -->
+        <div class="relative z-10 flex items-stretch justify-center gap-2 w-full max-w-[360px] mx-auto">
+          <button onclick="openModePickerModal()" class="flex-1 bg-[#121932]/95 hover:bg-[#192344] border-2 border-[#090d1a] rounded-xl px-2 py-1 shadow-[0_3px_0_#090d1a] flex items-center gap-2 text-left cursor-pointer transition min-w-0">
+            <div id="lobbyModeThumb" class="w-8 h-8 rounded-lg bg-emerald-600 border-2 border-[#090d1a] flex items-center justify-center text-base shrink-0">⚔️</div>
+            <div class="min-w-0 flex-1 leading-tight">
+              <div class="text-[7px] font-black text-sky-300 uppercase leading-none">MODALITÀ</div>
+              <div id="lobbyModeTitle" class="font-brawl text-xs text-white truncate leading-tight">ELIMINAZIONE</div>
+              <div class="flex items-center gap-1 mt-0.5 flex-wrap">
+                <span id="lobbyModeFormat" class="px-1 py-0.5 rounded bg-purple-600 border border-[#090d1a] text-[8px] font-black text-white leading-none">1 vs 1</span>
+                <span id="lobbyModeDiff" class="px-1 py-0.5 rounded bg-amber-500 border border-[#090d1a] text-[8px] font-black text-[#090d1a] leading-none">NORMALE</span>
+                <span class="text-[8px] font-extrabold text-yellow-300">⇄ Cambia</span>
               </div>
             </div>
           </button>
 
-          <button onclick="startMatch()" class="col-span-5 sm:col-span-4 combat-btn flex flex-col items-center justify-center px-2 py-2">
-            <span class="font-brawl text-2xl sm:text-3xl leading-none">COMBATTI</span>
-            <span class="text-lg leading-none mt-0.5">⚔️</span>
+          <button onclick="startMatch()" class="combat-btn flex flex-col items-center justify-center px-3.5 py-1 shrink-0">
+            <span class="font-brawl text-sm sm:text-base leading-none">COMBATTI</span>
+            <span class="text-xs leading-none mt-0.5">⚔️</span>
           </button>
         </div>
       </div>
@@ -602,7 +611,7 @@
 
     <!-- ===================== VISTA BATTAGLIA (SCHERMATA PULITA) ===================== -->
     <section id="view-battle" class="hidden relative w-full min-h-screen flex items-center justify-center p-2">
-      <button onclick="openBattlePauseModal()" class="fixed top-3 right-3 z-40 brawl-btn px-3 py-2 text-sm sm:text-base bg-slate-700">
+      <button onclick="openBattlePauseModal()" class="fixed top-3 right-3 z-40 brawl-btn px-2 py-1 text-xs bg-slate-700">
         ⚙️ IMPOSTAZIONI
       </button>
 
@@ -615,15 +624,15 @@
         </div>
 
         <div id="matchEndOverlay" class="hidden absolute inset-0 z-30 flex items-center justify-center bg-black/70 rounded-[18px] p-4">
-          <div class="brawl-card p-5 w-full max-w-sm text-center animate-pop-in">
-            <div id="matchEndIcon" class="text-5xl mb-1">🏆</div>
-            <h2 id="matchEndTitle" class="font-brawl text-4xl text-yellow-300">VITTORIA!</h2>
+          <div class="brawl-card p-4 w-full max-w-sm text-center animate-pop-in">
+            <div id="matchEndIcon" class="text-4xl mb-1">🏆</div>
+            <h2 id="matchEndTitle" class="font-brawl text-3xl text-yellow-300">VITTORIA!</h2>
             <p id="matchEndSubtitle" class="text-xs text-slate-300 mt-1 mb-3"></p>
-            <div id="matchEndReward" class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-3 mb-2.5 font-brawl text-2xl text-yellow-300"></div>
-            <div id="matchEndXp" class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-2.5 mb-4 text-xs"></div>
+            <div id="matchEndReward" class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-2.5 mb-2 font-brawl text-xl text-yellow-300"></div>
+            <div id="matchEndXp" class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-2 mb-3 text-xs"></div>
             <div class="grid grid-cols-2 gap-2">
-              <button onclick="startMatch()" class="brawl-btn py-2 text-lg bg-emerald-500">🔄 RIVINCITA</button>
-              <button onclick="switchView('lobby')" class="brawl-btn py-2 text-lg bg-sky-500">🏠 LOBBY</button>
+              <button onclick="startMatch()" class="brawl-btn py-1.5 text-sm bg-emerald-500">🔄 RIVINCITA</button>
+              <button onclick="switchView('lobby')" class="brawl-btn py-1.5 text-sm bg-sky-500">🏠 LOBBY</button>
             </div>
           </div>
         </div>
@@ -659,10 +668,10 @@
             <h2 class="font-brawl text-3xl text-sky-300">PACCHETTO BASE</h2>
             <p class="text-xs text-slate-300 mt-1">Contiene 1 pezzo casuale (nessun oggetto base di default!).<br><b>68% Comune • 24% Raro • 6% Epico • 2% Leggendario</b></p>
           </div>
-          <button onclick="openPack('base')" class="brawl-btn mt-4 w-full py-2.5 text-xl bg-sky-500">
+          <button onclick="openPack('base')" class="brawl-btn mt-4 w-full py-1.5 text-sm bg-sky-500">
             APRI PER 100 <svg class="coin-svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#facc15" stroke="#090d1a" stroke-width="3"/><circle cx="16" cy="16" r="9.5" fill="#eab308" stroke="#fef08a" stroke-width="2"/></svg>
           </button>
-          <div id="gachaResult-base" class="hidden mt-4 bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-3 text-center"></div>
+          <div id="gachaResult-base" class="hidden mt-4 bg-[#151c33] border-2 border-[#090d1a] rounded-2xl p-3 text-center"></div>
         </div>
 
         <div class="brawl-card p-5 text-center flex flex-col justify-between border-yellow-400">
@@ -671,10 +680,10 @@
             <h2 class="font-brawl text-3xl text-yellow-300">SUPER PACCHETTO</h2>
             <p class="text-xs text-slate-300 mt-1">Alte probabilità di pezzi Rari, Epici e Leggendari (doppioni cumulabili!).<br><b>20% Comune • 45% Raro • 25% Epico • 10% Leggendario</b></p>
           </div>
-          <button onclick="openPack('super')" class="brawl-btn mt-4 w-full py-2.5 text-xl bg-amber-500">
+          <button onclick="openPack('super')" class="brawl-btn mt-4 w-full py-1.5 text-sm bg-amber-500">
             APRI PER 250 <svg class="coin-svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#facc15" stroke="#090d1a" stroke-width="3"/><circle cx="16" cy="16" r="9.5" fill="#eab308" stroke="#fef08a" stroke-width="2"/></svg>
           </button>
-          <div id="gachaResult-super" class="hidden mt-4 bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-3 text-center"></div>
+          <div id="gachaResult-super" class="hidden mt-4 bg-[#151c33] border-2 border-[#090d1a] rounded-2xl p-3 text-center"></div>
         </div>
       </div>
 
@@ -708,19 +717,19 @@
 
         <div id="settingsPageMount">
           <div id="settingsSharedContent">
-            <div class="grid grid-cols-2 gap-2.5 mb-4">
-              <button onclick="setControlMode('pc')" id="ctrlMode-pc" class="brawl-btn py-2.5 px-3 text-base bg-sky-500 ring-4 ring-white">
-                💻 COMPUTER (PC)<br><span class="text-[11px] font-sans font-bold opacity-95">Tastiera e Mouse</span>
+            <div class="grid grid-cols-2 gap-2 mb-4">
+              <button onclick="setControlMode('pc')" id="ctrlMode-pc" class="brawl-btn py-1.5 px-2 text-xs bg-sky-500 ring-2 ring-white">
+                💻 COMPUTER (PC)<br><span class="text-[9px] font-sans font-bold opacity-95">Tastiera e Mouse</span>
               </button>
-              <button onclick="setControlMode('mobile')" id="ctrlMode-mobile" class="brawl-btn py-2.5 px-3 text-base bg-indigo-600">
-                📱 MOBILE (TOUCH)<br><span class="text-[11px] font-sans font-bold opacity-95">Joystick e Pulsanti</span>
+              <button onclick="setControlMode('mobile')" id="ctrlMode-mobile" class="brawl-btn py-1.5 px-2 text-xs bg-indigo-600">
+                📱 MOBILE (TOUCH)<br><span class="text-[9px] font-sans font-bold opacity-95">Joystick e Pulsanti</span>
               </button>
             </div>
 
             <div id="settings-pc-panel">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <p class="text-xs sm:text-sm text-slate-300">Clicca su un'azione e premi un tasto della <b>tastiera</b> o del <b>mouse</b> per assegnarlo (ESC per annullare).</p>
-                <button onclick="resetKeybinds()" class="brawl-btn px-3 py-1.5 text-xs bg-rose-600">↺ RIPRISTINA TASTI</button>
+                <button onclick="resetKeybinds()" class="brawl-btn px-2 py-1 text-[10px] bg-rose-600">↺ RIPRISTINA TASTI</button>
               </div>
               <div id="keybindStatusMsg" class="hidden mb-3 px-4 py-2 rounded-xl bg-yellow-400/20 border-2 border-yellow-300 text-yellow-200 text-sm font-black text-center"></div>
               <div id="settingsKeybindList" class="space-y-2 mt-3"></div>
@@ -729,29 +738,29 @@
             <div id="settings-mobile-panel" class="hidden space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <p class="text-xs sm:text-sm text-slate-300"><b>Trascina</b> i controlli sull'arena. Tocca un elemento per regolarne <b>dimensione</b> e <b>opacità</b>.</p>
-                <button onclick="resetMobileLayout()" class="brawl-btn px-3 py-1.5 text-xs bg-rose-600">↺ RIPRISTINA LAYOUT</button>
+                <button onclick="resetMobileLayout()" class="brawl-btn px-2 py-1 text-[10px] bg-rose-600">↺ RIPRISTINA LAYOUT</button>
               </div>
 
-              <div class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-3 space-y-2.5">
+              <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-2xl p-3 space-y-2.5">
                 <div class="flex flex-col sm:flex-row items-center justify-between gap-2">
                   <div class="text-center sm:text-left">
                     <div class="text-[10px] font-black text-slate-400">ELEMENTO SELEZIONATO</div>
-                    <div id="mobileSelectedLabel" class="font-brawl text-xl text-sky-300">🕹️ JOYSTICK</div>
+                    <div id="mobileSelectedLabel" class="font-brawl text-lg text-sky-300">🕹️ JOYSTICK</div>
                   </div>
-                  <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
-                    <span class="text-[10px] font-black text-slate-300 w-16 text-right">DIMENS.</span>
-                    <button onclick="stepMobileScale(-0.1)" class="brawl-btn px-3 py-1 text-base bg-slate-700">−</button>
+                  <div class="flex items-center gap-1.5 w-full sm:w-auto justify-center">
+                    <span class="text-[10px] font-black text-slate-300 w-14 text-right">DIMENS.</span>
+                    <button onclick="stepMobileScale(-0.1)" class="brawl-btn px-2 py-0.5 text-xs bg-slate-700">−</button>
                     <input id="mobileScaleSlider" type="range" min="0.6" max="1.6" step="0.05" value="1" oninput="setMobileControlScale(parseFloat(this.value))" class="w-28 sm:w-36 accent-yellow-400 cursor-pointer" />
-                    <button onclick="stepMobileScale(0.1)" class="brawl-btn px-3 py-1 text-base bg-slate-700">+</button>
-                    <span id="mobileScaleValue" class="font-brawl text-yellow-300 text-base w-11 text-right">100%</span>
+                    <button onclick="stepMobileScale(0.1)" class="brawl-btn px-2 py-0.5 text-xs bg-slate-700">+</button>
+                    <span id="mobileScaleValue" class="font-brawl text-yellow-300 text-sm w-11 text-right">100%</span>
                   </div>
                 </div>
-                <div class="flex items-center justify-center sm:justify-end gap-2">
-                  <span class="text-[10px] font-black text-slate-300 w-16 text-right">OPACITÀ</span>
-                  <button onclick="stepMobileOpacity(-0.1)" class="brawl-btn px-3 py-1 text-base bg-slate-700">−</button>
+                <div class="flex items-center justify-center sm:justify-end gap-1.5">
+                  <span class="text-[10px] font-black text-slate-300 w-14 text-right">OPACITÀ</span>
+                  <button onclick="stepMobileOpacity(-0.1)" class="brawl-btn px-2 py-0.5 text-xs bg-slate-700">−</button>
                   <input id="mobileOpacitySlider" type="range" min="0.2" max="1" step="0.05" value="0.9" oninput="setMobileControlOpacity(parseFloat(this.value))" class="w-28 sm:w-36 accent-sky-400 cursor-pointer" />
-                  <button onclick="stepMobileOpacity(0.1)" class="brawl-btn px-3 py-1 text-base bg-slate-700">+</button>
-                  <span id="mobileOpacityValue" class="font-brawl text-sky-300 text-base w-11 text-right">90%</span>
+                  <button onclick="stepMobileOpacity(0.1)" class="brawl-btn px-2 py-0.5 text-xs bg-slate-700">+</button>
+                  <span id="mobileOpacityValue" class="font-brawl text-sky-300 text-sm w-11 text-right">90%</span>
                 </div>
               </div>
 
@@ -1033,17 +1042,9 @@
       return `<svg class="inline-block w-6 h-6 align-middle shrink-0" viewBox="0 0 36 36" aria-label="${ch.name}" title="Sblocca ${ch.name}"><rect x="4" y="7" width="28" height="23" rx="8" fill="${ch.color}" stroke="#090d1a" stroke-width="3"/><rect x="8" y="13" width="20" height="10" rx="4" fill="#090d1a"/><circle cx="14" cy="18" r="2.6" fill="#fef08a"/><circle cx="22" cy="18" r="2.6" fill="#fef08a"/><rect x="13" y="2" width="10" height="5" rx="2" fill="${ch.accent}" stroke="#090d1a" stroke-width="2.2"/></svg>`;
     }
 
-    function clamp(v, min, max) {
-      return Math.max(min, Math.min(max, v));
-    }
-
-    function dist(x1, y1, x2, y2) {
-      return Math.hypot(x2 - x1, y2 - y1);
-    }
-
-    function computeRankFromWins(wins) {
-      return Math.max(1, Math.floor((wins || 0) / 3) + 1);
-    }
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+    function dist(x1, y1, x2, y2) { return Math.hypot(x2 - x1, y2 - y1); }
+    function computeRankFromWins(wins) { return Math.max(1, Math.floor((wins || 0) / 3) + 1); }
 
     function renderStatBlocks(val, activeColor) {
       const filled = clamp(Math.round(val), 1, 5);
@@ -1076,9 +1077,7 @@
       box.innerHTML = html;
       box.classList.remove('hidden');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        box.classList.add('hidden');
-      }, 2800);
+      toastTimer = setTimeout(() => { box.classList.add('hidden'); }, 2800);
     }
 
     let audioCtx = null;
@@ -1087,13 +1086,9 @@
     function initAudio() {
       if (!audioCtx) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (AudioContextClass) {
-          audioCtx = new AudioContextClass();
-        }
+        if (AudioContextClass) audioCtx = new AudioContextClass();
       }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
     }
 
     function toggleMute() {
@@ -1116,80 +1111,33 @@
         const gain = audioCtx.createGain();
         osc.connect(gain);
         gain.connect(audioCtx.destination);
-
         if (type === 'click') {
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(520, now);
-          osc.frequency.exponentialRampToValueAtTime(760, now + 0.06);
-          gain.gain.setValueAtTime(0.08, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-          osc.start(now);
-          osc.stop(now + 0.07);
+          osc.type = 'triangle'; osc.frequency.setValueAtTime(520, now); osc.frequency.exponentialRampToValueAtTime(760, now + 0.06);
+          gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07); osc.start(now); osc.stop(now + 0.07);
         } else if (type === 'shoot') {
-          osc.type = 'square';
-          osc.frequency.setValueAtTime(540, now);
-          osc.frequency.exponentialRampToValueAtTime(220, now + 0.08);
-          gain.gain.setValueAtTime(0.06, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-          osc.start(now);
-          osc.stop(now + 0.09);
+          osc.type = 'square'; osc.frequency.setValueAtTime(540, now); osc.frequency.exponentialRampToValueAtTime(220, now + 0.08);
+          gain.gain.setValueAtTime(0.06, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09); osc.start(now); osc.stop(now + 0.09);
         } else if (type === 'heavy') {
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(190, now);
-          osc.frequency.exponentialRampToValueAtTime(65, now + 0.16);
-          gain.gain.setValueAtTime(0.11, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-          osc.start(now);
-          osc.stop(now + 0.17);
+          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(190, now); osc.frequency.exponentialRampToValueAtTime(65, now + 0.16);
+          gain.gain.setValueAtTime(0.11, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17); osc.start(now); osc.stop(now + 0.17);
         } else if (type === 'hit') {
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(260, now);
-          osc.frequency.exponentialRampToValueAtTime(90, now + 0.08);
-          gain.gain.setValueAtTime(0.09, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-          osc.start(now);
-          osc.stop(now + 0.09);
+          osc.type = 'triangle'; osc.frequency.setValueAtTime(260, now); osc.frequency.exponentialRampToValueAtTime(90, now + 0.08);
+          gain.gain.setValueAtTime(0.09, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09); osc.start(now); osc.stop(now + 0.09);
         } else if (type === 'dash') {
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(260, now);
-          osc.frequency.exponentialRampToValueAtTime(640, now + 0.12);
-          gain.gain.setValueAtTime(0.08, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-          osc.start(now);
-          osc.stop(now + 0.13);
+          osc.type = 'sine'; osc.frequency.setValueAtTime(260, now); osc.frequency.exponentialRampToValueAtTime(640, now + 0.12);
+          gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13); osc.start(now); osc.stop(now + 0.13);
         } else if (type === 'super') {
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(240, now);
-          osc.frequency.exponentialRampToValueAtTime(880, now + 0.25);
-          gain.gain.setValueAtTime(0.1, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-          osc.start(now);
-          osc.stop(now + 0.28);
+          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(240, now); osc.frequency.exponentialRampToValueAtTime(880, now + 0.25);
+          gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28); osc.start(now); osc.stop(now + 0.28);
         } else if (type === 'win') {
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(440, now);
-          osc.frequency.setValueAtTime(554, now + 0.09);
-          osc.frequency.setValueAtTime(659, now + 0.18);
-          gain.gain.setValueAtTime(0.1, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
-          osc.start(now);
-          osc.stop(now + 0.34);
+          osc.type = 'triangle'; osc.frequency.setValueAtTime(440, now); osc.frequency.setValueAtTime(554, now + 0.09); osc.frequency.setValueAtTime(659, now + 0.18);
+          gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34); osc.start(now); osc.stop(now + 0.34);
         } else if (type === 'lose') {
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(280, now);
-          osc.frequency.exponentialRampToValueAtTime(110, now + 0.25);
-          gain.gain.setValueAtTime(0.09, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-          osc.start(now);
-          osc.stop(now + 0.28);
+          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(280, now); osc.frequency.exponentialRampToValueAtTime(110, now + 0.25);
+          gain.gain.setValueAtTime(0.09, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28); osc.start(now); osc.stop(now + 0.28);
         } else if (type === 'explosion') {
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(145, now);
-          osc.frequency.exponentialRampToValueAtTime(32, now + 0.42);
-          gain.gain.setValueAtTime(0.18, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-          osc.start(now);
-          osc.stop(now + 0.45);
+          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(145, now); osc.frequency.exponentialRampToValueAtTime(32, now + 0.42);
+          gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45); osc.start(now); osc.stop(now + 0.45);
         }
       } catch (_) {}
     }
@@ -1659,8 +1607,8 @@
       const errBox = document.getElementById('authErrorMsg');
       if (errBox) errBox.classList.add('hidden');
       if (loginBtn && regBtn) {
-        loginBtn.className = `brawl-btn py-1.5 text-sm ${tab === 'login' ? 'bg-sky-500 ring-2 ring-white' : 'bg-slate-600'}`;
-        regBtn.className = `brawl-btn py-1.5 text-sm ${tab === 'register' ? 'bg-sky-500 ring-2 ring-white' : 'bg-slate-600'}`;
+        loginBtn.className = `brawl-btn py-1 text-xs ${tab === 'login' ? 'bg-sky-500 ring-2 ring-white' : 'bg-slate-600'}`;
+        regBtn.className = `brawl-btn py-1 text-xs ${tab === 'register' ? 'bg-sky-500 ring-2 ring-white' : 'bg-slate-600'}`;
       }
       if (submitBtn) submitBtn.textContent = tab === 'login' ? '🔑 ACCEDI' : '✨ CREA ACCOUNT';
     }
@@ -1703,832 +1651,4 @@
       if (gBtn) gBtn.disabled = true;
       const res = await window.CloudStorage.loginWithGoogle();
       if (gBtn) gBtn.disabled = false;
-      if (!res.ok) { showAuthError(res.error); return; }
-      if (res.data) state = mergeSavedState(res.data);
-      saveState(); refreshActiveView(); closeAuthModal(); playSound('win');
-      showToast(`👋 Accesso Google riuscito: <b>${res.account.username}</b>!`);
-    }
-
-    async function handleLogout() {
-      if (window.CloudStorage) await window.CloudStorage.logoutAccount();
-      updateAccountUI();
-      closeLogoutConfirmModal();
-      closeAuthModal();
-      showToast('🚪 Sei uscito dal tuo account.');
-    }
-
-    // =========================================================================
-    // 5. ANTEPRIMA FRONTALE HEROBOT
-    // =========================================================================
-    function drawFrontArm(ctx, itemId, side) {
-      const item = ITEMS[itemId] || ITEMS.blaster;
-      ctx.save();
-      ctx.translate(side * 46, 0);
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = '#090d1a';
-      ctx.fillStyle = '#475569';
-      ctx.beginPath(); ctx.arc(-side * 10, -8, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = item.color;
-      if (itemId === 'blaster') {
-        ctx.beginPath(); ctx.roundRect(-10, -14, 20, 34, 7); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#e0f2fe'; ctx.fillRect(-4, 10, 8, 10); ctx.strokeRect(-4, 10, 8, 10);
-      } else if (itemId === 'pulse_rifle') {
-        ctx.beginPath(); ctx.roundRect(-11, -16, 22, 36, 6); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#0f172a'; ctx.fillRect(-7, 14, 5, 12); ctx.fillRect(2, 14, 5, 12);
-      } else if (itemId === 'minigun') {
-        ctx.beginPath(); ctx.roundRect(-12, -14, 24, 26, 5); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#cbd5e1';
-        for (let bx = -8; bx <= 4; bx += 6) { ctx.fillRect(bx, 10, 4, 16); ctx.strokeRect(bx, 10, 4, 16); }
-      } else if (itemId === 'triple') {
-        ctx.beginPath(); ctx.roundRect(-13, -12, 26, 28, 7); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#f3e8ff';
-        ctx.beginPath();
-        ctx.moveTo(-12, 14); ctx.lineTo(-16, 26); ctx.lineTo(-6, 16);
-        ctx.moveTo(0, 14); ctx.lineTo(0, 29); ctx.lineTo(4, 14);
-        ctx.moveTo(12, 14); ctx.lineTo(16, 26); ctx.lineTo(6, 16);
-        ctx.fill(); ctx.stroke();
-      } else if (itemId === 'cannon') {
-        ctx.beginPath(); ctx.roundRect(-15, -16, 30, 40, 10); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(0, 18, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      } else if (itemId === 'bomber') {
-        ctx.beginPath(); ctx.roundRect(-14, -14, 28, 34, 9); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#090d1a'; ctx.beginPath(); ctx.arc(0, 4, 7, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#f97316'; ctx.fillRect(-10, 16, 20, 8); ctx.strokeRect(-10, 16, 20, 8);
-      }
-      ctx.restore();
-    }
-
-    function renderPreviewCanvas(canvasId, transparentBg = false) {
-      const canvas = document.getElementById(canvasId);
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      const w = canvas.width;
-      const h = canvas.height;
-      ctx.clearRect(0, 0, w, h);
-
-      if (!transparentBg) {
-        const grad = ctx.createRadialGradient(w / 2, h / 2, 15, w / 2, h / 2, w / 1.7);
-        grad.addColorStop(0, '#273561');
-        grad.addColorStop(1, '#12182d');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, w, h);
-      }
-
-      ctx.fillStyle = transparentBg ? 'rgba(14, 165, 233, 0.35)' : 'rgba(9, 13, 26, 0.45)';
-      ctx.beginPath();
-      ctx.ellipse(w / 2, h - 26, transparentBg ? 74 : 62, 17, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      const ch = CHARACTERS[state.selectedChar] || CHARACTERS.brawler;
-      const lo = state.loadout;
-      const activeOverrideId = getEffectiveOverride(state.selectedChar);
-
-      ctx.save();
-      ctx.translate(w / 2, h / 2 + 8);
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#090d1a';
-
-      if (lo.core === 'jetwings') {
-        ctx.fillStyle = '#38bdf8';
-        ctx.beginPath(); ctx.moveTo(-26, -12); ctx.lineTo(-82, -46); ctx.lineTo(-68, 4); ctx.lineTo(-26, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(26, -12); ctx.lineTo(82, -46); ctx.lineTo(68, 4); ctx.lineTo(26, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
-      }
-
-      const ovItem = ITEMS[activeOverrideId] || ITEMS.superlaser;
-      ctx.fillStyle = ovItem.color;
-      if (activeOverrideId === 'superlaser') {
-        ctx.beginPath(); ctx.roundRect(-24, -66, 48, 16, 7); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(0, -58, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      } else if (activeOverrideId === 'missiles') {
-        [-30, 14].forEach(ox => {
-          ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.roundRect(ox, -58, 16, 22, 5); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(ox + 8, -51, 3.5, 0, Math.PI * 2); ctx.fill();
-          ctx.beginPath(); ctx.arc(ox + 8, -42, 3.5, 0, Math.PI * 2); ctx.fill();
-        });
-      } else if (activeOverrideId === 'shockwave') {
-        ctx.beginPath(); ctx.arc(-28, -48, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.arc(28, -48, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      } else {
-        [-28, 28].forEach(ox => {
-          ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(ox, -68); ctx.lineTo(ox - 8, -44); ctx.lineTo(ox + 8, -44); ctx.closePath(); ctx.fill(); ctx.stroke();
-        });
-      }
-
-      const legColor = ITEMS[lo.legs]?.color || '#38bdf8';
-      [-18, 18].forEach(lx => {
-        ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.roundRect(lx - 11, 24, 22, 26, 6); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = legColor;
-        if (lo.legs === 'turbo') {
-          ctx.beginPath(); ctx.roundRect(lx - 14, 42, 28, 20, 7); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.moveTo(lx - 6, 62); ctx.lineTo(lx, 75); ctx.lineTo(lx + 6, 62); ctx.closePath(); ctx.fill();
-        } else if (lo.legs === 'longdash') {
-          ctx.beginPath(); ctx.moveTo(lx - 13, 42); ctx.lineTo(lx + 13, 42); ctx.lineTo(lx + 17, 64); ctx.lineTo(lx - 17, 64); ctx.closePath(); ctx.fill(); ctx.stroke();
-        } else {
-          ctx.beginPath(); ctx.roundRect(lx - 13, 44, 26, 18, 8); ctx.fill(); ctx.stroke();
-        }
-      });
-
-      const torsoW = state.selectedChar === 'tank' ? 68 : (state.selectedChar === 'speedster' ? 52 : 58);
-      ctx.fillStyle = ch.color; ctx.beginPath(); ctx.roundRect(-torsoW / 2, -26, torsoW, 56, 15); ctx.fill(); ctx.stroke();
-
-      const coreItem = ITEMS[lo.core] || ITEMS.shield;
-      ctx.fillStyle = coreItem.color; ctx.beginPath();
-      if (lo.core === 'stealth') { ctx.moveTo(0, -12); ctx.lineTo(14, 2); ctx.lineTo(0, 16); ctx.lineTo(-14, 2); ctx.closePath(); }
-      else if (lo.core === 'repair_core') { ctx.roundRect(-13, -11, 26, 26, 7); }
-      else { ctx.arc(0, 2, 14, 0, Math.PI * 2); }
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 2, 5, 0, Math.PI * 2); ctx.fill();
-
-      ctx.fillStyle = ch.accent; ctx.beginPath(); ctx.roundRect(-22, -52, 44, 30, 12); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#090d1a'; ctx.beginPath(); ctx.roundRect(-16, -44, 32, 14, 6); ctx.fill();
-      ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(-7, -37, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(7, -37, 4, 0, Math.PI * 2); ctx.fill();
-
-      drawFrontArm(ctx, lo.leftArm, -1);
-      drawFrontArm(ctx, lo.rightArm, 1);
-      ctx.restore();
-    }
-
-    // =========================================================================
-    // 6. NAVIGAZIONE, POPUP MODALITÀ & RENDER VISTE
-    // =========================================================================
-    function updateHud() {
-      const coinsEl = document.getElementById('hudCoins');
-      const winsEl = document.getElementById('hudWins');
-      const rankEl = document.getElementById('hudRankBadge');
-      if (coinsEl) coinsEl.textContent = state.coins;
-      if (winsEl) winsEl.textContent = state.wins;
-      if (rankEl) rankEl.textContent = `R${computeRankFromWins(state.wins)}`;
-
-      const claimable = CHALLENGES.filter(c => getChallengeStatus(c).canClaim).length;
-      const badge = document.getElementById('challengesBadge');
-      const lobbyChBadge = document.getElementById('lobbyChallengesBadge');
-      if (badge) {
-        badge.textContent = claimable;
-        badge.classList.toggle('hidden', claimable <= 0);
-      }
-      if (lobbyChBadge) {
-        lobbyChBadge.textContent = claimable;
-        lobbyChBadge.classList.toggle('hidden', claimable <= 0);
-      }
-
-      const lobbyPacksBadge = document.getElementById('lobbyPacksBadge');
-      if (lobbyPacksBadge) {
-        lobbyPacksBadge.classList.toggle('hidden', state.coins < 100);
-      }
-    }
-
-    function mountSettingsInto(targetId) {
-      const shared = document.getElementById('settingsSharedContent');
-      const target = document.getElementById(targetId);
-      if (shared && target && shared.parentElement !== target) target.appendChild(shared);
-    }
-
-    function switchView(view) {
-      if (currentView === 'battle' && view !== 'battle') {
-        stopBattleLoop();
-        battlePaused = false;
-        const pauseModal = document.getElementById('battlePauseModal');
-        if (pauseModal) pauseModal.classList.add('hidden');
-        mountSettingsInto('settingsPageMount');
-      }
-      listeningAction = null;
-      currentView = view;
-
-      const isBattle = view === 'battle';
-      const header = document.getElementById('mainHeader');
-      const secondaryNav = document.getElementById('secondaryNav');
-      const mainContainer = document.getElementById('mainContainer');
-      if (header) header.classList.toggle('hidden', isBattle);
-      if (secondaryNav) secondaryNav.classList.toggle('hidden', view === 'lobby');
-      if (mainContainer) {
-        mainContainer.classList.toggle('max-w-5xl', !isBattle);
-        mainContainer.classList.toggle('p-3', !isBattle);
-        mainContainer.classList.toggle('sm:p-4', !isBattle);
-        mainContainer.classList.toggle('p-0', isBattle);
-      }
-
-      ['lobby', 'battle', 'garage', 'gacha', 'challenges', 'settings'].forEach(v => {
-        const el = document.getElementById(`view-${v}`);
-        if (el) el.classList.toggle('hidden', v !== view);
-        const nav = document.getElementById(`nav-${v}`);
-        if (nav) {
-          nav.classList.toggle('ring-3', v === view);
-          nav.classList.toggle('ring-white', v === view);
-        }
-      });
-
-      if (view === 'lobby') renderLobby();
-      if (view === 'garage') renderGarage();
-      if (view === 'gacha') renderGacha();
-      if (view === 'challenges') renderChallenges();
-      if (view === 'settings') { mountSettingsInto('settingsPageMount'); renderSettings(); }
-      updateHud();
-    }
-
-    function openModePickerModal() {
-      playSound('click');
-      syncModePickerButtons();
-      const modal = document.getElementById('modePickerModal');
-      if (modal) modal.classList.remove('hidden');
-    }
-
-    function closeModePickerModal() {
-      const modal = document.getElementById('modePickerModal');
-      if (modal) modal.classList.add('hidden');
-      renderLobby();
-    }
-
-    function syncModePickerButtons() {
-      ['elimination', 'ctf'].forEach(t => {
-        const btn = document.getElementById(`gtype-${t}`);
-        if (btn) {
-          btn.classList.toggle('ring-4', t === selectedGameType);
-          btn.classList.toggle('ring-white', t === selectedGameType);
-        }
-      });
-      ['1v1', '3v3'].forEach(m => {
-        const btn = document.getElementById(`mode-${m}`);
-        if (btn) {
-          btn.classList.toggle('ring-4', m === selectedBattleMode);
-          btn.classList.toggle('ring-white', m === selectedBattleMode);
-        }
-      });
-      ['easy', 'normal', 'hard'].forEach(d => {
-        const btn = document.getElementById(`diff-${d}`);
-        if (btn) {
-          btn.classList.toggle('ring-4', d === selectedDifficulty);
-          btn.classList.toggle('ring-white', d === selectedDifficulty);
-        }
-      });
-    }
-
-    function setGameType(type) { selectedGameType = type; playSound('click'); syncModePickerButtons(); renderLobby(); }
-    function setBattleMode(mode) { selectedBattleMode = mode; playSound('click'); syncModePickerButtons(); renderLobby(); }
-    function setDifficulty(diff) { selectedDifficulty = diff; playSound('click'); syncModePickerButtons(); renderLobby(); }
-
-    function renderLobby() {
-      const ch = CHARACTERS[state.selectedChar] || CHARACTERS.brawler;
-      const prog = getCharProgress(ch.id);
-      const powerScore = Math.round((ch.hpRating + ch.speedRating) / 2) + Math.floor((prog.level - 1) / 2);
-
-      document.getElementById('lobbyLevelVal').textContent = prog.level;
-      document.getElementById('lobbyPowerVal').textContent = powerScore;
-      document.getElementById('lobbyCharName').textContent = ch.name.toUpperCase();
-
-      const isCtf = selectedGameType === 'ctf';
-      const thumb = document.getElementById('lobbyModeThumb');
-      const title = document.getElementById('lobbyModeTitle');
-      const fmt = document.getElementById('lobbyModeFormat');
-      const diffEl = document.getElementById('lobbyModeDiff');
-      const diffCfg = DIFFICULTIES[selectedDifficulty] || DIFFICULTIES.normal;
-
-      if (thumb) {
-        thumb.textContent = isCtf ? '🚩' : '⚔️';
-        thumb.className = `w-16 h-14 sm:w-20 sm:h-16 rounded-xl ${isCtf ? 'bg-rose-600' : 'bg-emerald-600'} border-3 border-[#090d1a] flex items-center justify-center text-3xl shrink-0`;
-      }
-      if (title) title.textContent = isCtf ? 'CATTURA LA BANDIERA' : 'ELIMINAZIONE';
-      if (fmt) fmt.textContent = selectedBattleMode === '3v3' ? '3 vs 3' : '1 vs 1';
-      if (diffEl) diffEl.textContent = diffCfg.label;
-
-      renderPreviewCanvas('lobbyPreviewCanvas', true);
-    }
-
-    // =========================================================================
-    // 7. GARAGE, PACCHETTI, SFIDE & IMPOSTAZIONI (INVARIATI)
-    // =========================================================================
-    function selectChar(charId) {
-      if (!state.unlockedChars.includes(charId)) { showToast('🔒 Completa la sfida corrispondente per sbloccare questo Herobot!'); return; }
-      state.selectedChar = charId; saveState(); playSound('click'); renderGarage();
-    }
-    function selectGarageSlot(slotKey) { selectedGarageSlot = slotKey; playSound('click'); renderGarage(); }
-    function equipItem(slotKey, itemId) {
-      if (slotKey === 'override') {
-        const prog = getCharProgress(state.selectedChar);
-        if (prog.level < MAX_CHAR_LEVEL) { showToast(`🔒 Porta questo Herobot al <b>Livello ${MAX_CHAR_LEVEL}</b> per sbloccare il Chip Override!`); playSound('lose'); return; }
-        if (itemId === null) { state.charOverrides[state.selectedChar] = null; saveState(); playSound('click'); renderGarage(); showToast('⚡ Ripristinata la Super Personale!'); return; }
-        if ((state.inventory[itemId] || 0) <= 0) return;
-        state.charOverrides[state.selectedChar] = itemId; saveState(); playSound('click'); renderGarage(); return;
-      }
-      const qty = state.inventory[itemId] || 0;
-      if (qty <= 0) return;
-      if (slotKey === 'leftArm' && state.loadout.rightArm === itemId && qty < 2) { showToast(`⚠️ Hai solo <b>x1 ${ITEMS[itemId].name}</b> ed è già sul Braccio DX!`); playSound('lose'); return; }
-      if (slotKey === 'rightArm' && state.loadout.leftArm === itemId && qty < 2) { showToast(`⚠️ Hai solo <b>x1 ${ITEMS[itemId].name}</b> ed è già sul Braccio SX!`); playSound('lose'); return; }
-      state.loadout[slotKey] = itemId; saveState(); playSound('click'); renderGarage();
-    }
-
-    function renderGarage() {
-      const activeChar = CHARACTERS[state.selectedChar] || CHARACTERS.brawler;
-      const activeProg = getCharProgress(activeChar.id);
-      const overrideUnlocked = activeProg.level >= MAX_CHAR_LEVEL;
-      document.getElementById('garageCharLevelBox').innerHTML = renderCharLevelHtml(activeChar.id);
-      document.getElementById('garageCharStats').innerHTML = renderCharStatsHtml(activeChar);
-      document.getElementById('garageCharList').innerHTML = Object.values(CHARACTERS).map(ch => {
-        const unlocked = state.unlockedChars.includes(ch.id);
-        const selected = state.selectedChar === ch.id;
-        const cp = getCharProgress(ch.id);
-        return `<button onclick="selectChar('${ch.id}')" class="brawl-btn p-2 text-center ${selected ? 'bg-yellow-500 ring-3 ring-white' : (unlocked ? 'bg-[#243056]' : 'bg-slate-800 opacity-60')}"><div class="w-7 h-7 rounded-full mx-auto mb-1 border-2 border-[#090d1a]" style="background:${ch.color}"></div><div class="text-xs leading-tight">${ch.name.replace('Herobot ', '')}</div><div class="text-[10px] font-sans font-bold text-slate-200">${unlocked ? `Lv. ${cp.level}` : '🔒'}</div></button>`;
-      }).join('');
-
-      const slotDefs = [
-        { key: 'leftArm', label: 'BR. SX', itemSlot: 'arm' },
-        { key: 'rightArm', label: 'BR. DX', itemSlot: 'arm' },
-        { key: 'legs', label: 'GAMBE', itemSlot: 'legs' },
-        { key: 'core', label: 'NUCLEO', itemSlot: 'core' },
-        { key: 'override', label: overrideUnlocked ? 'OVERRIDE' : '🔒 OVERRIDE', itemSlot: 'override' }
-      ];
-      document.getElementById('garageSlotTabs').innerHTML = slotDefs.map(s => `<button onclick="selectGarageSlot('${s.key}')" class="brawl-btn py-1.5 px-2 text-sm ${selectedGarageSlot === s.key ? 'bg-sky-500 ring-2 ring-white' : (s.key === 'override' && !overrideUnlocked ? 'bg-slate-800 opacity-75' : 'bg-[#243056]')}">${s.label}</button>`).join('');
-
-      const itemListEl = document.getElementById('garageItemList');
-      if (selectedGarageSlot === 'override') {
-        const defaultSuperItem = ITEMS[activeChar.defaultSuper] || ITEMS.superlaser;
-        if (!overrideUnlocked) {
-          itemListEl.innerHTML = `<div class="sm:col-span-2 bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-5 text-center space-y-3"><div class="text-4xl">🔒</div><div class="font-brawl text-2xl text-amber-300 leading-none">SLOT CHIP OVERRIDE BLOCCATO</div><p class="text-xs text-slate-300 max-w-md mx-auto">Porta <b>${activeChar.name}</b> al <b>Livello ${MAX_CHAR_LEVEL}</b> per sbloccare il Chip Override.</p><div class="max-w-xs mx-auto">${renderCharLevelHtml(activeChar.id)}</div></div>`;
-          renderPreviewCanvas('garagePreviewCanvas'); return;
-        }
-        const customEquipped = isCustomOverrideActive(activeChar.id) ? state.charOverrides[activeChar.id] : null;
-        const ownedOverrides = Object.values(ITEMS).filter(it => it.slot === 'override' && (state.inventory[it.id] || 0) > 0);
-        const defaultCard = `<div class="bg-[#151c33] border-3 border-sky-500/70 rounded-2xl p-3 flex flex-col justify-between gap-2"><div><div class="font-brawl text-lg text-white">${defaultSuperItem.icon} ${defaultSuperItem.name}</div><p class="text-xs text-slate-300 mt-1">${defaultSuperItem.desc}</p></div>${!customEquipped ? `<div class="w-full py-1.5 text-center rounded-xl bg-sky-500/25 border-2 border-sky-400 font-brawl text-sm text-sky-300">✅ ATTIVA</div>` : `<button onclick="equipItem('override', null)" class="brawl-btn w-full py-1.5 text-sm bg-sky-500">USA SUPER PERSONALE</button>`}</div>`;
-        const ownedCards = ownedOverrides.map(it => {
-          const isEquipped = customEquipped === it.id;
-          return `<div class="bg-[#151c33] border-3 border-amber-400/70 rounded-2xl p-3 flex flex-col justify-between gap-2"><div><div class="font-brawl text-lg text-white">${it.icon} ${it.name} <span class="text-xs text-yellow-300">x${state.inventory[it.id]}</span></div><p class="text-xs text-slate-300 mt-1">${it.desc}</p></div>${isEquipped ? `<div class="w-full py-1.5 text-center rounded-xl bg-amber-500/25 border-2 border-amber-400 font-brawl text-sm text-amber-300">✅ EQUIPAGGIATO</div>` : `<button onclick="equipItem('override', '${it.id}')" class="brawl-btn w-full py-1.5 text-sm bg-emerald-500">EQUIPAGGIA OVERRIDE</button>`}</div>`;
-        }).join('');
-        itemListEl.innerHTML = defaultCard + ownedCards;
-        renderPreviewCanvas('garagePreviewCanvas'); return;
-      }
-
-      const activeDef = slotDefs.find(s => s.key === selectedGarageSlot) || slotDefs[0];
-      const items = Object.values(ITEMS).filter(it => it.slot === activeDef.itemSlot && (state.inventory[it.id] || 0) > 0);
-      itemListEl.innerHTML = items.map(it => {
-        const qty = state.inventory[it.id] || 0;
-        const rar = RARITY_STYLES[it.rarity] || RARITY_STYLES.common;
-        const isEquipped = state.loadout[selectedGarageSlot] === it.id;
-        return `<div class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-3 flex flex-col justify-between gap-2"><div><div class="flex items-start justify-between gap-2"><div class="flex items-center gap-2"><span class="text-2xl">${it.icon}</span><div><div class="font-brawl text-lg text-white leading-none">${it.name}</div><span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-black ${rar.bg} ${rar.text}">${rar.label}</span></div></div><span class="px-2 py-0.5 rounded-lg bg-slate-800 text-xs font-black text-yellow-300">x${qty}</span></div><p class="text-xs text-slate-300 mt-2">${it.desc}</p></div>${isEquipped ? `<div class="w-full py-1.5 text-center rounded-xl bg-sky-500/25 border-2 border-sky-400 font-brawl text-sm text-sky-300">✅ EQUIPAGGIATO</div>` : `<button onclick="equipItem('${selectedGarageSlot}', '${it.id}')" class="brawl-btn w-full py-1.5 text-sm bg-emerald-500">EQUIPAGGIA</button>`}</div>`;
-      }).join('');
-      renderPreviewCanvas('garagePreviewCanvas');
-    }
-
-    function openPack(packType) {
-      const cost = packType === 'super' ? 250 : 100;
-      if (state.coins < cost) { showToast('❌ Monete insufficienti!'); playSound('lose'); return; }
-      state.coins -= cost; state.packsOpened += 1;
-      const roll = Math.random();
-      let rarity = 'common';
-      if (packType === 'super') rarity = roll < 0.10 ? 'legendary' : (roll < 0.35 ? 'epic' : (roll < 0.80 ? 'rare' : 'common'));
-      else rarity = roll < 0.02 ? 'legendary' : (roll < 0.08 ? 'epic' : (roll < 0.32 ? 'rare' : 'common'));
-      let pool = Object.values(ITEMS).filter(it => !it.isDefault && it.rarity === rarity);
-      if (pool.length === 0) pool = Object.values(ITEMS).filter(it => !it.isDefault);
-      const found = pool[Math.floor(Math.random() * pool.length)];
-      const prevQty = state.inventory[found.id] || 0;
-      state.inventory[found.id] = prevQty + 1;
-      saveState(); updateHud(); playSound(rarity === 'legendary' || rarity === 'epic' ? 'super' : 'win');
-      const resBox = document.getElementById(`gachaResult-${packType}`);
-      if (resBox) {
-        resBox.classList.remove('hidden', 'animate-pop-in'); void resBox.offsetWidth; resBox.classList.add('animate-pop-in');
-        resBox.innerHTML = `<div class="text-3xl">${found.icon}</div><div class="font-brawl text-2xl text-yellow-300">${found.name}</div><div class="text-xs text-sky-300 font-black mt-1">Ora ne possiedi: x${state.inventory[found.id]} ${prevQty > 0 ? '(Doppione!)' : '(Nuovo!)'}</div>`;
-      }
-      renderGacha();
-    }
-
-    function renderGacha() {
-      const sum = document.getElementById('gachaInventorySummary');
-      if (!sum) return;
-      const categories = [
-        { slot: 'arm', title: '🔫 BRACCIA', color: 'text-sky-300' },
-        { slot: 'legs', title: '👟 GAMBE', color: 'text-emerald-300' },
-        { slot: 'core', title: '🛡️ NUCLEO', color: 'text-purple-300' },
-        { slot: 'override', title: '⚡ CHIP OVERRIDE', color: 'text-amber-300' }
-      ];
-      sum.innerHTML = categories.map(cat => {
-        const list = Object.values(ITEMS).filter(it => it.slot === cat.slot);
-        return `<div><h4 class="font-brawl text-lg ${cat.color} mb-1.5">${cat.title}</h4><div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">${list.map(it => `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-2 flex items-center justify-between gap-1.5 ${(state.inventory[it.id] || 0) === 0 ? 'opacity-45' : ''}"><span class="text-xs font-extrabold text-white truncate">${it.icon} ${it.name}</span><span class="text-xs font-black text-yellow-300">x${state.inventory[it.id] || 0}</span></div>`).join('')}</div></div>`;
-      }).join('');
-    }
-
-    function claimChallenge(id) {
-      const ch = CHALLENGES.find(c => c.id === id);
-      if (!ch) return;
-      const st = getChallengeStatus(ch);
-      if (st.allClaimed || !st.canClaim) return;
-      state.claimedChallenges.push(`${ch.id}_s${st.stepIdx}`);
-      state.coins += st.step.rewardCoins;
-      if (st.step.unlockChar && !state.unlockedChars.includes(st.step.unlockChar)) state.unlockedChars.push(st.step.unlockChar);
-      saveState(); updateHud(); playSound('win'); renderChallenges();
-      showToast(`🎉 Sfida riscattata! +${st.step.rewardCoins} ${COIN_SVG}`);
-    }
-
-    function renderChallenges() {
-      const list = document.getElementById('challengesList');
-      if (!list) return;
-      list.innerHTML = CHALLENGES.map(c => {
-        const st = getChallengeStatus(c);
-        const pct = Math.round((st.val / st.step.target) * 100);
-        return `<div class="bg-[#151c33] border-3 border-[#090d1a] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="flex-1"><h3 class="font-brawl text-2xl text-yellow-300 leading-none">${c.title}</h3><p class="text-xs text-slate-300 mt-1">${c.getDesc(st.step)}</p><div class="w-full h-3 bg-slate-800 rounded-full border-2 border-[#090d1a] overflow-hidden mt-2"><div class="h-full bg-emerald-400" style="width:${pct}%"></div></div><div class="text-[11px] font-black text-slate-400 mt-1">${st.val} / ${st.step.target}</div></div><div class="flex items-center gap-2">${st.allClaimed ? '<div class="px-3 py-2 rounded-xl bg-slate-700 font-brawl text-sm">✅ FATTO</div>' : (st.canClaim ? `<button onclick="claimChallenge('${c.id}')" class="brawl-btn px-4 py-2 text-base bg-emerald-500">RISCUOTI!</button>` : '<div class="px-3 py-2 rounded-xl bg-slate-800 font-brawl text-sm text-slate-400">IN CORSO</div>')}</div></div>`;
-      }).join('');
-    }
-
-    function openBattlePauseModal() {
-      if (currentView !== 'battle' || !battleState || battleState.ended) return;
-      battlePaused = true; activeInputs.clear(); mobileActions.clear(); mobileMove.x = 0; mobileMove.y = 0;
-      mountSettingsInto('pauseSettingsMount');
-      document.getElementById('battlePauseModal')?.classList.remove('hidden');
-      renderSettings();
-    }
-    function resumeBattleFromPause() {
-      battlePaused = false; listeningAction = null;
-      document.getElementById('battlePauseModal')?.classList.add('hidden');
-      mountSettingsInto('settingsPageMount');
-      if (battleState) setupMobileBattleControls(battleState.player);
-      lastFrameTime = performance.now();
-    }
-    function setControlMode(mode) {
-      if (mode !== 'pc' && mode !== 'mobile') return;
-      manualControlModeOverride = true; state.controlMode = mode; listeningAction = null;
-      saveState(); playSound('click'); renderSettings();
-      if (currentView === 'battle' && battleState) setupMobileBattleControls(battleState.player);
-    }
-    function setMobileControlScale(val) { state.mobileLayout[selectedMobileCtrl].scale = clamp(Math.round(val * 20) / 20, 0.6, 1.6); saveState(); renderMobileLayoutEditor(); }
-    function stepMobileScale(d) { setMobileControlScale(state.mobileLayout[selectedMobileCtrl].scale + d); }
-    function setMobileControlOpacity(val) { state.mobileLayout[selectedMobileCtrl].opacity = clamp(Math.round(val * 20) / 20, 0.2, 1.0); saveState(); renderMobileLayoutEditor(); }
-    function stepMobileOpacity(d) { setMobileControlOpacity((state.mobileLayout[selectedMobileCtrl].opacity ?? 0.9) + d); }
-    function resetMobileLayout() { state.mobileLayout = cloneDefaultMobileLayout(); saveState(); playSound('click'); renderMobileLayoutEditor(); }
-
-    function renderMobileLayoutEditor() {
-      const editor = document.getElementById('mobileLayoutEditor');
-      const bgCanvas = document.getElementById('mobileEditorBgCanvas');
-      if (!editor) return;
-      if (bgCanvas && battleState) drawArenaScene(bgCanvas.getContext('2d'), battleState);
-      const selCfg = state.mobileLayout[selectedMobileCtrl] || state.mobileLayout.joystick;
-      const selMeta = MOBILE_CONTROL_META[selectedMobileCtrl] || MOBILE_CONTROL_META.joystick;
-      document.getElementById('mobileSelectedLabel').textContent = selMeta.label;
-      document.getElementById('mobileScaleSlider').value = selCfg.scale;
-      document.getElementById('mobileScaleValue').textContent = `${Math.round(selCfg.scale * 100)}%`;
-      document.getElementById('mobileOpacitySlider').value = selCfg.opacity ?? 0.9;
-      document.getElementById('mobileOpacityValue').textContent = `${Math.round((selCfg.opacity ?? 0.9) * 100)}%`;
-      editor.querySelectorAll('.mobile-ctrl-item').forEach(el => el.remove());
-      const f = editor.clientWidth > 0 ? (editor.clientWidth / VIEW_W) : 0.6;
-      Object.entries(state.mobileLayout).forEach(([ctrlId, cfg]) => {
-        const meta = MOBILE_CONTROL_META[ctrlId];
-        const wrap = document.createElement('div');
-        wrap.className = 'mobile-ctrl-item cursor-grab';
-        wrap.style.left = `${cfg.x}%`; wrap.style.top = `${cfg.y}%`; wrap.style.opacity = String(cfg.opacity ?? 0.9);
-        wrap.style.transform = `translate(-50%, -50%) scale(${cfg.scale * f})`;
-        wrap.innerHTML = ctrlId === 'joystick'
-          ? `<div class="joystick-base ${ctrlId === selectedMobileCtrl ? 'ring-4 ring-yellow-300' : ''}"><div class="joystick-knob"></div></div>`
-          : `<div class="mobile-action-btn ${ctrlId === selectedMobileCtrl ? 'ring-4 ring-yellow-300' : ''}" style="background:${meta.bg}"><div class="text-xl">${ITEMS[state.loadout[ctrlId]]?.icon || '⚡'}</div><div class="text-[9px]">${meta.short}</div></div>`;
-        wrap.addEventListener('pointerdown', (e) => {
-          e.preventDefault(); e.stopPropagation(); selectedMobileCtrl = ctrlId;
-          try { wrap.setPointerCapture(e.pointerId); } catch (_) {}
-          const rect = editor.getBoundingClientRect();
-          const onMove = (ev) => {
-            state.mobileLayout[ctrlId].x = Math.round(clamp(((ev.clientX - rect.left) / rect.width) * 100, 8, 92) * 10) / 10;
-            state.mobileLayout[ctrlId].y = Math.round(clamp(((ev.clientY - rect.top) / rect.height) * 100, 10, 92) * 10) / 10;
-            wrap.style.left = `${state.mobileLayout[ctrlId].x}%`; wrap.style.top = `${state.mobileLayout[ctrlId].y}%`;
-          };
-          const onUp = () => { wrap.removeEventListener('pointermove', onMove); wrap.removeEventListener('pointerup', onUp); saveState(); renderMobileLayoutEditor(); };
-          wrap.addEventListener('pointermove', onMove); wrap.addEventListener('pointerup', onUp);
-        });
-        editor.appendChild(wrap);
-      });
-    }
-
-    function renderSettings() {
-      const isMobile = state.controlMode === 'mobile';
-      document.getElementById('ctrlMode-pc').classList.toggle('ring-4', !isMobile);
-      document.getElementById('ctrlMode-mobile').classList.toggle('ring-4', isMobile);
-      document.getElementById('settings-pc-panel').classList.toggle('hidden', isMobile);
-      document.getElementById('settings-mobile-panel').classList.toggle('hidden', !isMobile);
-      if (isMobile) { requestAnimationFrame(() => renderMobileLayoutEditor()); return; }
-      const status = document.getElementById('keybindStatusMsg');
-      if (listeningAction) {
-        const act = ACTION_LABELS.find(a => a.key === listeningAction);
-        status.innerHTML = `⏳ Premi un tasto per: <b>${act ? act.label : listeningAction}</b> (ESC per annullare)`;
-        status.classList.remove('hidden');
-      } else status.classList.add('hidden');
-      document.getElementById('settingsKeybindList').innerHTML = ACTION_LABELS.map(a => `<div class="bg-[#151c33] border-3 border-[#090d1a] rounded-xl px-4 py-2.5 flex items-center justify-between gap-3"><span class="font-extrabold text-sm">${a.icon} ${a.label}</span><button onclick="startListeningKeybind('${a.key}')" class="brawl-btn px-4 py-1.5 text-sm min-w-[120px] ${listeningAction === a.key ? 'bg-yellow-400 !text-[#090d1a]' : 'bg-sky-500'}">${listeningAction === a.key ? 'PREMI TASTO...' : formatKeyCode(state.keybinds[a.key])}</button></div>`).join('');
-    }
-
-    // =========================================================================
-    // 8. MOTORE ARENA (MANTENUTO IDENTICO)
-    // =========================================================================
-    const VIEW_W = 480, VIEW_H = 800, CAM_ZOOM = 0.82, ARENA_W = 960, ARENA_H = 1600;
-    const ARENA_ASSETS = { pavimento: { img: new Image(), loaded: false, tileSize: 80 }, cassa: { img: new Image(), loaded: false }, cespuglio: { img: new Image(), loaded: false } };
-    function initArenaAssets() {
-      const load = (k, src, cb) => {
-        const e = ARENA_ASSETS[k];
-        e.img.onload = () => { e.loaded = true; if (cb) cb(e); };
-        e.img.onerror = () => { e.loaded = false; };
-        e.img.src = src;
-      };
-      load('pavimento', 'assets/pavimento.png', (e) => {
-        const t = document.createElement('canvas'); t.width = t.height = e.tileSize;
-        t.getContext('2d').drawImage(e.img, 0, 0, t.width, t.height); e.patternCanvas = t;
-      });
-      load('cassa', 'assets/cassa.png');
-      load('cespuglio', 'assets/cespuglio.png');
-    }
-    initArenaAssets();
-
-    const ARENA_WALLS = [
-      { x: 110, y: 280, w: 150, h: 46 }, { x: 700, y: 280, w: 150, h: 46 },
-      { x: 110, y: 1274, w: 150, h: 46 }, { x: 700, y: 1274, w: 150, h: 46 },
-      { x: 380, y: 470, w: 200, h: 48 }, { x: 380, y: 1082, w: 200, h: 48 },
-      { x: 160, y: 740, w: 90, h: 120 }, { x: 710, y: 740, w: 90, h: 120 },
-      { x: 430, y: 760, w: 100, h: 80 }
-    ];
-    const ARENA_BUSHES = [
-      { x: 80, y: 406, w: 84, h: 126 }, { x: 796, y: 406, w: 84, h: 126 },
-      { x: 80, y: 1068, w: 84, h: 126 }, { x: 796, y: 1068, w: 84, h: 126 },
-      { x: 284, y: 636, w: 84, h: 84 }, { x: 592, y: 636, w: 84, h: 84 },
-      { x: 284, y: 880, w: 84, h: 84 }, { x: 592, y: 880, w: 84, h: 84 }
-    ];
-    const BUSH_GRAPHICS = ARENA_BUSHES.map((b, bIdx) => {
-      const cols = Math.max(2, Math.round(b.w / 42)), rows = Math.max(2, Math.round(b.h / 42));
-      const tileW = b.w / cols, tileH = b.h / rows, tiles = [];
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-        const seed = (bIdx + 1) * 103 + r * 37 + c * 19;
-        tiles.push({ r, c, isBottomRow: r === rows - 1, tx: b.x + c * tileW, ty: b.y + r * tileH, tw: tileW, th: tileH, cx: b.x + (c + 0.5) * tileW, cy: b.y + (r + 0.5) * tileH, phase: (seed % 23) * 0.28, tuftTilt: ((seed % 7) - 3) * 0.045, tuftVariant: seed % 3, stepPop: 0 });
-      }
-      return { bush: b, tiles, alpha: 0.98 };
-    });
-
-    let battleState = null, battleAnimId = null, lastFrameTime = 0;
-
-    function isPointInBush(x, y) { return ARENA_BUSHES.some(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); }
-    function isFighterHiddenFrom(t, vt) { return !t || t.hp <= 0 || (t.team !== vt && (t.stealthTimer > 0 || (t.inBush && t.bushRevealTimer <= 0))); }
-    function randomLoadout(charId) {
-      const pick = s => Object.values(ITEMS).filter(i => i.slot === s)[Math.floor(Math.random() * Object.values(ITEMS).filter(i => i.slot === s).length)].id;
-      return { leftArm: pick('arm'), rightArm: pick('arm'), legs: pick('legs'), core: pick('core'), override: CHARACTERS[charId]?.defaultSuper || 'superlaser' };
-    }
-    function createFighter({ id, team, isPlayer, charId, loadout, x, y, diff, isCtf = false }) {
-      const ch = CHARACTERS[charId] || CHARACTERS.brawler;
-      const maxHp = Math.round(ch.hp * (team === 'red' ? diff.hpMult : 1) * (isCtf ? 0.5 : 1));
-      return { id, team, isPlayer, charId, name: ch.name, color: isPlayer ? ch.color : (team === 'blue' ? '#38bdf8' : '#f43f5e'), accent: ch.accent, loadout: { ...loadout }, x, y, spawnX: x, spawnY: y, respawnTimer: 0, vx: 0, vy: 0, radius: charId === 'tank' ? 26 : (charId === 'speedster' ? 20 : 22), angle: team === 'blue' ? -Math.PI / 2 : Math.PI / 2, hp: maxHp, maxHp, baseSpeed: ch.speed * (ITEMS[loadout.legs]?.speedBonus || 1) * (team === 'red' ? diff.speedMult : 1), dmgMult: ch.dmgMult * (team === 'red' ? diff.dmgMult : 1), cd: { leftArm: 0, rightArm: 0, legs: 0, core: 0 }, overrideCharge: 0, dashTimer: 0, dashVx: 0, dashVy: 0, dashInvuln: false, turboTimer: 0, shieldTimer: 0, stealthTimer: 0, flyTimer: 0, overclockTimer: 0, inBush: false, bushStayTimer: 0, bushRevealTimer: 0, bushHealFxTimer: 0, hitFlash: 0, aiStrafeDir: Math.random() < 0.5 ? -1 : 1, aiStrafeTimer: 1 + Math.random() * 1.5 };
-    }
-
-    function startMatch() {
-      initAudio(); battlePaused = false; closeModePickerModal(); switchView('battle');
-      const diff = DIFFICULTIES[selectedDifficulty] || DIFFICULTIES.normal, charKeys = Object.keys(CHARACTERS), isCtf = selectedGameType === 'ctf';
-      const player = createFighter({ id: 'player', team: 'blue', isPlayer: true, charId: state.selectedChar, loadout: { ...state.loadout, override: getEffectiveOverride(state.selectedChar) }, x: ARENA_W / 2, y: ARENA_H - 130, diff, isCtf });
-      const fighters = [player];
-      if (selectedBattleMode === '3v3') {
-        [-220, 220].forEach((ox, idx) => { const cid = charKeys[Math.floor(Math.random() * charKeys.length)]; fighters.push(createFighter({ id: `ally_${idx}`, team: 'blue', isPlayer: false, charId: cid, loadout: randomLoadout(cid), x: ARENA_W / 2 + ox, y: ARENA_H - 170, diff, isCtf })); });
-        [-220, 0, 220].forEach((ox, idx) => { const cid = charKeys[Math.floor(Math.random() * charKeys.length)]; fighters.push(createFighter({ id: `enemy_${idx}`, team: 'red', isPlayer: false, charId: cid, loadout: randomLoadout(cid), x: ARENA_W / 2 + ox, y: 150, diff, isCtf })); });
-      } else {
-        const cid = charKeys[Math.floor(Math.random() * charKeys.length)];
-        fighters.push(createFighter({ id: 'enemy_0', team: 'red', isPlayer: false, charId: cid, loadout: randomLoadout(cid), x: ARENA_W / 2, y: 140, diff, isCtf }));
-      }
-      const effW = VIEW_W / CAM_ZOOM, effH = VIEW_H / CAM_ZOOM;
-      battleState = {
-        diff, mode: selectedBattleMode, gameType: selectedGameType,
-        ctf: isCtf ? { scores: { blue: 0, red: 0 }, targetScore: 10, timeLeft: 120, goldenFlag: false, bases: { blue: { x: ARENA_W / 2, y: ARENA_H - 90 }, red: { x: ARENA_W / 2, y: 90 } }, flags: { blue: { team: 'blue', x: ARENA_W / 2, y: ARENA_H - 90, state: 'home', carrier: null }, red: { team: 'red', x: ARENA_W / 2, y: 90, state: 'home', carrier: null } } } : null,
-        player, fighters, projectiles: [], beams: [], particles: [], explosions: [], texts: [],
-        camX: clamp(player.x - effW / 2, 0, ARENA_W - effW), camY: clamp(player.y - effH / 2, 0, ARENA_H - effH),
-        shake: 0, countdown: 2.2, pendingEndTimer: 0, pendingVictory: null, ended: false
-      };
-      document.getElementById('matchEndOverlay').classList.add('hidden');
-      document.getElementById('countdownOverlay').classList.remove('hidden');
-      requestAnimationFrame(() => setupMobileBattleControls(player));
-      lastFrameTime = performance.now(); stopBattleLoop(); battleAnimId = requestAnimationFrame(battleLoop);
-    }
-
-    function stopBattleLoop() { if (battleAnimId) { cancelAnimationFrame(battleAnimId); battleAnimId = null; } mobileActions.clear(); mobileMove.x = 0; mobileMove.y = 0; }
-    function setupMobileBattleControls(player) {
-      const overlay = document.getElementById('mobileControlsOverlay');
-      if (!overlay) return;
-      overlay.innerHTML = '';
-      if (state.controlMode !== 'mobile') { overlay.classList.add('hidden'); return; }
-      overlay.classList.remove('hidden');
-      const canvas = document.getElementById('arenaCanvas');
-      const f = (canvas && canvas.clientWidth > 0) ? (canvas.clientWidth / VIEW_W) : 1;
-      const joyCfg = state.mobileLayout.joystick, joyWrap = document.createElement('div');
-      joyWrap.className = 'mobile-ctrl-item pointer-events-auto';
-      joyWrap.style.left = `${joyCfg.x}%`; joyWrap.style.top = `${joyCfg.y}%`; joyWrap.style.opacity = String(joyCfg.opacity ?? 0.9);
-      joyWrap.style.transform = `translate(-50%, -50%) scale(${joyCfg.scale * f})`;
-      joyWrap.innerHTML = `<div class="joystick-base"><div class="joystick-knob" id="battleJoyKnob"></div></div>`;
-      overlay.appendChild(joyWrap);
-      const joyBase = joyWrap.querySelector('.joystick-base'), joyKnob = joyWrap.querySelector('.joystick-knob');
-      let joyPid = null;
-      const updateJoy = (cx, cy) => {
-        const r = joyBase.getBoundingClientRect(), dx = (cx - (r.left + r.width / 2)) / (joyCfg.scale * f || 1), dy = (cy - (r.top + r.height / 2)) / (joyCfg.scale * f || 1), d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx), cd = Math.min(36, d);
-        joyKnob.style.transform = `translate(${Math.cos(ang) * cd}px, ${Math.sin(ang) * cd}px)`;
-        mobileMove.x = d > 6 ? (Math.cos(ang) * cd) / 36 : 0; mobileMove.y = d > 6 ? (Math.sin(ang) * cd) / 36 : 0;
-      };
-      joyBase.addEventListener('pointerdown', e => { if (battlePaused) return; e.preventDefault(); joyPid = e.pointerId; try { joyBase.setPointerCapture(e.pointerId); } catch (_) {} updateJoy(e.clientX, e.clientY); });
-      joyBase.addEventListener('pointermove', e => { if (e.pointerId === joyPid) { e.preventDefault(); updateJoy(e.clientX, e.clientY); } });
-      joyBase.addEventListener('pointerup', e => { if (e.pointerId === joyPid) { joyPid = null; joyKnob.style.transform = 'translate(0,0)'; mobileMove.x = mobileMove.y = 0; } });
-      ['leftArm', 'rightArm', 'legs', 'core', 'override'].forEach(actId => {
-        const cfg = state.mobileLayout[actId], meta = MOBILE_CONTROL_META[actId], wrap = document.createElement('div');
-        wrap.className = 'mobile-ctrl-item pointer-events-auto';
-        wrap.style.left = `${cfg.x}%`; wrap.style.top = `${cfg.y}%`; wrap.style.opacity = String(cfg.opacity ?? 0.9);
-        wrap.style.transform = `translate(-50%, -50%) scale(${cfg.scale * f})`;
-        wrap.innerHTML = `<div id="mbtn-${actId}" class="mobile-action-btn" style="background:${meta.bg}"><div id="mcd-${actId}" class="absolute bottom-0 left-0 right-0 bg-black/60 pointer-events-none" style="height:0%"></div><div class="relative z-10 text-xl">${ITEMS[player.loadout[actId]]?.icon || '⚡'}</div><div id="mlbl-${actId}" class="relative z-10 text-[9px]">${actId === 'override' ? '0%' : meta.short}</div></div>`;
-        overlay.appendChild(wrap);
-        const btn = wrap.querySelector('.mobile-action-btn');
-        btn.addEventListener('pointerdown', e => { if (battlePaused) return; e.preventDefault(); btn.classList.add('pressed'); mobileActions.add(actId); if (battleState && !battleState.ended && battleState.countdown <= 0 && battleState.player.hp > 0) { if (actId === 'legs') activateLegs(battleState.player); if (actId === 'core') activateCore(battleState.player); if (actId === 'override') activateOverride(battleState.player); } });
-        btn.addEventListener('pointerup', e => { e.preventDefault(); btn.classList.remove('pressed'); mobileActions.delete(actId); });
-        btn.addEventListener('pointercancel', () => { btn.classList.remove('pressed'); mobileActions.delete(actId); });
-      });
-    }
-    function exitMatchEarly() { stopBattleLoop(); switchView('lobby'); }
-    function spawnParticles(x, y, color, count = 8, speed = 130) { for (let i = 0; i < count; i++) { const ang = Math.random() * Math.PI * 2, sp = speed * (0.4 + Math.random() * 0.8); battleState.particles.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r: 3 + Math.random() * 4, color, life: 0.25 + Math.random() * 0.25, maxLife: 0.5 }); } }
-    function spawnExplosion(x, y, baseColor) { const colors = [baseColor, '#facc15', '#f97316', '#334155', '#ffffff'], shards = []; for (let i = 0; i < 12; i++) { const ang = (Math.PI * 2 * i) / 12, sp = 95 + Math.random() * 190; shards.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, size: 7 + Math.random() * 7, rot: Math.random() * Math.PI * 2, vrot: (Math.random() - 0.5) * 14, color: colors[i % colors.length] }); } battleState.explosions.push({ x, y, life: 0.9, maxLife: 0.9, shards }); spawnParticles(x, y, '#facc15', 22, 230); battleState.shake = Math.max(battleState.shake, 12); playSound('explosion'); }
-    function spawnFloatingText(x, y, text, color = '#ffffff') { battleState.texts.push({ x, y, text, color, life: 0.75, vy: -45 }); }
-    function getCarriedFlag(f) { if (!battleState?.ctf || !f) return null; return battleState.ctf.flags.blue.carrier === f ? battleState.ctf.flags.blue : (battleState.ctf.flags.red.carrier === f ? battleState.ctf.flags.red : null); }
-    function findNearestEnemy(f) { let best = null, bestD = Infinity; for (const o of battleState.fighters) { if (o.team === f.team || o.hp <= 0 || isFighterHiddenFrom(o, f.team)) continue; const d = dist(f.x, f.y, o.x, o.y); if (d < bestD) { bestD = d; best = o; } } return best; }
-    function revealFighterInBush(f) { if (f?.inBush) { f.bushRevealTimer = 1.2; f.bushStayTimer = 0; } }
-    function fireArm(f, slotKey) {
-      if (f.cd[slotKey] > 0 || f.hp <= 0) return; revealFighterInBush(f);
-      const item = ITEMS[f.loadout[slotKey]] || ITEMS.blaster;
-      f.cd[slotKey] = item.cooldown * (f.overclockTimer > 0 ? 0.5 : 1) * (f.team === 'red' ? battleState.diff.fireDelay : 1);
-      const ox = f.x + Math.cos(f.angle) * 20 + Math.cos(f.angle + Math.PI / 2) * (slotKey === 'leftArm' ? -16 : 16), oy = f.y + Math.sin(f.angle) * 20 + Math.sin(f.angle + Math.PI / 2) * (slotKey === 'leftArm' ? -16 : 16);
-      for (let i = 0; i < item.count; i++) {
-        const ang = f.angle + (item.count === 1 ? 0 : ((i / (item.count - 1)) - 0.5) * item.spread) + (f.team === 'red' ? (Math.random() - 0.5) * battleState.diff.aimJitter : 0);
-        battleState.projectiles.push({ owner: f, team: f.team, x: ox, y: oy, vx: Math.cos(ang) * item.projSpeed, vy: Math.sin(ang) * item.projSpeed, radius: item.projRadius, damage: Math.round(item.damage * f.dmgMult * (f.overclockTimer > 0 ? 1.25 : 1)), color: item.color, lob: !!item.lob, splash: item.splash || 0, homing: false, life: item.lob ? 1.1 : 1.7 });
-      }
-      playSound(item.damage >= 110 ? 'heavy' : 'shoot');
-    }
-    function activateLegs(f) {
-      if (f.cd.legs > 0 || f.hp <= 0) return;
-      const item = ITEMS[f.loadout.legs] || ITEMS.dash; f.cd.legs = item.cooldown; playSound('dash');
-      if (item.turboDur) f.turboTimer = item.turboDur;
-      else { const dx = Math.hypot(f.vx, f.vy) > 0.1 ? f.vx : Math.cos(f.angle), dy = Math.hypot(f.vx, f.vy) > 0.1 ? f.vy : Math.sin(f.angle), l = Math.hypot(dx, dy) || 1; f.dashVx = (dx / l) * item.dashSpeed; f.dashVy = (dy / l) * item.dashSpeed; f.dashTimer = item.dashDur; f.dashInvuln = !!item.invuln; }
-    }
-    function activateCore(f) {
-      if (f.cd.core > 0 || f.hp <= 0) return;
-      const item = ITEMS[f.loadout.core] || ITEMS.shield; f.cd.core = item.cooldown; playSound('dash');
-      if (item.type === 'shield') f.shieldTimer = item.duration;
-      else if (item.type === 'heal') { const h = Math.min(f.maxHp - f.hp, item.healAmount || 220); f.hp += h; spawnFloatingText(f.x, f.y - 30, `+${h} HP`, '#4ade80'); }
-      else if (item.type === 'stealth') f.stealthTimer = item.duration;
-      else if (item.type === 'fly') f.flyTimer = item.duration;
-    }
-    function activateOverride(f) {
-      if (f.overrideCharge < 100 || f.hp <= 0) return;
-      const item = ITEMS[f.loadout.override] || ITEMS.superlaser;
-      if (item.type !== 'overclock') revealFighterInBush(f);
-      f.overrideCharge = 0; playSound('super'); battleState.shake = Math.max(battleState.shake, 9);
-      if (item.type === 'laser') {
-        const x2 = f.x + Math.cos(f.angle) * 760, y2 = f.y + Math.sin(f.angle) * 760;
-        battleState.beams.push({ x1: f.x, y1: f.y, x2, y2, color: '#38bdf8', life: 0.32, maxLife: 0.32 });
-        for (const o of battleState.fighters) if (o.team !== f.team && o.hp > 0) { const t = clamp(((o.x - f.x) * (x2 - f.x) + (o.y - f.y) * (y2 - f.y)) / (760 * 760), 0, 1); if (dist(o.x, o.y, f.x + t * (x2 - f.x), f.y + t * (y2 - f.y)) < o.radius + 22) damageFighter(o, Math.round(item.damage * f.dmgMult), f); }
-      } else if (item.type === 'shockwave') {
-        battleState.beams.push({ ring: true, x1: f.x, y1: f.y, r: item.radius, color: '#2dd4bf', life: 0.3, maxLife: 0.3 });
-        for (const o of battleState.fighters) if (o.team !== f.team && o.hp > 0 && dist(f.x, f.y, o.x, o.y) <= item.radius) damageFighter(o, Math.round(item.damage * f.dmgMult), f);
-      } else if (item.type === 'missiles') {
-        for (let i = 0; i < item.count; i++) { const ang = f.angle + ((i / (item.count - 1)) - 0.5) * 1.4; battleState.projectiles.push({ owner: f, team: f.team, x: f.x, y: f.y, vx: Math.cos(ang) * 360, vy: Math.sin(ang) * 360, radius: 7, damage: Math.round(item.damage * f.dmgMult), color: '#f97316', lob: true, splash: 42, homing: true, life: 2.3 }); }
-      } else if (item.type === 'overclock') f.overclockTimer = item.duration;
-    }
-    function damageFighter(target, amount, attacker) {
-      if (target.hp <= 0 || (target.dashTimer > 0 && target.dashInvuln) || target.shieldTimer > 0) return;
-      target.hp = Math.max(0, target.hp - amount); target.hitFlash = 0.14;
-      target.overrideCharge = Math.min(100, target.overrideCharge + amount * 0.06);
-      if (attacker && attacker.hp > 0) attacker.overrideCharge = Math.min(100, attacker.overrideCharge + amount * 0.11);
-      playSound('hit'); spawnParticles(target.x, target.y, target.color, 7, 130); spawnFloatingText(target.x, target.y - 26, `-${amount}`, target.team === 'red' ? '#fde047' : '#fb7185');
-      if (target.hp <= 0) {
-        spawnExplosion(target.x, target.y, target.color);
-        if (battleState?.ctf) { const c = getCarriedFlag(target); if (c) { c.carrier = null; c.state = 'dropped'; c.x = target.x; c.y = target.y; } target.respawnTimer = 5.0; }
-        if (attacker?.isPlayer && target.team !== attacker.team) { state.killsByChar[attacker.charId] = (state.killsByChar[attacker.charId] || 0) + 1; saveState(); }
-      }
-    }
-    function resolveWallCollision(f) {
-      f.x = clamp(f.x, f.radius + 8, ARENA_W - f.radius - 8); f.y = clamp(f.y, f.radius + 8, ARENA_H - f.radius - 8);
-      if (f.flyTimer > 0) return;
-      for (const w of ARENA_WALLS) {
-        const cx = clamp(f.x, w.x, w.x + w.w), cy = clamp(f.y, w.y, w.y + w.h), dx = f.x - cx, dy = f.y - cy, d = Math.hypot(dx, dy);
-        if (d < f.radius) { const p = f.radius - d; f.x += (dx / (d || 1)) * p; f.y += (dy / (d || 1)) * p; }
-      }
-    }
-    function updateAI(f, dt) {
-      const target = findNearestEnemy(f);
-      if (!target) { f.vx = f.vy = 0; return; }
-      const d = dist(f.x, f.y, target.x, target.y), ang = Math.atan2(target.y - f.y, target.x - f.x);
-      f.angle = ang; f.aiStrafeTimer -= dt; if (f.aiStrafeTimer <= 0) { f.aiStrafeDir *= -1; f.aiStrafeTimer = 1.2; }
-      let mx = (d > 300 ? Math.cos(ang) : (d < 160 ? -Math.cos(ang) : 0)) + Math.cos(ang + Math.PI / 2) * 0.7 * f.aiStrafeDir;
-      let my = (d > 300 ? Math.sin(ang) : (d < 160 ? -Math.sin(ang) : 0)) + Math.sin(ang + Math.PI / 2) * 0.7 * f.aiStrafeDir;
-      const l = Math.hypot(mx, my) || 1; f.vx = mx / l; f.vy = my / l;
-      if (d < 560) { fireArm(f, 'leftArm'); fireArm(f, 'rightArm'); }
-      if (f.overrideCharge >= 100 && d < 520) activateOverride(f);
-    }
-    function updateBattle(dt) {
-      const bs = battleState; if (!bs || bs.ended || battlePaused) return;
-      if (bs.countdown > 0) { bs.countdown -= dt; const txt = document.getElementById('countdownText'); if (bs.countdown > 0) txt.textContent = bs.countdown > 1.4 ? '3' : (bs.countdown > 0.7 ? '2' : '1'); else { document.getElementById('countdownOverlay').classList.add('hidden'); playSound('super'); } return; }
-      if (bs.shake > 0) bs.shake = Math.max(0, bs.shake - dt * 28);
-      if (bs.pendingVictory === null) {
-        for (const f of bs.fighters) {
-          if (f.hp <= 0) { if (bs.ctf && f.respawnTimer > 0) { f.respawnTimer -= dt; if (f.respawnTimer <= 0) { f.hp = f.maxHp; f.x = f.spawnX; f.y = f.spawnY; f.shieldTimer = 1.2; } } continue; }
-          ['leftArm', 'rightArm', 'legs', 'core'].forEach(k => f.cd[k] = Math.max(0, f.cd[k] - dt));
-          f.turboTimer = Math.max(0, f.turboTimer - dt); f.shieldTimer = Math.max(0, f.shieldTimer - dt); f.stealthTimer = Math.max(0, f.stealthTimer - dt); f.flyTimer = Math.max(0, f.flyTimer - dt); f.overclockTimer = Math.max(0, f.overclockTimer - dt); f.hitFlash = Math.max(0, f.hitFlash - dt); f.bushRevealTimer = Math.max(0, f.bushRevealTimer - dt); f.bushHealFxTimer = Math.max(0, f.bushHealFxTimer - dt);
-          if (f.isPlayer) {
-            let mx = (isActionActive('right') ? 1 : 0) - (isActionActive('left') ? 1 : 0) + mobileMove.x;
-            let my = (isActionActive('down') ? 1 : 0) - (isActionActive('up') ? 1 : 0) + mobileMove.y;
-            const l = Math.hypot(mx, my); f.vx = l > 1 ? mx / l : mx; f.vy = l > 1 ? my / l : my;
-            const t = findNearestEnemy(f); f.angle = t ? Math.atan2(t.y - f.y, t.x - f.x) : (l > 0.1 ? Math.atan2(f.vy, f.vx) : f.angle);
-            if (isActionActive('leftArm')) fireArm(f, 'leftArm'); if (isActionActive('rightArm')) fireArm(f, 'rightArm');
-          } else updateAI(f, dt);
-          if (f.dashTimer > 0) { f.dashTimer -= dt; f.x += f.dashVx * dt; f.y += f.dashVy * dt; }
-          else { const tm = f.turboTimer > 0 ? (ITEMS[f.loadout.legs]?.turboMult || 1.6) : 1; f.x += f.vx * f.baseSpeed * tm * dt; f.y += f.vy * f.baseSpeed * tm * dt; }
-          resolveWallCollision(f);
-          const nowInBush = f.flyTimer <= 0 && isPointInBush(f.x, f.y);
-          if (nowInBush) { f.inBush = true; if (f.bushRevealTimer <= 0) { f.bushStayTimer += dt; if (f.bushStayTimer >= 3.0 && f.hp < f.maxHp) f.hp = Math.min(f.maxHp, f.hp + f.maxHp * 0.06 * dt); } else f.bushStayTimer = 0; }
-          else { f.inBush = false; f.bushStayTimer = f.bushRevealTimer = 0; }
-        }
-        if (bs.ctf) {
-          if (!bs.ctf.goldenFlag) { bs.ctf.timeLeft = Math.max(0, bs.ctf.timeLeft - dt); if (bs.ctf.timeLeft <= 0) { if (bs.ctf.scores.blue !== bs.ctf.scores.red) { bs.pendingVictory = bs.ctf.scores.blue > bs.ctf.scores.red; bs.pendingEndTimer = 1.2; } else bs.ctf.goldenFlag = true; } }
-          for (const fl of [bs.ctf.flags.blue, bs.ctf.flags.red]) { if (fl.carrier) { if (fl.carrier.hp <= 0) { fl.x = fl.carrier.x; fl.y = fl.carrier.y; fl.carrier = null; fl.state = 'dropped'; } else { fl.x = fl.carrier.x; fl.y = fl.carrier.y; } } }
-          for (const f of bs.fighters) {
-            if (f.hp <= 0) continue;
-            const carried = getCarriedFlag(f);
-            if (!carried) {
-              for (const fl of [bs.ctf.flags.blue, bs.ctf.flags.red]) {
-                if (!fl.carrier && !(fl.team === f.team && fl.state === 'home') && dist(f.x, f.y, fl.x, fl.y) <= f.radius + 26) { fl.carrier = f; fl.state = 'carried'; break; }
-              }
-            } else {
-              const ob = bs.ctf.bases[f.team];
-              if (dist(f.x, f.y, ob.x, ob.y) <= 42) {
-                if (carried.team === f.team) { carried.carrier = null; carried.state = 'home'; carried.x = ob.x; carried.y = ob.y; }
-                else { bs.ctf.scores[f.team] += 1; const eb = bs.ctf.bases[carried.team]; carried.carrier = null; carried.state = 'home'; carried.x = eb.x; carried.y = eb.y; if (bs.ctf.goldenFlag || bs.ctf.scores[f.team] >= bs.ctf.targetScore) { bs.pendingVictory = f.team === 'blue'; bs.pendingEndTimer = 1.2; break; } }
-              }
-            }
-          }
-        }
-      }
-      for (let i = bs.projectiles.length - 1; i >= 0; i--) {
-        const p = bs.projectiles[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
-        let rem = p.life <= 0 || p.x < 0 || p.x > ARENA_W || p.y < 0 || p.y > ARENA_H;
-        if (!rem && !p.lob) for (const w of ARENA_WALLS) if (p.x + p.radius > w.x && p.x - p.radius < w.x + w.w && p.y + p.radius > w.y && p.y - p.radius < w.y + w.h) { rem = true; break; }
-        if (!rem && bs.pendingVictory === null) for (const f of bs.fighters) if (f.team !== p.team && f.hp > 0 && dist(p.x, p.y, f.x, f.y) < f.radius + p.radius) { damageFighter(f, p.damage, p.owner); rem = true; break; }
-        if (rem) bs.projectiles.splice(i, 1);
-      }
-      bs.beams.forEach(b => b.life -= dt); bs.beams = bs.beams.filter(b => b.life > 0);
-      bs.explosions.forEach(e => { e.life -= dt; e.shards.forEach(s => { s.x += s.vx * dt; s.y += s.vy * dt; s.rot += s.vrot * dt; }); }); bs.explosions = bs.explosions.filter(e => e.life > 0);
-      bs.particles.forEach(pt => { pt.life -= dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; }); bs.particles = bs.particles.filter(pt => pt.life > 0);
-      bs.texts.forEach(tx => { tx.life -= dt; tx.y += tx.vy * dt; }); bs.texts = bs.texts.filter(tx => tx.life > 0);
-      const effW = VIEW_W / CAM_ZOOM, effH = VIEW_H / CAM_ZOOM;
-      bs.camX += (clamp(bs.player.x - effW / 2, 0, ARENA_W - effW) - bs.camX) * Math.min(1, dt * 8);
-      bs.camY += (clamp(bs.player.y - effH / 2, 0, ARENA_H - effH) - bs.camY) * Math.min(1, dt * 8);
-      if (state.controlMode === 'mobile') {
-        const p = bs.player;
-        [['leftArm', p.cd.leftArm, ITEMS[p.loadout.leftArm].cooldown], ['rightArm', p.cd.rightArm, ITEMS[p.loadout.rightArm].cooldown], ['legs', p.cd.legs, ITEMS[p.loadout.legs].cooldown], ['core', p.cd.core, ITEMS[p.loadout.core].cooldown]].forEach(([id, c, m]) => { const el = document.getElementById(`mcd-${id}`); if (el) el.style.height = `${m > 0 ? clamp((c / m) * 100, 0, 100) : 0}%`; });
-        const pct = Math.round(p.overrideCharge);
-        const mOvCd = document.getElementById('mcd-override'), mOvLbl = document.getElementById('mlbl-override');
-        if (mOvCd) mOvCd.style.height = `${100 - pct}%`; if (mOvLbl) mOvLbl.textContent = pct >= 100 ? 'PRONTO!' : `${pct}%`;
-      }
-      if (bs.pendingVictory !== null) { bs.pendingEndTimer -= dt; if (bs.pendingEndTimer <= 0) endMatch(bs.pendingVictory); return; }
-      if (!bs.ctf) {
-        const b = bs.fighters.filter(f => f.team === 'blue' && f.hp > 0).length, r = bs.fighters.filter(f => f.team === 'red' && f.hp > 0).length;
-        if (r === 0 || b === 0) { bs.pendingVictory = r === 0; bs.pendingEndTimer = 1.2; }
-      }
-    }
-    function endMatch(victory) {
-      battleState.ended = true;
-      const modeMult = battleState.mode === '3v3' ? 1.25 : 1.0;
-      const reward = victory ? Math.round(battleState.diff.reward * modeMult) : Math.round(battleState.diff.reward * 0.25);
-      const xpRes = addCharXp(battleState.player.charId, Math.round((victory ? 60 : 25) * modeMult));
-      state.coins += reward; if (victory) { state.wins += 1; if (battleState.player.hp >= battleState.player.maxHp * 0.5) state.highHpWins += 1; }
-      saveState(); updateHud(); playSound(victory ? 'win' : 'lose');
-      document.getElementById('matchEndIcon').textContent = victory ? '🏆' : '💥';
-      document.getElementById('matchEndTitle').textContent = victory ? 'VITTORIA!' : 'SCONFITTA';
-      document.getElementById('matchEndReward').innerHTML = `+${reward} ${COIN_SVG}`;
-      document.getElementById('matchEndXp').innerHTML = `${renderCharLevelHtml(battleState.player.charId)}${xpRes.unlockedOverride ? '<div class="mt-1 text-amber-300 font-black">🔓 CHIP OVERRIDE SBLOCCATO!</div>' : ''}`;
-      document.getElementById('matchEndOverlay').classList.remove('hidden');
-    }
-    function drawArenaScene(ctx, bs) {
-      ctx.clearRect(0, 0, VIEW_W, VIEW_H); ctx.save(); ctx.scale(CAM_ZOOM, CAM_ZOOM);
-      ctx.translate(-bs.camX + (bs.shake > 0 ? (Math.random() - 0.5) * bs.shake : 0), -bs.camY + (bs.shake > 0 ? (Math.random() - 0.5) * bs.shake : 0));
-      if (ARENA_ASSETS.pavimento.loaded && ARENA_ASSETS.pavimento.patternCanvas) { ctx.fillStyle = ctx.createPattern(ARENA_ASSETS.pavimento.patternCanvas, 'repeat') || '#8d99a6'; ctx.fillRect(0, 0, ARENA_W, ARENA_H); }
-      else { ctx.fillStyle = '#8d99a6'; ctx.fillRect(0, 0, ARENA_W, ARENA_H); }
-      for (const bg of BUSH_GRAPHICS) { ctx.fillStyle = 'rgba(9,13,26,0.28)'; ctx.beginPath(); ctx.roundRect(bg.bush.x + 2, bg.bush.y + 8, bg.bush.w - 4, bg.bush.h + 6, 14); ctx.fill(); }
-      for (const w of ARENA_WALLS) { ctx.fillStyle = '#64748b'; ctx.strokeStyle = '#090d1a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(w.x, w.y, w.w, w.h, 10); ctx.fill(); ctx.stroke(); }
-      for (const f of bs.fighters) {
-        if (f.hp <= 0 || isFighterHiddenFrom(f, 'blue')) continue;
-        ctx.save(); ctx.globalAlpha = f.stealthTimer > 0 ? 0.38 : 1;
-        if (f.isPlayer) { ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(f.x, f.y, f.radius + 7, 0, Math.PI * 2); ctx.stroke(); }
-        ctx.fillStyle = f.hitFlash > 0 ? '#ffffff' : f.color; ctx.strokeStyle = '#090d1a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.restore();
-      }
-      for (const bg of BUSH_GRAPHICS) { ctx.save(); ctx.globalAlpha = 0.78; ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.roundRect(bg.bush.x, bg.bush.y, bg.bush.w, bg.bush.h, 12); ctx.fill(); ctx.restore(); }
-      for (const f of bs.fighters) {
-        if (f.hp <= 0 || isFighterHiddenFrom(f, 'blue')) continue;
-        const bx = f.x - 28, by = f.y - f.radius - 22;
-        ctx.fillStyle = '#090d1a'; ctx.fillRect(bx - 2, by - 2, 60, 12);
-        ctx.fillStyle = f.team === 'blue' ? '#22c55e' : '#ef4444'; ctx.fillRect(bx, by, 56 * clamp(f.hp / f.maxHp, 0, 1), 8);
-      }
-      for (const p of bs.projectiles) { ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2); ctx.fill(); }
-      for (const pt of bs.particles) { ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill(); }
-      ctx.restore();
-      if (bs.ctf) {
-        ctx.fillStyle = 'rgba(15,23,42,0.88)'; ctx.fillRect(VIEW_W / 2 - 140, 12, 280, 36);
-        ctx.font = '900 16px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
-        ctx.fillText(`🚩 ${bs.ctf.scores.blue}  |  ${Math.floor(bs.ctf.timeLeft / 60)}:${String(Math.ceil(bs.ctf.timeLeft % 60)).padStart(2, '0')}  |  ${bs.ctf.scores.red} 🚩`, VIEW_W / 2, 36);
-      }
-    }
-    function renderArena() { const c = document.getElementById('arenaCanvas'); if (c && battleState) drawArenaScene(c.getContext('2d'), battleState); }
-    function battleLoop(now) { const dt = Math.min(0.05, (now - lastFrameTime) / 1000); lastFrameTime = now; updateBattle(dt); renderArena(); if (currentView === 'battle') battleAnimId = requestAnimationFrame(battleLoop); }
-
-    window.onload = function () {
-      updateHud(); updateAccountUI(); setDifficulty('normal'); setBattleMode('1v1'); setGameType('elimination'); switchView('lobby');
-      if (window.CloudStorage) window.CloudStorage.init((cloudData) => { if (cloudData) state = mergeSavedState(cloudData); refreshActiveView(); });
-    };
-  </script>
-</body>
-</html>
+      if (!res.ok
