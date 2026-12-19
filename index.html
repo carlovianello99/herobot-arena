@@ -493,9 +493,9 @@
 </head>
 <body class="flex flex-col overflow-hidden">
 
-  <!-- Barra Superiore NON STICKY -->
+  <!-- Barra Superiore (identica in Lobby e in tutte le altre sezioni) -->
   <header id="mainHeader" class="shrink-0 bg-[#121932]/95 border-b-3 border-[#090d1a] px-2.5 py-1.5">
-    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-1.5">
+    <div class="max-w-5xl mx-auto flex flex-nowrap items-center justify-between gap-1.5">
       <!-- Logo / Banner Sinistra -->
       <div class="flex items-center gap-1.5 cursor-pointer shrink-0" onclick="switchView('lobby')">
         <img id="headerLogoImg" src="assets/logo.png" alt="Herobot Arena" class="hidden h-6 w-auto object-contain drop-shadow-[0_2px_0_#090d1a]" onload="this.classList.remove('hidden'); document.getElementById('headerLogoFallback').classList.add('hidden');" onerror="this.remove();" />
@@ -508,20 +508,8 @@
         </div>
       </div>
 
-      <!-- Navigazione compatta per le altre sezioni -->
-      <nav id="secondaryNav" class="hidden flex-wrap items-center justify-center gap-1">
-        <button onclick="switchView('lobby')" id="nav-lobby" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-sky-500">🏠 LOBBY</button>
-        <button onclick="switchView('garage')" id="nav-garage" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-indigo-500">🛠️ GARAGE</button>
-        <button onclick="switchView('gacha')" id="nav-gacha" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-amber-500">🏪 NEGOZIO</button>
-        <button onclick="switchView('challenges')" id="nav-challenges" class="brawl-btn relative px-2 py-0.5 text-[10px] sm:text-xs bg-emerald-500">
-          🏆 SFIDE
-          <span id="challengesBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-rose-500 border border-[#090d1a] text-white font-sans text-[8px] font-black flex items-center justify-center">!</span>
-        </button>
-        <button onclick="switchView('settings')" id="nav-settings" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-slate-600">⚙️ IMPOSTAZIONI</button>
-      </nav>
-
-      <!-- Risorse, Profilo e Audio -->
-      <div class="flex items-center gap-1">
+      <!-- Risorse, Profilo e Audio (sempre allineati a destra su una singola riga) -->
+      <div class="flex items-center gap-1 shrink-0">
         <div class="flex items-center gap-1 bg-[#16203c] border-2 border-[#090d1a] rounded-lg px-1.5 py-0.5 shadow-[0_2px_0_#090d1a]">
           <svg class="coin-svg text-xs" viewBox="0 0 32 32" aria-label="monete"><circle cx="16" cy="16" r="14" fill="#facc15" stroke="#090d1a" stroke-width="3"/><circle cx="16" cy="16" r="9.5" fill="#eab308" stroke="#fef08a" stroke-width="2"/><path d="M16 9.5l1.9 4.2 4.6.5-3.4 3.1.9 4.5L16 19.6l-4 2.2.9-4.5-3.4-3.1 4.6-.5z" fill="#fef9c3" stroke="#090d1a" stroke-width="1.2" stroke-linejoin="round"/></svg>
           <span id="hudCoins" class="font-brawl text-yellow-300 text-xs leading-none">150</span>
@@ -544,6 +532,18 @@
         <button type="button" onclick="toggleMute()" id="muteBtn" class="brawl-btn px-1.5 py-0.5 text-xs bg-emerald-500" title="Audio">🔊</button>
       </div>
     </div>
+
+    <!-- Navigazione compatta sotto al banner principale per le altre sezioni -->
+    <nav id="secondaryNav" class="hidden max-w-5xl mx-auto flex-wrap items-center justify-center gap-1 mt-1.5 pt-1.5 border-t border-[#243056]/80">
+      <button onclick="switchView('lobby')" id="nav-lobby" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-sky-500">🏠 LOBBY</button>
+      <button onclick="switchView('garage')" id="nav-garage" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-indigo-500">🛠️ GARAGE</button>
+      <button onclick="switchView('gacha')" id="nav-gacha" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-amber-500">🏪 NEGOZIO</button>
+      <button onclick="switchView('challenges')" id="nav-challenges" class="brawl-btn relative px-2 py-0.5 text-[10px] sm:text-xs bg-emerald-500">
+        🏆 SFIDE
+        <span id="challengesBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-rose-500 border border-[#090d1a] text-white font-sans text-[8px] font-black flex items-center justify-center">!</span>
+      </button>
+      <button onclick="switchView('settings')" id="nav-settings" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-slate-600">⚙️ IMPOSTAZIONI</button>
+    </nav>
   </header>
 
   <!-- Toast Notifiche -->
@@ -3027,7 +3027,11 @@
       const secondaryNav = document.getElementById('secondaryNav');
       const mainContainer = document.getElementById('mainContainer');
       if (header) header.classList.toggle('hidden', isBattle);
-      if (secondaryNav) secondaryNav.classList.toggle('hidden', view === 'lobby');
+      if (secondaryNav) {
+        const showNav = view !== 'lobby' && !isBattle;
+        secondaryNav.classList.toggle('hidden', !showNav);
+        secondaryNav.classList.toggle('flex', showNav);
+      }
       const isFixedFitView = (view === 'lobby' || view === 'battle');
       if (mainContainer) {
         mainContainer.classList.toggle('max-w-5xl', !isBattle);
