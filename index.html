@@ -134,6 +134,88 @@
       animation: popIn 0.25s ease-out forwards;
     }
 
+    @keyframes slotRevealFlash {
+      0% { opacity: 0.92; }
+      100% { opacity: 0; }
+    }
+
+    .gacha-slot-viewport {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .gacha-slot-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      will-change: transform;
+    }
+
+    .gacha-slot-item {
+      height: 54px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 12px;
+      gap: 2px;
+      box-sizing: border-box;
+    }
+
+    .gacha-slot-fade-top,
+    .gacha-slot-fade-bot {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 26px;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .gacha-slot-fade-top {
+      top: 0;
+      background: linear-gradient(180deg, #151c33 0%, rgba(21, 28, 51, 0) 100%);
+    }
+
+    .gacha-slot-fade-bot {
+      bottom: 0;
+      background: linear-gradient(0deg, #151c33 0%, rgba(21, 28, 51, 0) 100%);
+    }
+
+    .gacha-slot-payline {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 54px;
+      transform: translateY(-50%);
+      border-top: 1.5px solid rgba(250, 204, 21, 0.45);
+      border-bottom: 1.5px solid rgba(250, 204, 21, 0.45);
+      background: rgba(250, 204, 21, 0.06);
+      pointer-events: none;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+      color: #facc15;
+      font-size: 9px;
+      font-weight: 900;
+      line-height: 1;
+      text-shadow: 0 1px 2px #090d1a;
+    }
+
+    .gacha-reveal-flash {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      animation: slotRevealFlash 0.42s ease-out forwards;
+    }
+
     /* Lobby stile Arena Brawl — si adatta esattamente allo spazio visibile di Safari */
     .lobby-stage {
       position: relative;
@@ -698,39 +780,69 @@
     </section>
 
     <!-- ===================== VISTA GACHA / NEGOZIO ===================== -->
-    <section id="view-gacha" class="hidden space-y-4">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-        <div class="brawl-card p-5 text-center flex flex-col justify-between">
-          <div>
-            <div class="text-5xl mb-2">🎁</div>
-            <h2 class="font-brawl text-3xl text-sky-300">PACCHETTO BASE</h2>
-            <p class="text-xs text-slate-300 mt-1">Contiene 1 MOD casuale (nessun oggetto base di default!).<br><b>68% Comune • 24% Raro • 6% Epico • 2% Leggendario</b></p>
+    <section id="view-gacha" class="hidden space-y-3">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
+        <!-- Pacchetto Base -->
+        <div class="brawl-card p-3 sm:p-4 flex flex-col justify-between gap-2.5">
+          <div class="flex items-stretch gap-2.5 flex-1 min-w-0">
+            <div class="flex-1 min-w-0 flex flex-col justify-between text-left">
+              <div>
+                <h2 class="font-brawl text-lg sm:text-2xl text-sky-300 leading-none whitespace-nowrap">🎁 PACCHETTO BASE</h2>
+                <p class="text-[11px] text-slate-300 leading-snug mt-1">1 MOD casuale (nessun oggetto base di default).</p>
+              </div>
+              <div class="grid grid-cols-2 gap-1 mt-2 text-[9px] sm:text-[10px] font-black">
+                <span class="bg-slate-600/80 text-slate-100 border border-[#090d1a] rounded px-1.5 py-0.5 text-center whitespace-nowrap">68% Comune</span>
+                <span class="bg-sky-600/80 text-sky-100 border border-[#090d1a] rounded px-1.5 py-0.5 text-center whitespace-nowrap">24% Raro</span>
+                <span class="bg-purple-600/80 text-purple-100 border border-[#090d1a] rounded px-1.5 py-0.5 text-center whitespace-nowrap">6% Epico</span>
+                <span class="bg-amber-500/90 text-[#090d1a] border border-[#090d1a] rounded px-1.5 py-0.5 text-center whitespace-nowrap">2% Legg.</span>
+              </div>
+            </div>
+            <div id="gachaResult-base" class="relative w-[116px] sm:w-[138px] h-[108px] shrink-0 bg-[#151c33] border-2 border-[#090d1a] rounded-xl flex items-center justify-center text-center overflow-hidden">
+              <div class="p-2 flex flex-col items-center justify-center">
+                <div class="text-3xl leading-none">🎁</div>
+                <div class="text-[10px] font-black text-slate-400 mt-1.5 leading-tight">Pronto ad aprire</div>
+              </div>
+            </div>
           </div>
-          <button onclick="openPack('base')" class="brawl-btn mt-4 w-full py-1.5 text-sm bg-sky-500">
+          <button id="packBtn-base" onclick="openPack('base')" class="brawl-btn w-full py-1.5 text-sm bg-sky-500">
             APRI PER 100 <svg class="coin-svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#facc15" stroke="#090d1a" stroke-width="3"/><circle cx="16" cy="16" r="9.5" fill="#eab308" stroke="#fef08a" stroke-width="2"/></svg>
           </button>
-          <div id="gachaResult-base" class="hidden mt-4 bg-[#151c33] border-2 border-[#090d1a] rounded-2xl p-3 text-center"></div>
         </div>
 
-        <div class="brawl-card p-5 text-center flex flex-col justify-between border-yellow-400">
-          <div>
-            <div class="text-5xl mb-2">💎</div>
-            <h2 class="font-brawl text-3xl text-yellow-300">SUPER PACCHETTO</h2>
-            <p class="text-xs text-slate-300 mt-1">Alte probabilità di MOD Rare, Epiche e Leggendarie (doppioni cumulabili!).<br><b>20% Comune • 45% Raro • 25% Epico • 10% Leggendario</b></p>
+        <!-- Super Pacchetto -->
+        <div class="brawl-card p-3 sm:p-4 flex flex-col justify-between gap-2.5 border-yellow-400">
+          <div class="flex items-stretch gap-2.5 flex-1 min-w-0">
+            <div class="flex-1 min-w-0 flex flex-col justify-between text-left">
+              <div>
+                <h2 class="font-brawl text-lg sm:text-2xl text-yellow-300 leading-none whitespace-nowrap">💎 SUPER PACCHETTO</h2>
+                <p class="text-[11px] text-slate-300 leading-snug mt-1">Alte chance di MOD Rare, Epiche e Leggendarie.</p>
+              </div>
+              <div class="grid grid-cols-2 gap-1 mt-2 text-[9px] sm:text-[10px] font-black">
+                <span class="bg-slate-600/80 text-slate-100 border border-[#090d1a] rounded px-1.5 py-0.5 text-center whitespace-nowrap">20% Comune</span>
+                <span class="bg-sky-600/80 text-sky-100 border border-[#090d1a] rounded px-1.5 py-0.5 text-center whitespace-nowrap">45% Raro</span>
+                <span class="bg-purple-600/80 text-purple-100 border border-[#090d1a] rounded px-1.5 py-0.5 text-center whitespace-nowrap">25% Epico</span>
+                <span class="bg-amber-500/90 text-[#090d1a] border border-[#090d1a] rounded px-1.5 py-0.5 text-center whitespace-nowrap">10% Legg.</span>
+              </div>
+            </div>
+            <div id="gachaResult-super" class="relative w-[116px] sm:w-[138px] h-[108px] shrink-0 bg-[#151c33] border-2 border-[#090d1a] rounded-xl flex items-center justify-center text-center overflow-hidden">
+              <div class="p-2 flex flex-col items-center justify-center">
+                <div class="text-3xl leading-none">💎</div>
+                <div class="text-[10px] font-black text-amber-300/80 mt-1.5 leading-tight">Pronto ad aprire</div>
+              </div>
+            </div>
           </div>
-          <button onclick="openPack('super')" class="brawl-btn mt-4 w-full py-1.5 text-sm bg-amber-500">
+          <button id="packBtn-super" onclick="openPack('super')" class="brawl-btn w-full py-1.5 text-sm bg-amber-500">
             APRI PER 250 <svg class="coin-svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#facc15" stroke="#090d1a" stroke-width="3"/><circle cx="16" cy="16" r="9.5" fill="#eab308" stroke="#fef08a" stroke-width="2"/></svg>
           </button>
-          <div id="gachaResult-super" class="hidden mt-4 bg-[#151c33] border-2 border-[#090d1a] rounded-2xl p-3 text-center"></div>
         </div>
       </div>
 
-      <div class="brawl-card p-4">
-        <div class="flex items-center justify-between mb-2">
-          <h3 class="font-brawl text-2xl text-yellow-300">IL TUO INVENTARIO MOD (DOPPIONI CUMULABILI)</h3>
-          <span class="text-xs font-bold text-slate-300">Con x2+ puoi montare un'arma su entrambe le braccia!</span>
+      <div class="brawl-card p-3 sm:p-4">
+        <div class="mb-2.5">
+          <h3 class="font-brawl text-xl sm:text-2xl text-yellow-300 leading-none whitespace-nowrap">INVENTARIO MOD</h3>
+          <p class="text-[10px] sm:text-xs font-bold text-slate-300 mt-0.5 whitespace-nowrap truncate">Doppioni cumulabili • Con x2+ equipaggi su 2 braccia</p>
         </div>
-        <div id="gachaInventorySummary" class="space-y-4"></div>
+        <div id="gachaInventorySummary" class="space-y-2.5"></div>
       </div>
     </section>
 
@@ -1334,6 +1446,9 @@
         } else if (type === 'explosion') {
           osc.type = 'sawtooth'; osc.frequency.setValueAtTime(145, now); osc.frequency.exponentialRampToValueAtTime(32, now + 0.42);
           gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45); osc.start(now); osc.stop(now + 0.45);
+        } else if (type === 'slotTick') {
+          osc.type = 'triangle'; osc.frequency.setValueAtTime(720, now); osc.frequency.exponentialRampToValueAtTime(340, now + 0.032);
+          gain.gain.setValueAtTime(0.045, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.036); osc.start(now); osc.stop(now + 0.036);
         }
       } catch (_) {}
     }
@@ -1391,10 +1506,10 @@
     };
 
     const RARITY_STYLES = {
-      common: { label: 'COMUNE', bg: 'bg-slate-600', text: 'text-slate-200' },
-      rare: { label: 'RARO', bg: 'bg-sky-600', text: 'text-sky-200' },
-      epic: { label: 'EPICO', bg: 'bg-purple-600', text: 'text-purple-200' },
-      legendary: { label: 'LEGGENDARIO', bg: 'bg-amber-500', text: 'text-amber-300' }
+      common: { label: 'COMUNE', bg: 'bg-slate-600', text: 'text-slate-100', border: '#64748b' },
+      rare: { label: 'RARO', bg: 'bg-sky-600', text: 'text-sky-100', border: '#0284c7' },
+      epic: { label: 'EPICO', bg: 'bg-purple-600', text: 'text-purple-100', border: '#9333ea' },
+      legendary: { label: 'LEGGENDARIO', bg: 'bg-amber-500', text: 'text-[#090d1a]', border: '#f59e0b' }
     };
 
     const CHALLENGES = [
@@ -3100,6 +3215,7 @@
         mountSettingsInto('settingsPageMount');
       }
       if (view !== 'lobby' && view !== 'garage') stopPreviewLoop();
+      if (currentView === 'gacha' && view !== 'gacha') finishAllGachaSpins(true);
 
       listeningAction = null;
       currentView = view;
@@ -3290,40 +3406,167 @@
       requestAnimationFrame(resizeShared3D);
     }
 
+    const gachaSpinState = { base: null, super: null };
+
+    function finishAllGachaSpins(silent = true) {
+      ['base', 'super'].forEach(pt => {
+        if (gachaSpinState[pt] && typeof gachaSpinState[pt].finish === 'function') {
+          gachaSpinState[pt].finish(silent);
+        }
+      });
+    }
+
     function openPack(packType) {
+      if (gachaSpinState[packType]) return;
       const cost = packType === 'super' ? 250 : 100;
       if (state.coins < cost) { showToast('❌ Monete insufficienti!'); playSound('lose'); return; }
-      state.coins -= cost; state.packsOpened += 1;
+
+      state.coins -= cost;
+      state.packsOpened += 1;
       const roll = Math.random();
       let rarity = 'common';
       if (packType === 'super') rarity = roll < 0.10 ? 'legendary' : (roll < 0.35 ? 'epic' : (roll < 0.80 ? 'rare' : 'common'));
       else rarity = roll < 0.02 ? 'legendary' : (roll < 0.08 ? 'epic' : (roll < 0.32 ? 'rare' : 'common'));
-      let pool = Object.values(ITEMS).filter(it => !it.isDefault && it.rarity === rarity);
-      if (pool.length === 0) pool = Object.values(ITEMS).filter(it => !it.isDefault);
+
+      const allNonDefault = Object.values(ITEMS).filter(it => !it.isDefault);
+      let pool = allNonDefault.filter(it => it.rarity === rarity);
+      if (pool.length === 0) pool = allNonDefault;
       const found = pool[Math.floor(Math.random() * pool.length)];
       const prevQty = state.inventory[found.id] || 0;
-      state.inventory[found.id] = prevQty + 1;
-      saveState(); updateHud(); playSound(rarity === 'legendary' || rarity === 'epic' ? 'super' : 'win');
+      const newQty = prevQty + 1;
+      state.inventory[found.id] = newQty;
+      saveState();
+
+      // Aggiorna subito il contatore monete speso, senza spoilerare la MOD nell'inventario
+      const coinsEl = document.getElementById('hudCoins');
+      if (coinsEl) coinsEl.textContent = state.coins;
+      playSound('click');
+
       const resBox = document.getElementById(`gachaResult-${packType}`);
-      if (resBox) {
-        resBox.classList.remove('hidden', 'animate-pop-in'); void resBox.offsetWidth; resBox.classList.add('animate-pop-in');
-        resBox.innerHTML = `<div class="text-3xl">${found.icon}</div><div class="font-brawl text-2xl text-yellow-300">${found.name}</div><div class="text-xs text-sky-300 font-black mt-1">Ora ne possiedi: x${state.inventory[found.id]} ${prevQty > 0 ? '(Doppione!)' : '(Nuovo!)'}</div>`;
+      const btn = document.getElementById(`packBtn-${packType}`);
+      const rar = RARITY_STYLES[found.rarity] || RARITY_STYLES.common;
+
+      const renderFinalReveal = (silent) => {
+        if (btn) {
+          btn.disabled = false;
+          if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
+        }
+        if (resBox) {
+          resBox.style.borderColor = rar.border || '#090d1a';
+          resBox.style.boxShadow = `0 0 12px ${rar.border || '#facc15'}66`;
+          resBox.innerHTML = `<div class="gacha-reveal-flash" style="background:radial-gradient(circle, rgba(255,255,255,0.9) 0%, ${rar.border || '#facc15'} 55%, transparent 100%);"></div><div class="animate-pop-in p-2 flex flex-col items-center justify-center w-full min-w-0 relative z-10"><div class="text-2xl leading-none">${found.icon}</div><span class="mt-1 px-1.5 py-0.5 rounded text-[8px] font-black leading-none whitespace-nowrap ${rar.bg} ${rar.text}">${rar.label}</span><div class="font-brawl text-xs sm:text-sm text-yellow-300 leading-tight mt-1 w-full truncate">${found.name}</div><div class="text-[9px] text-sky-300 font-black mt-0.5 whitespace-nowrap">x${newQty} • ${prevQty > 0 ? 'Doppione' : 'Nuovo!'}</div></div>`;
+        }
+        updateHud();
+        renderGacha();
+        if (!silent) playSound(rarity === 'legendary' || rarity === 'epic' ? 'super' : 'win');
+      };
+
+      if (!resBox) {
+        renderFinalReveal(false);
+        return;
       }
-      renderGacha();
+
+      if (btn) {
+        if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.textContent = '🎰 GIRANDO...';
+      }
+
+      // Costruisce la striscia verticale della slot machine (21 slot, vincitore all'indice 18)
+      const CELL_H = 54;
+      const TARGET_IDX = 18;
+      const TOTAL_SLOTS = 21;
+      const highTierPool = allNonDefault.filter(it => it.rarity === 'epic' || it.rarity === 'legendary');
+      const reelItems = [];
+      for (let i = 0; i < TOTAL_SLOTS; i++) {
+        if (i === TARGET_IDX) {
+          reelItems.push(found);
+          continue;
+        }
+        const prevId = i > 0 ? reelItems[i - 1].id : null;
+        const avoidFound = (i === TARGET_IDX - 1 || i === TARGET_IDX + 1) ? found.id : null;
+        const useTease = (i === TARGET_IDX - 1 || i === TARGET_IDX + 1) && highTierPool.length > 1 && Math.random() < 0.55;
+        const srcPool = useTease ? highTierPool : allNonDefault;
+        let candidates = srcPool.filter(it => it.id !== prevId && it.id !== avoidFound);
+        if (candidates.length === 0) candidates = allNonDefault;
+        reelItems.push(candidates[Math.floor(Math.random() * candidates.length)]);
+      }
+
+      const trackHtml = reelItems.map(it => {
+        const itRar = RARITY_STYLES[it.rarity] || RARITY_STYLES.common;
+        return `<div class="gacha-slot-item"><div class="text-xl leading-none">${it.icon}</div><div class="flex items-center justify-center gap-1 max-w-full min-w-0"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${itRar.border};"></span><span class="text-[9px] font-extrabold text-white truncate leading-tight">${it.name}</span></div></div>`;
+      }).join('');
+
+      resBox.style.borderColor = '#facc15';
+      resBox.style.boxShadow = '0 0 10px rgba(250, 204, 21, 0.35)';
+      resBox.innerHTML = `<div class="gacha-slot-viewport"><div class="gacha-slot-track">${trackHtml}</div><div class="gacha-slot-fade-top"></div><div class="gacha-slot-fade-bot"></div><div class="gacha-slot-payline"><span>▸</span><span>◂</span></div></div>`;
+
+      const trackEl = resBox.querySelector('.gacha-slot-track');
+      const viewH = resBox.clientHeight || 104;
+      const startY = (viewH - CELL_H) / 2;
+      const targetY = startY - TARGET_IDX * CELL_H;
+      const totalDist = startY - targetY;
+      const DURATION = 1750;
+      const startTime = performance.now();
+      let lastStepIdx = 0;
+      let lastTickTime = 0;
+      let done = false;
+      let rafId = null;
+
+      const finish = (silent = false) => {
+        if (done) return;
+        done = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        gachaSpinState[packType] = null;
+        renderFinalReveal(silent);
+      };
+
+      const step = (now) => {
+        if (done) return;
+        const p = clamp((now - startTime) / DURATION, 0, 1);
+        // Decelerazione fluida da slot machine con micro-assestamento finale
+        const eased = 1 - Math.pow(1 - p, 4);
+        const curY = startY - totalDist * eased;
+        if (trackEl) trackEl.style.transform = `translate3d(0, ${curY.toFixed(1)}px, 0)`;
+
+        const stepIdx = Math.floor((startY - curY + CELL_H * 0.5) / CELL_H);
+        if (stepIdx > lastStepIdx) {
+          lastStepIdx = stepIdx;
+          if (now - lastTickTime >= 42) {
+            lastTickTime = now;
+            playSound('slotTick');
+          }
+        }
+
+        if (p < 1) {
+          rafId = requestAnimationFrame(step);
+        } else {
+          finish(false);
+        }
+      };
+
+      gachaSpinState[packType] = { finish };
+      if (trackEl) trackEl.style.transform = `translate3d(0, ${startY.toFixed(1)}px, 0)`;
+      rafId = requestAnimationFrame(step);
     }
 
     function renderGacha() {
       const sum = document.getElementById('gachaInventorySummary');
       if (!sum) return;
       const categories = [
-        { slot: 'arm', title: '🔫 BRACCIA (GOMITI)', color: 'text-sky-300' },
-        { slot: 'legs', title: '👟 GAMBE (GINOCCHIA)', color: 'text-emerald-300' },
-        { slot: 'core', title: '🛡️ NUCLEO (PETTO)', color: 'text-purple-300' },
+        { slot: 'arm', title: '🔫 BRACCIA', color: 'text-sky-300' },
+        { slot: 'legs', title: '👟 GAMBE', color: 'text-emerald-300' },
+        { slot: 'core', title: '🛡️ NUCLEO', color: 'text-purple-300' },
         { slot: 'override', title: '⚡ CHIP OVERRIDE', color: 'text-amber-300' }
       ];
       sum.innerHTML = categories.map(cat => {
         const list = Object.values(ITEMS).filter(it => it.slot === cat.slot);
-        return `<div><h4 class="font-brawl text-lg ${cat.color} mb-1.5">${cat.title}</h4><div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">${list.map(it => `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-2 flex items-center justify-between gap-1.5 ${(state.inventory[it.id] || 0) === 0 ? 'opacity-45' : ''}"><span class="text-xs font-extrabold text-white truncate">${it.icon} ${it.name}</span><span class="text-xs font-black text-yellow-300">x${state.inventory[it.id] || 0}</span></div>`).join('')}</div></div>`;
+        const ownedCount = list.filter(it => (state.inventory[it.id] || 0) > 0).length;
+        return `<div><div class="flex items-center justify-between mb-1"><h4 class="font-brawl text-sm sm:text-base ${cat.color} leading-none whitespace-nowrap">${cat.title}</h4><span class="text-[10px] font-black text-slate-400 whitespace-nowrap">${ownedCount}/${list.length}</span></div><div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5">${list.map(it => {
+          const qty = state.inventory[it.id] || 0;
+          const rar = RARITY_STYLES[it.rarity] || RARITY_STYLES.common;
+          return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2 py-1.5 flex flex-col gap-1 min-w-0 ${qty === 0 ? 'opacity-55' : ''}" style="border-left: 4px solid ${rar.border};"><div class="flex items-center justify-between gap-1 min-w-0"><span class="text-[11px] sm:text-xs font-extrabold text-white whitespace-nowrap truncate leading-tight">${it.icon} ${it.name}</span><span class="text-[11px] sm:text-xs font-black ${qty > 0 ? 'text-yellow-300' : 'text-slate-400'} shrink-0 whitespace-nowrap leading-tight">x${qty}</span></div><div class="flex items-center justify-between gap-1"><span class="px-1.5 py-0.5 rounded text-[8px] font-black leading-none whitespace-nowrap ${rar.bg} ${rar.text}">${rar.label}</span>${qty === 0 ? '<span class="text-[9px] leading-none text-slate-400 shrink-0" title="Non ancora trovata">🔒</span>' : ''}</div></div>`;
+        }).join('')}</div></div>`;
       }).join('');
     }
 
