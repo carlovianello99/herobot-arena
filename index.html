@@ -91,6 +91,11 @@
       cursor: not-allowed;
     }
 
+    .sec-nav-btn {
+      font-size: clamp(7.5px, 2.2vw, 12px);
+      letter-spacing: 0.01em;
+    }
+
     .border-3 {
       border-width: 2px;
     }
@@ -498,9 +503,11 @@
     }
   </style>
 </head>
-<body class="flex flex-col overflow-hidden">
+<body class="overflow-hidden">
 
-  <!-- Barra Superiore (identica in Lobby e in tutte le altre sezioni) -->
+  <div id="appShell" class="w-full h-full flex flex-col overflow-hidden">
+
+  <!-- Barra Superiore (identica in Lobby e in tutte le altre sezioni; scorre con la pagina nei menu lunghi) -->
   <header id="mainHeader" class="shrink-0 bg-[#121932]/95 border-b-3 border-[#090d1a] px-2.5 py-1.5">
     <div class="max-w-5xl mx-auto flex flex-nowrap items-center justify-between gap-1.5">
       <!-- Logo / Banner Sinistra -->
@@ -541,154 +548,16 @@
 
     <!-- Navigazione compatta sotto al banner principale per le altre sezioni (sempre su una riga) -->
     <nav id="secondaryNav" class="hidden max-w-5xl mx-auto flex-nowrap items-center justify-between sm:justify-center gap-1 sm:gap-1.5 mt-1.5 pt-1.5 border-t border-[#243056]/80">
-      <button onclick="switchView('lobby')" id="nav-lobby" class="brawl-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 text-[9px] min-[390px]:text-[10px] sm:text-xs bg-[#151c33] whitespace-nowrap"><span>🏠</span><span>LOBBY</span></button>
-      <button onclick="switchView('garage')" id="nav-garage" class="brawl-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 text-[9px] min-[390px]:text-[10px] sm:text-xs bg-[#151c33] whitespace-nowrap"><span>🛠️</span><span>GARAGE</span></button>
-      <button onclick="switchView('gacha')" id="nav-gacha" class="brawl-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 text-[9px] min-[390px]:text-[10px] sm:text-xs bg-[#151c33] whitespace-nowrap"><span>🏪</span><span>NEGOZIO</span></button>
-      <button onclick="switchView('challenges')" id="nav-challenges" class="brawl-btn relative flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 text-[9px] min-[390px]:text-[10px] sm:text-xs bg-[#151c33] whitespace-nowrap">
+      <button onclick="switchView('lobby')" id="nav-lobby" class="brawl-btn sec-nav-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 min-[390px]:px-1.5 sm:px-2.5 py-1 bg-[#151c33] whitespace-nowrap"><span>🏠</span><span>LOBBY</span></button>
+      <button onclick="switchView('garage')" id="nav-garage" class="brawl-btn sec-nav-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 min-[390px]:px-1.5 sm:px-2.5 py-1 bg-[#151c33] whitespace-nowrap"><span>🛠️</span><span>GARAGE</span></button>
+      <button onclick="switchView('gacha')" id="nav-gacha" class="brawl-btn sec-nav-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 min-[390px]:px-1.5 sm:px-2.5 py-1 bg-[#151c33] whitespace-nowrap"><span>🏪</span><span>NEGOZIO</span></button>
+      <button onclick="switchView('challenges')" id="nav-challenges" class="brawl-btn sec-nav-btn relative flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 min-[390px]:px-1.5 sm:px-2.5 py-1 bg-[#151c33] whitespace-nowrap">
         <span>📋</span><span>SFIDE</span>
         <span id="challengesBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-rose-500 border border-[#090d1a] text-white font-sans text-[8px] font-black flex items-center justify-center">!</span>
       </button>
-      <button onclick="switchView('settings')" id="nav-settings" class="brawl-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 text-[9px] min-[390px]:text-[10px] sm:text-xs bg-[#151c33] whitespace-nowrap"><span>⚙️</span><span class="sm:hidden">IMPOST.</span><span class="hidden sm:inline">IMPOSTAZIONI</span></button>
+      <button onclick="switchView('settings')" id="nav-settings" class="brawl-btn sec-nav-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 min-[390px]:px-1.5 sm:px-2.5 py-1 bg-[#151c33] whitespace-nowrap"><span>⚙️</span><span>IMPOSTAZIONI</span></button>
     </nav>
   </header>
-
-  <!-- Toast Notifiche -->
-  <div id="toastBox" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl border-3 border-[#090d1a] bg-slate-900 text-white font-black text-xs shadow-[0_4px_0_#090d1a] text-center max-w-md"></div>
-
-  <!-- Modal Conferma Logout -->
-  <div id="logoutConfirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-    <div class="brawl-card p-4 w-full max-w-xs text-center animate-pop-in">
-      <div class="text-3xl mb-1">🤖</div>
-      <h2 class="font-brawl text-2xl text-yellow-300">SEI GIÀ CONNESSO</h2>
-      <p id="logoutConfirmUser" class="text-xs font-extrabold text-sky-300 mt-1"></p>
-      <p class="text-[11px] text-slate-300 mt-1 mb-3">Vuoi effettuare il logout dal tuo account?</p>
-      <div class="grid grid-cols-2 gap-2">
-        <button onclick="closeLogoutConfirmModal()" class="brawl-btn py-1 text-xs bg-slate-600">ANNULLA</button>
-        <button onclick="handleLogout()" class="brawl-btn py-1 text-xs bg-rose-600">🚪 LOGOUT</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal Login / Account -->
-  <div id="authModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 overflow-y-auto">
-    <div class="brawl-card p-4 w-full max-w-sm relative animate-pop-in">
-      <button onclick="closeAuthModal()" class="brawl-btn absolute top-2.5 right-2.5 px-1.5 py-0.5 text-xs bg-rose-600">✕</button>
-      <h2 class="font-brawl text-2xl text-yellow-300 mb-1">ACCOUNT &amp; SALVATAGGIO</h2>
-      <p class="text-[11px] text-slate-300 mb-3">Accedi per salvare i tuoi progressi online e ritrovarli su qualsiasi dispositivo.</p>
-
-      <div id="authLoggedInBox" class="hidden space-y-2.5">
-        <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-3 text-center">
-          <div class="text-3xl mb-1">🤖</div>
-          <div id="authUserLabel" class="font-brawl text-xl text-sky-300">GIOCATORE</div>
-          <div id="authProviderLabel" class="text-[11px] font-bold text-emerald-300 mt-0.5">Connesso</div>
-        </div>
-        <button onclick="handleLogout()" class="brawl-btn w-full py-1.5 text-sm bg-rose-600">🚪 ESCI DALL'ACCOUNT</button>
-      </div>
-
-      <div id="authFormBox" class="space-y-2.5">
-        <div class="grid grid-cols-2 gap-1.5">
-          <button onclick="setAuthTab('login')" id="authTab-login" class="brawl-btn py-1 text-xs bg-sky-500 ring-2 ring-white">ACCEDI</button>
-          <button onclick="setAuthTab('register')" id="authTab-register" class="brawl-btn py-1 text-xs bg-slate-600">REGISTRATI</button>
-        </div>
-
-        <div class="space-y-2">
-          <div>
-            <label class="block text-[10px] font-black text-slate-300 mb-1">NOME UTENTE</label>
-            <input id="authUsername" type="text" autocomplete="username" placeholder="Es. RoboMaster99" class="w-full px-2.5 py-1.5 rounded-lg bg-[#151c33] border-2 border-[#090d1a] text-white font-bold text-xs focus:outline-none focus:border-sky-400" />
-          </div>
-          <div>
-            <label class="block text-[10px] font-black text-slate-300 mb-1">PASSWORD</label>
-            <input id="authPassword" type="password" autocomplete="current-password" placeholder="Minimo 4 caratteri" class="w-full px-2.5 py-1.5 rounded-lg bg-[#151c33] border-2 border-[#090d1a] text-white font-bold text-xs focus:outline-none focus:border-sky-400" />
-          </div>
-          <div id="authErrorMsg" class="hidden text-[11px] font-black text-rose-300 bg-rose-500/20 border border-rose-400 rounded-lg px-2.5 py-1.5"></div>
-          <button onclick="handleAuthSubmit()" id="authSubmitBtn" class="brawl-btn w-full py-1.5 text-sm bg-emerald-500">🔑 ACCEDI</button>
-        </div>
-
-        <div class="flex items-center gap-2 my-1">
-          <div class="h-0.5 flex-1 bg-slate-600"></div>
-          <span class="text-[10px] font-black text-slate-400">OPPURE</span>
-          <div class="h-0.5 flex-1 bg-slate-600"></div>
-        </div>
-
-        <button onclick="handleGoogleLogin()" id="googleLoginBtn" class="brawl-btn w-full py-1.5 text-xs bg-white !text-slate-900 flex items-center justify-center gap-1.5" style="text-shadow:none;">
-          <svg width="14" height="14" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
-          <span>ACCEDI CON GOOGLE</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal Selezione Modalità & Formato (1v1 / 3v3) + Difficoltà -->
-  <div id="modePickerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-    <div class="brawl-card p-4 w-full max-w-md relative animate-pop-in space-y-3">
-      <button onclick="closeModePickerModal()" class="brawl-btn absolute top-2.5 right-2.5 px-1.5 py-0.5 text-xs bg-rose-600">✕</button>
-      <div>
-        <h2 class="font-brawl text-2xl text-yellow-300 leading-none">SCEGLI MODALITÀ</h2>
-        <p class="text-[11px] text-slate-300 mt-1">Seleziona tipo di partita, formato (1v1 o 3v3) e difficoltà.</p>
-      </div>
-
-      <div>
-        <div class="text-[10px] font-black text-sky-300 mb-1">TIPO DI PARTITA</div>
-        <div class="grid grid-cols-2 gap-2">
-          <button onclick="setGameType('elimination')" id="gtype-elimination" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33] ring-2 ring-white">
-            ⚔️ ELIMINAZIONE<br><span class="text-[9px] font-sans font-bold opacity-95">Elimina gli avversari</span>
-          </button>
-          <button onclick="setGameType('ctf')" id="gtype-ctf" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33]">
-            🚩 CATTURA LA BANDIERA<br><span class="text-[9px] font-sans font-bold opacity-95">2 min o 10 bandiere</span>
-          </button>
-        </div>
-      </div>
-
-      <div>
-        <div class="text-[10px] font-black text-purple-300 mb-1">FORMATO SQUADRE</div>
-        <div class="grid grid-cols-2 gap-2">
-          <button onclick="setBattleMode('1v1')" id="mode-1v1" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33] ring-2 ring-white">
-            👤 1 vs 1<br><span class="text-[9px] font-sans font-bold opacity-95">Duello Classico</span>
-          </button>
-          <button onclick="setBattleMode('3v3')" id="mode-3v3" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33]">
-            👥 3 vs 3<br><span class="text-[9px] font-sans font-bold opacity-95">Squadre (+25% Monete)</span>
-          </button>
-        </div>
-      </div>
-
-      <div>
-        <div class="text-[10px] font-black text-yellow-300 mb-1">DIFFICOLTÀ AVVERSARI</div>
-        <div class="grid grid-cols-3 gap-1.5">
-          <button onclick="setDifficulty('easy')" id="diff-easy" class="brawl-btn py-1 px-1.5 text-[11px] bg-[#151c33]">
-            🟢 FACILE<br><span class="text-[9px] font-sans font-extrabold">+60</span>
-          </button>
-          <button onclick="setDifficulty('normal')" id="diff-normal" class="brawl-btn py-1 px-1.5 text-[11px] bg-[#151c33] ring-2 ring-white">
-            🟠 NORMALE<br><span class="text-[9px] font-sans font-extrabold">+100</span>
-          </button>
-          <button onclick="setDifficulty('hard')" id="diff-hard" class="brawl-btn py-1 px-1.5 text-[11px] bg-[#151c33]">
-            🔴 DIFFICILE<br><span class="text-[9px] font-sans font-extrabold">+160</span>
-          </button>
-        </div>
-      </div>
-
-      <button onclick="closeModePickerModal()" class="brawl-btn w-full py-1.5 text-sm bg-sky-500">CONFERMA</button>
-    </div>
-  </div>
-
-  <!-- Modal Pausa / Impostazioni in Partita -->
-  <div id="battlePauseModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 overflow-y-auto">
-    <div id="battlePauseCard" class="brawl-card p-4 w-full max-w-2xl max-h-[92vh] max-h-[92dvh] overflow-y-auto">
-      <div class="flex items-center justify-between gap-2 mb-3">
-        <div>
-          <h2 class="font-brawl text-2xl text-yellow-300 leading-none">PAUSA — IMPOSTAZIONI</h2>
-          <p class="text-xs text-slate-300 mt-1">La partita è in pausa. Modifica i comandi o la qualità 3D e poi riprendi.</p>
-        </div>
-        <button type="button" onclick="toggleMute()" id="pauseMuteBtn" class="brawl-btn px-2 py-1 text-xs bg-emerald-500 shrink-0">🔊 AUDIO ON</button>
-      </div>
-
-      <div id="pauseSettingsMount"></div>
-
-      <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t-2 border-slate-700">
-        <button onclick="resumeBattleFromPause()" class="brawl-btn py-1.5 text-sm bg-emerald-500">▶ RIPRENDI PARTITA</button>
-        <button onclick="exitMatchEarly()" class="brawl-btn py-1.5 text-sm bg-rose-600">🏠 ESCI DALLA PARTITA</button>
-      </div>
-    </div>
-  </div>
 
   <!-- Contenuto Principale -->
   <main id="mainContainer" class="flex-1 min-h-0 w-full max-w-5xl mx-auto p-1.5 sm:p-2.5 overflow-hidden">
@@ -703,9 +572,9 @@
         <div class="relative z-30 flex items-start justify-between gap-2 pointer-events-none">
           <!-- Sinistra: Impostazioni & Garage -->
           <div class="flex flex-col gap-2 pointer-events-auto">
-            <button onclick="switchView('settings')" class="lobby-side-tile relative">
+            <button onclick="switchView('settings')" class="lobby-side-tile relative !px-0.5">
               <span class="text-base leading-none">⚙️</span>
-              <span class="font-brawl text-[8px] text-white leading-none">IMPOST.</span>
+              <span class="font-brawl text-white leading-none whitespace-nowrap" style="font-size:6px; letter-spacing:0; text-shadow: 0 1px 0 var(--outline), 0.8px 0 0 var(--outline), -0.8px 0 0 var(--outline), 0 -0.8px 0 var(--outline);">IMPOSTAZIONI</span>
             </button>
             <button onclick="switchView('garage')" class="lobby-side-tile relative">
               <span id="lobbyGarageBadge" class="lobby-badge hidden">!</span>
@@ -946,6 +815,145 @@
     </section>
 
   </main>
+  </div>
+
+  <!-- Toast Notifiche -->
+  <div id="toastBox" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl border-3 border-[#090d1a] bg-slate-900 text-white font-black text-xs shadow-[0_4px_0_#090d1a] text-center max-w-md"></div>
+
+  <!-- Modal Conferma Logout -->
+  <div id="logoutConfirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+    <div class="brawl-card p-4 w-full max-w-xs text-center animate-pop-in">
+      <div class="text-3xl mb-1">🤖</div>
+      <h2 class="font-brawl text-2xl text-yellow-300">SEI GIÀ CONNESSO</h2>
+      <p id="logoutConfirmUser" class="text-xs font-extrabold text-sky-300 mt-1"></p>
+      <p class="text-[11px] text-slate-300 mt-1 mb-3">Vuoi effettuare il logout dal tuo account?</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="closeLogoutConfirmModal()" class="brawl-btn py-1 text-xs bg-slate-600">ANNULLA</button>
+        <button onclick="handleLogout()" class="brawl-btn py-1 text-xs bg-rose-600">🚪 LOGOUT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Login / Account -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 overflow-y-auto">
+    <div class="brawl-card p-4 w-full max-w-sm relative animate-pop-in">
+      <button onclick="closeAuthModal()" class="brawl-btn absolute top-2.5 right-2.5 px-1.5 py-0.5 text-xs bg-rose-600">✕</button>
+      <h2 class="font-brawl text-2xl text-yellow-300 mb-1">ACCOUNT &amp; SALVATAGGIO</h2>
+      <p class="text-[11px] text-slate-300 mb-3">Accedi per salvare i tuoi progressi online e ritrovarli su qualsiasi dispositivo.</p>
+
+      <div id="authLoggedInBox" class="hidden space-y-2.5">
+        <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-3 text-center">
+          <div class="text-3xl mb-1">🤖</div>
+          <div id="authUserLabel" class="font-brawl text-xl text-sky-300">GIOCATORE</div>
+          <div id="authProviderLabel" class="text-[11px] font-bold text-emerald-300 mt-0.5">Connesso</div>
+        </div>
+        <button onclick="handleLogout()" class="brawl-btn w-full py-1.5 text-sm bg-rose-600">🚪 ESCI DALL'ACCOUNT</button>
+      </div>
+
+      <div id="authFormBox" class="space-y-2.5">
+        <div class="grid grid-cols-2 gap-1.5">
+          <button onclick="setAuthTab('login')" id="authTab-login" class="brawl-btn py-1 text-xs bg-sky-500 ring-2 ring-white">ACCEDI</button>
+          <button onclick="setAuthTab('register')" id="authTab-register" class="brawl-btn py-1 text-xs bg-slate-600">REGISTRATI</button>
+        </div>
+
+        <div class="space-y-2">
+          <div>
+            <label class="block text-[10px] font-black text-slate-300 mb-1">NOME UTENTE</label>
+            <input id="authUsername" type="text" autocomplete="username" placeholder="Es. RoboMaster99" class="w-full px-2.5 py-1.5 rounded-lg bg-[#151c33] border-2 border-[#090d1a] text-white font-bold text-xs focus:outline-none focus:border-sky-400" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-black text-slate-300 mb-1">PASSWORD</label>
+            <input id="authPassword" type="password" autocomplete="current-password" placeholder="Minimo 4 caratteri" class="w-full px-2.5 py-1.5 rounded-lg bg-[#151c33] border-2 border-[#090d1a] text-white font-bold text-xs focus:outline-none focus:border-sky-400" />
+          </div>
+          <div id="authErrorMsg" class="hidden text-[11px] font-black text-rose-300 bg-rose-500/20 border border-rose-400 rounded-lg px-2.5 py-1.5"></div>
+          <button onclick="handleAuthSubmit()" id="authSubmitBtn" class="brawl-btn w-full py-1.5 text-sm bg-emerald-500">🔑 ACCEDI</button>
+        </div>
+
+        <div class="flex items-center gap-2 my-1">
+          <div class="h-0.5 flex-1 bg-slate-600"></div>
+          <span class="text-[10px] font-black text-slate-400">OPPURE</span>
+          <div class="h-0.5 flex-1 bg-slate-600"></div>
+        </div>
+
+        <button onclick="handleGoogleLogin()" id="googleLoginBtn" class="brawl-btn w-full py-1.5 text-xs bg-white !text-slate-900 flex items-center justify-center gap-1.5" style="text-shadow:none;">
+          <svg width="14" height="14" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+          <span>ACCEDI CON GOOGLE</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Selezione Modalità & Formato (1v1 / 3v3) + Difficoltà -->
+  <div id="modePickerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+    <div class="brawl-card p-4 w-full max-w-md relative animate-pop-in space-y-3">
+      <button onclick="closeModePickerModal()" class="brawl-btn absolute top-2.5 right-2.5 px-1.5 py-0.5 text-xs bg-rose-600">✕</button>
+      <div>
+        <h2 class="font-brawl text-2xl text-yellow-300 leading-none">SCEGLI MODALITÀ</h2>
+        <p class="text-[11px] text-slate-300 mt-1">Seleziona tipo di partita, formato (1v1 o 3v3) e difficoltà.</p>
+      </div>
+
+      <div>
+        <div class="text-[10px] font-black text-sky-300 mb-1">TIPO DI PARTITA</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="setGameType('elimination')" id="gtype-elimination" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33] ring-2 ring-white">
+            ⚔️ ELIMINAZIONE<br><span class="text-[9px] font-sans font-bold opacity-95">Elimina gli avversari</span>
+          </button>
+          <button onclick="setGameType('ctf')" id="gtype-ctf" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33]">
+            🚩 CATTURA LA BANDIERA<br><span class="text-[9px] font-sans font-bold opacity-95">2 min o 10 bandiere</span>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[10px] font-black text-purple-300 mb-1">FORMATO SQUADRE</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="setBattleMode('1v1')" id="mode-1v1" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33] ring-2 ring-white">
+            👤 1 vs 1<br><span class="text-[9px] font-sans font-bold opacity-95">Duello Classico</span>
+          </button>
+          <button onclick="setBattleMode('3v3')" id="mode-3v3" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33]">
+            👥 3 vs 3<br><span class="text-[9px] font-sans font-bold opacity-95">Squadre (+25% Monete)</span>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[10px] font-black text-yellow-300 mb-1">DIFFICOLTÀ AVVERSARI</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button onclick="setDifficulty('easy')" id="diff-easy" class="brawl-btn py-1 px-1.5 text-[11px] bg-[#151c33]">
+            🟢 FACILE<br><span class="text-[9px] font-sans font-extrabold">+60</span>
+          </button>
+          <button onclick="setDifficulty('normal')" id="diff-normal" class="brawl-btn py-1 px-1.5 text-[11px] bg-[#151c33] ring-2 ring-white">
+            🟠 NORMALE<br><span class="text-[9px] font-sans font-extrabold">+100</span>
+          </button>
+          <button onclick="setDifficulty('hard')" id="diff-hard" class="brawl-btn py-1 px-1.5 text-[11px] bg-[#151c33]">
+            🔴 DIFFICILE<br><span class="text-[9px] font-sans font-extrabold">+160</span>
+          </button>
+        </div>
+      </div>
+
+      <button onclick="closeModePickerModal()" class="brawl-btn w-full py-1.5 text-sm bg-sky-500">CONFERMA</button>
+    </div>
+  </div>
+
+  <!-- Modal Pausa / Impostazioni in Partita -->
+  <div id="battlePauseModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 overflow-y-auto">
+    <div id="battlePauseCard" class="brawl-card p-4 w-full max-w-2xl max-h-[92vh] max-h-[92dvh] overflow-y-auto">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="font-brawl text-2xl text-yellow-300 leading-none">PAUSA — IMPOSTAZIONI</h2>
+          <p class="text-xs text-slate-300 mt-1">La partita è in pausa. Modifica i comandi o la qualità 3D e poi riprendi.</p>
+        </div>
+        <button type="button" onclick="toggleMute()" id="pauseMuteBtn" class="brawl-btn px-2 py-1 text-xs bg-emerald-500 shrink-0">🔊 AUDIO ON</button>
+      </div>
+
+      <div id="pauseSettingsMount"></div>
+
+      <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t-2 border-slate-700">
+        <button onclick="resumeBattleFromPause()" class="brawl-btn py-1.5 text-sm bg-emerald-500">▶ RIPRENDI PARTITA</button>
+        <button onclick="exitMatchEarly()" class="brawl-btn py-1.5 text-sm bg-rose-600">🏠 ESCI DALLA PARTITA</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Salvataggio Automatico Online & Login (Firebase) -->
   <script type="module">
@@ -3084,6 +3092,7 @@
       currentView = view;
 
       const isBattle = view === 'battle';
+      const appShell = document.getElementById('appShell');
       const header = document.getElementById('mainHeader');
       const secondaryNav = document.getElementById('secondaryNav');
       const mainContainer = document.getElementById('mainContainer');
@@ -3094,14 +3103,23 @@
         secondaryNav.classList.toggle('flex', showNav);
       }
       const isFixedFitView = (view === 'lobby' || view === 'battle');
+      if (appShell) {
+        appShell.classList.toggle('flex', isFixedFitView);
+        appShell.classList.toggle('flex-col', isFixedFitView);
+        appShell.classList.toggle('overflow-hidden', isFixedFitView);
+        appShell.classList.toggle('block', !isFixedFitView);
+        appShell.classList.toggle('app-scrollable', !isFixedFitView);
+        appShell.scrollTop = 0;
+      }
       if (mainContainer) {
+        mainContainer.classList.toggle('flex-1', isFixedFitView);
+        mainContainer.classList.toggle('min-h-0', isFixedFitView);
+        mainContainer.classList.toggle('overflow-hidden', isFixedFitView);
         mainContainer.classList.toggle('max-w-5xl', !isBattle);
         mainContainer.classList.toggle('p-1.5', !isBattle);
         mainContainer.classList.toggle('sm:p-2.5', !isBattle);
+        mainContainer.classList.toggle('pb-6', !isFixedFitView);
         mainContainer.classList.toggle('p-0', isBattle);
-        mainContainer.classList.toggle('overflow-hidden', isFixedFitView);
-        mainContainer.classList.toggle('app-scrollable', !isFixedFitView);
-        mainContainer.scrollTop = 0;
       }
 
       ['lobby', 'battle', 'garage', 'gacha', 'challenges', 'settings'].forEach(v => {
