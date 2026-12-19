@@ -446,36 +446,86 @@
       -webkit-user-select: none;
     }
 
+    @keyframes superBtnPulse {
+      0%, 100% {
+        box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.72), inset 0 -5px 8px rgba(9, 13, 26, 0.42), 0 4px 0 #090d1a, 0 0 12px rgba(250, 204, 21, 0.85);
+      }
+      50% {
+        box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.85), inset 0 -5px 8px rgba(9, 13, 26, 0.42), 0 4px 0 #090d1a, 0 0 24px rgba(253, 224, 71, 1);
+      }
+    }
+
     .joystick-base {
       width: 112px;
       height: 112px;
       border-radius: 9999px;
-      background: rgba(15, 23, 42, 0.52);
-      border: 4px solid rgba(255, 255, 255, 0.45);
-      box-shadow: 0 4px 12px rgba(9, 13, 26, 0.55);
+      background:
+        radial-gradient(circle at center, rgba(15, 23, 42, 0.28) 0%, rgba(15, 23, 42, 0.64) 64%, rgba(30, 58, 138, 0.58) 100%);
+      border: 3.5px solid #090d1a;
+      box-shadow:
+        inset 0 0 0 2.5px rgba(125, 211, 252, 0.52),
+        inset 0 6px 14px rgba(2, 6, 23, 0.55),
+        0 4px 0 #090d1a,
+        0 7px 16px rgba(9, 13, 26, 0.55);
       display: flex;
       align-items: center;
       justify-content: center;
       position: relative;
+      transition: box-shadow 0.1s ease;
+    }
+
+    .joystick-base.active {
+      box-shadow:
+        inset 0 0 0 2.5px rgba(186, 230, 253, 0.88),
+        inset 0 6px 14px rgba(2, 6, 23, 0.55),
+        0 4px 0 #090d1a,
+        0 0 16px rgba(56, 189, 248, 0.55);
+    }
+
+    .joystick-ring-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
     }
 
     .joystick-knob {
-      width: 48px;
-      height: 48px;
+      width: 50px;
+      height: 50px;
       border-radius: 9999px;
-      background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
-      border: 3.5px solid #090d1a;
-      box-shadow: 0 3px 0 #090d1a;
+      background: radial-gradient(circle at 32% 28%, #e0f2fe 0%, #38bdf8 34%, #0284c7 72%, #075985 100%);
+      border: 3px solid #090d1a;
+      box-shadow:
+        inset 0 2.5px 3px rgba(255, 255, 255, 0.72),
+        inset 0 -4px 6px rgba(9, 13, 26, 0.45),
+        0 3.5px 0 #090d1a,
+        0 6px 10px rgba(9, 13, 26, 0.55);
       pointer-events: none;
       will-change: transform;
+      position: relative;
+      z-index: 2;
+    }
+
+    .joystick-knob::after {
+      content: '';
+      position: absolute;
+      inset: 11px;
+      border-radius: 9999px;
+      border: 2px solid rgba(224, 242, 254, 0.55);
+      background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.5), rgba(14, 165, 233, 0.15));
     }
 
     .mobile-action-btn {
       width: 62px;
       height: 62px;
       border-radius: 9999px;
-      border: 3.5px solid #090d1a;
-      box-shadow: 0 4px 0 #090d1a;
+      border: 3px solid #090d1a;
+      box-shadow:
+        inset 0 2px 3px rgba(255, 255, 255, 0.62),
+        inset 0 -5px 8px rgba(9, 13, 26, 0.45),
+        0 4px 0 #090d1a,
+        0 6px 12px rgba(9, 13, 26, 0.52);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -484,12 +534,146 @@
       overflow: hidden;
       color: #ffffff;
       font-weight: 900;
-      transition: transform 0.06s ease;
+      transition: transform 0.06s ease, filter 0.1s ease, box-shadow 0.08s ease;
+    }
+
+    .mobile-action-btn::before {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 10%;
+      right: 10%;
+      height: 44%;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.04) 100%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .mobile-action-btn::after {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border-radius: 9999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.34);
+      pointer-events: none;
+      z-index: 1;
     }
 
     .mobile-action-btn.pressed {
-      transform: scale(0.92);
-      filter: brightness(1.18);
+      transform: translateY(2px) scale(0.93);
+      filter: brightness(1.16);
+      box-shadow:
+        inset 0 2px 5px rgba(9, 13, 26, 0.52),
+        0 1.5px 0 #090d1a,
+        0 2px 6px rgba(9, 13, 26, 0.45);
+    }
+
+    .mobile-action-btn.on-cd {
+      filter: saturate(0.58) brightness(0.9);
+    }
+
+    .mobile-action-btn.super-ready {
+      border-color: #fef08a;
+      animation: superBtnPulse 1.2s ease-in-out infinite;
+    }
+
+    .mobile-btn-icon {
+      position: relative;
+      z-index: 10;
+      font-size: 21px;
+      line-height: 1;
+      filter: drop-shadow(0 1.5px 0 #090d1a);
+    }
+
+    .mobile-btn-label {
+      position: relative;
+      z-index: 10;
+      font-family: 'Lilita One', 'Bangers', cursive;
+      font-size: 9.5px;
+      letter-spacing: 0.02em;
+      line-height: 1;
+      margin-top: 2px;
+      color: #ffffff;
+      text-shadow: 0 1.5px 0 #090d1a, 1px 0 0 #090d1a, -1px 0 0 #090d1a, 0 -1px 0 #090d1a;
+    }
+
+    .mobile-btn-cd {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.78) 0%, rgba(9, 13, 26, 0.86) 100%);
+      pointer-events: none;
+      z-index: 5;
+      transition: height 0.06s linear;
+    }
+
+    /* Banner superiore Herobot in partita */
+    .battle-roster-slot {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 2px solid #090d1a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      transition: opacity 0.2s ease, filter 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+      box-shadow: 0 2px 0 #090d1a;
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 640px) {
+      .battle-roster-slot {
+        width: 32px;
+        height: 32px;
+      }
+    }
+
+    .battle-roster-slot .roster-icon {
+      font-size: 16px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: filter 0.2s ease, opacity 0.2s ease;
+    }
+
+    @media (min-width: 640px) {
+      .battle-roster-slot .roster-icon {
+        font-size: 18px;
+      }
+    }
+
+    .battle-roster-slot.is-dead {
+      background: rgba(15, 23, 42, 0.92) !important;
+      border-color: #334155 !important;
+      box-shadow: none !important;
+    }
+
+    .battle-roster-slot.is-dead .roster-icon {
+      filter: grayscale(1) brightness(0.32);
+      opacity: 0.52;
+    }
+
+    .roster-dead-mark {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(9, 13, 26, 0.35);
+      font-family: 'Lilita One', 'Bangers', cursive;
+      font-size: 12px;
+      line-height: 1;
+      color: #fb7185;
+      text-shadow: 0 1.5px 0 #090d1a, 1px 0 0 #090d1a, -1px 0 0 #090d1a, 0 -1px 0 #090d1a;
+    }
+
+    .battle-roster-slot.is-dead .roster-dead-mark {
+      display: flex;
     }
 
     #mobileLayoutEditor {
@@ -729,6 +913,7 @@
       <div id="arenaViewportFrame" class="arena-viewport-frame">
         <div id="arena3dHost"></div>
         <canvas id="arenaHudCanvas" width="480" height="800"></canvas>
+        <div id="battleRosterBanner" class="hidden absolute top-2 left-2 sm:left-1/2 sm:-translate-x-1/2 z-20 pointer-events-none flex items-center gap-1.5 bg-[#0f172a]/90 border-2 border-[#090d1a] rounded-xl px-1.5 py-1 shadow-[0_3px_0_#090d1a]"></div>
         <div id="mobileControlsOverlay" class="hidden absolute inset-0 z-20 pointer-events-none overflow-hidden rounded-[14px] touch-zone"></div>
 
         <div id="countdownOverlay" class="hidden absolute inset-0 z-30 flex items-center justify-center bg-black/45 pointer-events-none">
@@ -1577,13 +1762,29 @@
     };
 
     const MOBILE_CONTROL_META = {
-      joystick: { label: '🕹️ JOYSTICK', short: 'JOY', bg: '#0284c7' },
-      leftArm: { label: '🔫 BRACCIO SX', short: 'BR. SX', bg: '#0ea5e9' },
-      rightArm: { label: '🔫 BRACCIO DX', short: 'BR. DX', bg: '#3b82f6' },
-      legs: { label: '👟 GAMBE', short: 'GAMBE', bg: '#10b981' },
-      core: { label: '🛡️ NUCLEO', short: 'NUCLEO', bg: '#8b5cf6' },
-      override: { label: '⚡ OVERRIDE', short: 'SUPER', bg: '#eab308' }
+      joystick: { label: '🕹️ JOYSTICK', short: 'JOY', bg: '#0284c7', grad: 'radial-gradient(circle at 32% 28%, #7dd3fc, #0284c7)' },
+      leftArm:  { label: '🔫 BRACCIO SX', short: 'BR. SX', bg: '#0ea5e9', grad: 'linear-gradient(180deg, #38bdf8 0%, #0284c7 62%, #0369a1 100%)' },
+      rightArm: { label: '🔫 BRACCIO DX', short: 'BR. DX', bg: '#3b82f6', grad: 'linear-gradient(180deg, #60a5fa 0%, #2563eb 62%, #1d4ed8 100%)' },
+      legs:     { label: '👟 GAMBE', short: 'GAMBE', bg: '#10b981', grad: 'linear-gradient(180deg, #34d399 0%, #059669 62%, #047857 100%)' },
+      core:     { label: '🛡️ NUCLEO', short: 'NUCLEO', bg: '#8b5cf6', grad: 'linear-gradient(180deg, #a78bfa 0%, #7c3aed 62%, #5b21b6 100%)' },
+      override: { label: '⚡ OVERRIDE', short: 'SUPER', bg: '#eab308', grad: 'linear-gradient(180deg, #fde047 0%, #f59e0b 60%, #b45309 100%)' }
     };
+
+    const JOYSTICK_RING_SVG = `<svg class="joystick-ring-svg" viewBox="0 0 112 112" aria-hidden="true"><circle cx="56" cy="56" r="38" fill="none" stroke="rgba(125,211,252,0.28)" stroke-width="1.8" stroke-dasharray="6 5"/><path d="M56 10 L61 18 L51 18 Z" fill="rgba(186,230,253,0.68)"/><path d="M56 102 L61 94 L51 94 Z" fill="rgba(186,230,253,0.68)"/><path d="M10 56 L18 51 L18 61 Z" fill="rgba(186,230,253,0.68)"/><path d="M102 56 L94 51 L94 61 Z" fill="rgba(186,230,253,0.68)"/></svg>`;
+
+    function buildMobileCtrlMarkup(ctrlId, itemId, isSelected = false, isBattle = false) {
+      const meta = MOBILE_CONTROL_META[ctrlId] || MOBILE_CONTROL_META.joystick;
+      const selRing = isSelected ? 'ring-4 ring-yellow-300' : '';
+      if (ctrlId === 'joystick') {
+        return `<div class="joystick-base ${selRing}">${JOYSTICK_RING_SVG}<div class="joystick-knob"${isBattle ? ' id="battleJoyKnob"' : ''}></div></div>`;
+      }
+      const iconHtml = ITEMS[itemId]?.icon || '⚡';
+      const labelTxt = isBattle && ctrlId === 'override' ? '0%' : meta.short;
+      const idAttr = isBattle ? ` id="mbtn-${ctrlId}"` : '';
+      const cdHtml = isBattle ? `<div id="mcd-${ctrlId}" class="mobile-btn-cd" style="height:${ctrlId === 'override' ? '100%' : '0%'}"></div>` : '';
+      const lblIdAttr = isBattle ? ` id="mlbl-${ctrlId}"` : '';
+      return `<div${idAttr} class="mobile-action-btn ${selRing}" style="background:${meta.grad}">${cdHtml}<div class="mobile-btn-icon">${iconHtml}</div><div${lblIdAttr} class="mobile-btn-label">${labelTxt}</div></div>`;
+    }
 
     function cloneDefaultMobileLayout() {
       const out = {};
@@ -1678,16 +1879,19 @@
       if (prog.level >= MAX_CHAR_LEVEL) { prog.level = MAX_CHAR_LEVEL; prog.xp = 0; }
       return { gained: amount, startLevel, newLevel: prog.level, leveledUp: prog.level > startLevel, unlockedOverride: startLevel < MAX_CHAR_LEVEL && prog.level >= MAX_CHAR_LEVEL };
     }
-    function renderCharLevelHtml(charId) {
+    function renderCharLevelHtml(charId, opts = {}) {
       const prog = getCharProgress(charId);
       const isMax = prog.level >= MAX_CHAR_LEVEL;
       const needed = getXpForNextLevel(prog.level);
       const pct = isMax ? 100 : clamp(Math.round((prog.xp / needed) * 100), 0, 100);
+      const rightLabel = isMax
+        ? (opts.hideMaxOverrideMsg ? '' : 'MAX • OVERRIDE SBLOCCATO')
+        : `${prog.xp} / ${needed} XP`;
       return `
         <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-3 py-2 text-left">
           <div class="flex items-center justify-between text-[11px] font-black mb-1">
             <span class="text-yellow-300">⭐ LIVELLO ${prog.level} / ${MAX_CHAR_LEVEL}</span>
-            <span class="${isMax ? 'text-amber-300' : 'text-slate-300'}">${isMax ? 'MAX • OVERRIDE SBLOCCATO' : `${prog.xp} / ${needed} XP`}</span>
+            ${rightLabel ? `<span class="${isMax ? 'text-amber-300' : 'text-slate-300'}">${rightLabel}</span>` : ''}
           </div>
           <div class="w-full h-2.5 bg-slate-800 rounded-full border-2 border-[#090d1a] overflow-hidden">
             <div class="h-full ${isMax ? 'bg-amber-400' : 'bg-sky-400'}" style="width:${pct}%"></div>
@@ -3829,9 +4033,7 @@
         wrap.className = 'mobile-ctrl-item cursor-grab';
         wrap.style.left = `${cfg.x}%`; wrap.style.top = `${cfg.y}%`; wrap.style.opacity = String(cfg.opacity ?? 0.9);
         wrap.style.transform = `translate(-50%, -50%) scale(${cfg.scale * f})`;
-        wrap.innerHTML = ctrlId === 'joystick'
-          ? `<div class="joystick-base ${ctrlId === selectedMobileCtrl ? 'ring-4 ring-yellow-300' : ''}"><div class="joystick-knob"></div></div>`
-          : `<div class="mobile-action-btn ${ctrlId === selectedMobileCtrl ? 'ring-4 ring-yellow-300' : ''}" style="background:${meta.bg}"><div class="text-xl">${ITEMS[itemId]?.icon || '⚡'}</div><div class="text-[9px]">${meta.short}</div></div>`;
+        wrap.innerHTML = buildMobileCtrlMarkup(ctrlId, itemId, ctrlId === selectedMobileCtrl, false);
         wrap.addEventListener('pointerdown', (e) => {
           e.preventDefault(); e.stopPropagation(); selectedMobileCtrl = ctrlId;
           try { wrap.setPointerCapture(e.pointerId); } catch (_) {}
@@ -4124,6 +4326,7 @@
         arenaCamera.lookAt(battleState.cam3x * 0.92, 0.5, startZ3 - 1.5);
       }
 
+      setupBattleRosterBanner(fighters);
       document.getElementById('matchEndOverlay').classList.add('hidden');
       document.getElementById('countdownOverlay').classList.remove('hidden');
       requestAnimationFrame(() => {
@@ -4158,7 +4361,7 @@
       joyWrap.style.top = `${joyCfg.y}%`;
       joyWrap.style.opacity = String(joyCfg.opacity ?? 0.9);
       joyWrap.style.transform = `translate(-50%, -50%) scale(${joyCfg.scale * f})`;
-      joyWrap.innerHTML = `<div class="joystick-base"><div class="joystick-knob" id="battleJoyKnob"></div></div>`;
+      joyWrap.innerHTML = buildMobileCtrlMarkup('joystick', null, false, true);
       overlay.appendChild(joyWrap);
 
       const joyBase = joyWrap.querySelector('.joystick-base');
@@ -4173,20 +4376,20 @@
         mobileMove.x = d > 6 ? (Math.cos(ang) * cd) / 36 : 0;
         mobileMove.y = d > 6 ? (Math.sin(ang) * cd) / 36 : 0;
       };
-      joyBase.addEventListener('pointerdown', e => { if (battlePaused) return; e.preventDefault(); joyPid = e.pointerId; try { joyBase.setPointerCapture(e.pointerId); } catch (_) {} updateJoy(e.clientX, e.clientY); });
+      joyBase.addEventListener('pointerdown', e => { if (battlePaused) return; e.preventDefault(); joyPid = e.pointerId; joyBase.classList.add('active'); try { joyBase.setPointerCapture(e.pointerId); } catch (_) {} updateJoy(e.clientX, e.clientY); });
       joyBase.addEventListener('pointermove', e => { if (e.pointerId === joyPid) { e.preventDefault(); updateJoy(e.clientX, e.clientY); } });
-      joyBase.addEventListener('pointerup', e => { if (e.pointerId === joyPid) { joyPid = null; joyKnob.style.transform = 'translate(0,0)'; mobileMove.x = mobileMove.y = 0; } });
-      joyBase.addEventListener('pointercancel', e => { if (e.pointerId === joyPid) { joyPid = null; joyKnob.style.transform = 'translate(0,0)'; mobileMove.x = mobileMove.y = 0; } });
+      joyBase.addEventListener('pointerup', e => { if (e.pointerId === joyPid) { joyPid = null; joyBase.classList.remove('active'); joyKnob.style.transform = 'translate(0,0)'; mobileMove.x = mobileMove.y = 0; } });
+      joyBase.addEventListener('pointercancel', e => { if (e.pointerId === joyPid) { joyPid = null; joyBase.classList.remove('active'); joyKnob.style.transform = 'translate(0,0)'; mobileMove.x = mobileMove.y = 0; } });
 
       ['leftArm', 'rightArm', 'legs', 'core', 'override'].forEach(actId => {
-        const cfg = state.mobileLayout[actId], meta = MOBILE_CONTROL_META[actId];
+        const cfg = state.mobileLayout[actId];
         const wrap = document.createElement('div');
         wrap.className = 'mobile-ctrl-item pointer-events-auto';
         wrap.style.left = `${cfg.x}%`;
         wrap.style.top = `${cfg.y}%`;
         wrap.style.opacity = String(cfg.opacity ?? 0.9);
         wrap.style.transform = `translate(-50%, -50%) scale(${cfg.scale * f})`;
-        wrap.innerHTML = `<div id="mbtn-${actId}" class="mobile-action-btn" style="background:${meta.bg}"><div id="mcd-${actId}" class="absolute bottom-0 left-0 right-0 bg-black/60 pointer-events-none" style="height:0%"></div><div class="relative z-10 text-xl">${ITEMS[player.loadout[actId]]?.icon || '⚡'}</div><div id="mlbl-${actId}" class="relative z-10 text-[9px]">${actId === 'override' ? '0%' : meta.short}</div></div>`;
+        wrap.innerHTML = buildMobileCtrlMarkup(actId, player.loadout[actId], false, true);
         overlay.appendChild(wrap);
         const btn = wrap.querySelector('.mobile-action-btn');
         btn.addEventListener('pointerdown', e => {
@@ -4205,9 +4408,47 @@
       });
     }
 
+    function setupBattleRosterBanner(fighters) {
+      const banner = document.getElementById('battleRosterBanner');
+      if (!banner) return;
+      const blueTeam = fighters.filter(f => f.team === 'blue');
+      const redTeam = fighters.filter(f => f.team === 'red');
+      const renderSlot = (f) => {
+        const teamStyle = f.isPlayer
+          ? 'bg-sky-500/45 border-yellow-300 ring-1 ring-yellow-300/70'
+          : (f.team === 'blue' ? 'bg-sky-600/35 border-sky-400' : 'bg-rose-600/35 border-rose-400');
+        return `<div id="roster-${f.id}" class="battle-roster-slot ${teamStyle}" title="${f.name}"><span class="roster-icon">${HEROBOT_HEAD_SVG[f.charId] || '🤖'}</span><span id="roster-dead-${f.id}" class="roster-dead-mark">✕</span></div>`;
+      };
+      banner.innerHTML = `
+        <div class="flex items-center gap-1">${blueTeam.map(renderSlot).join('')}</div>
+        <span class="font-brawl text-[10px] sm:text-xs text-yellow-300 px-0.5 leading-none">VS</span>
+        <div class="flex items-center gap-1">${redTeam.map(renderSlot).join('')}</div>
+      `;
+      banner.classList.remove('hidden');
+      fighters.forEach(f => { f._rosterKey = 'alive'; });
+    }
+
+    function updateBattleRosterBanner(bs) {
+      if (!bs || !bs.fighters) return;
+      for (const f of bs.fighters) {
+        const isDead = f.hp <= 0;
+        const respSec = isDead && bs.ctf && f.respawnTimer > 0 ? Math.ceil(f.respawnTimer) : 0;
+        const key = isDead ? `dead_${respSec}` : 'alive';
+        if (f._rosterKey === key) continue;
+        f._rosterKey = key;
+        const slotEl = document.getElementById(`roster-${f.id}`);
+        if (slotEl) slotEl.classList.toggle('is-dead', isDead);
+        const markEl = document.getElementById(`roster-dead-${f.id}`);
+        if (markEl && isDead) {
+          markEl.textContent = respSec > 0 ? `${respSec}s` : '✕';
+        }
+      }
+    }
+
     function exitMatchEarly() {
       stopBattleLoop();
       clearArena3DDynamic();
+      document.getElementById('battleRosterBanner')?.classList.add('hidden');
       switchView('lobby');
     }
 
@@ -5385,6 +5626,9 @@
         arenaCamera.lookAt(bs.cam3x * 0.92, 0.5, bs.cam3z - 18.0);
       }
 
+      // Aggiorna banner Herobot in partita (oscura chi è eliminato)
+      updateBattleRosterBanner(bs);
+
       // Aggiorna cooldown pulsanti Mobile Touch
       if (state.controlMode === 'mobile') {
         const p = bs.player;
@@ -5394,14 +5638,33 @@
           ['legs', p.cd.legs, ITEMS[p.loadout.legs].cooldown],
           ['core', p.cd.core, ITEMS[p.loadout.core].cooldown]
         ].forEach(([id, c, m]) => {
+          const pctCd = m > 0 ? clamp((c / m) * 100, 0, 100) : 0;
           const el = document.getElementById(`mcd-${id}`);
-          if (el) el.style.height = `${m > 0 ? clamp((c / m) * 100, 0, 100) : 0}%`;
+          const btnEl = document.getElementById(`mbtn-${id}`);
+          const lblEl = document.getElementById(`mlbl-${id}`);
+          if (el) {
+            el.style.height = `${pctCd}%`;
+            el.style.borderTop = pctCd > 1 ? '2px solid rgba(255,255,255,0.45)' : 'none';
+          }
+          if (btnEl) btnEl.classList.toggle('on-cd', c > 0.05);
+          if (lblEl && (id === 'legs' || id === 'core')) {
+            lblEl.textContent = c > 0.05 ? `${c.toFixed(1)}s` : MOBILE_CONTROL_META[id].short;
+          }
         });
         const pct = Math.round(p.overrideCharge);
         const mOvCd = document.getElementById('mcd-override');
+        const mOvBtn = document.getElementById('mbtn-override');
         const mOvLbl = document.getElementById('mlbl-override');
-        if (mOvCd) mOvCd.style.height = `${100 - pct}%`;
-        if (mOvLbl) mOvLbl.textContent = pct >= 100 ? 'PRONTO!' : `${pct}%`;
+        const ovReady = pct >= 100;
+        if (mOvCd) {
+          mOvCd.style.height = `${100 - pct}%`;
+          mOvCd.style.borderTop = (!ovReady && pct > 0) ? '2px solid rgba(253,224,71,0.55)' : 'none';
+        }
+        if (mOvBtn) {
+          mOvBtn.classList.toggle('super-ready', ovReady);
+          mOvBtn.classList.toggle('on-cd', !ovReady);
+        }
+        if (mOvLbl) mOvLbl.textContent = ovReady ? 'PRONTO!' : `${pct}%`;
       }
 
       if (bs.pendingVictory !== null) {
@@ -5422,9 +5685,11 @@
 
     function endMatch(victory) {
       battleState.ended = true;
+      updateBattleRosterBanner(battleState);
       const modeMult = battleState.mode === '3v3' ? 1.25 : 1.0;
       const reward = victory ? Math.round(battleState.diff.reward * modeMult) : Math.round(battleState.diff.reward * 0.25);
       const xpRes = addCharXp(battleState.player.charId, Math.round((victory ? 60 : 25) * modeMult));
+      const wasAlreadyMax = xpRes.startLevel >= MAX_CHAR_LEVEL;
       state.coins += reward;
       if (victory) {
         state.wins += 1;
@@ -5439,7 +5704,7 @@
         ? `Punteggio finale: Blu ${battleState.ctf.scores.blue} - ${battleState.ctf.scores.red} Rossi`
         : (victory ? 'Hai dominato l\'arena!' : 'Riprova con una nuova strategia!');
       document.getElementById('matchEndReward').innerHTML = `+${reward} ${COIN_SVG}`;
-      document.getElementById('matchEndXp').innerHTML = `${renderCharLevelHtml(battleState.player.charId)}${xpRes.unlockedOverride ? '<div class="mt-1 text-amber-300 font-black">🔓 CHIP OVERRIDE SBLOCCATO!</div>' : ''}`;
+      document.getElementById('matchEndXp').innerHTML = `${renderCharLevelHtml(battleState.player.charId, { hideMaxOverrideMsg: wasAlreadyMax })}${xpRes.unlockedOverride ? '<div class="mt-1 text-amber-300 font-black">🔓 CHIP OVERRIDE SBLOCCATO!</div>' : ''}`;
       document.getElementById('matchEndOverlay').classList.remove('hidden');
     }
 
@@ -5596,7 +5861,7 @@
         const ang = Math.atan2(sy - cy, sx - cx);
         const pad = 22;
         const ax = clamp(cx + Math.cos(ang) * 900, pad, VIEW_W - pad);
-        const ay = clamp(cy + Math.sin(ang) * 900, pad + (bs.ctf ? 44 : 0), VIEW_H - pad);
+        const ay = clamp(cy + Math.sin(ang) * 900, pad + (bs.ctf ? 86 : 46), VIEW_H - pad);
         ctx.save();
         ctx.translate(ax, ay);
         ctx.rotate(ang);
@@ -5624,25 +5889,25 @@
         if (bf.state === 'dropped' || bf.carrier?.team === 'red') drawArrow(bf.x, bf.y, '#38bdf8', '🛡️');
       }
 
-      // 4. Banner superiore Cattura la Bandiera
+      // 4. Banner superiore Cattura la Bandiera (posizionato sotto al banner Herobot)
       if (bs.ctf) {
         ctx.save();
         ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
         ctx.strokeStyle = bs.ctf.goldenFlag ? '#facc15' : '#090d1a';
         ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.roundRect(VIEW_W / 2 - 155, 10, 310, 38, 12); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(VIEW_W / 2 - 150, 56, 300, 34, 11); ctx.fill(); ctx.stroke();
 
-        ctx.font = '900 15px Nunito, sans-serif';
+        ctx.font = '900 14px Nunito, sans-serif';
         ctx.textAlign = 'center';
         const timeStr = bs.ctf.goldenFlag
           ? '⚡ GOLDEN FLAG'
           : `${Math.floor(bs.ctf.timeLeft / 60)}:${String(Math.ceil(bs.ctf.timeLeft % 60)).padStart(2, '0')}`;
         ctx.fillStyle = '#38bdf8';
-        ctx.fillText(`🚩 ${bs.ctf.scores.blue}/${bs.ctf.targetScore}`, VIEW_W / 2 - 96, 34);
+        ctx.fillText(`🚩 ${bs.ctf.scores.blue}/${bs.ctf.targetScore}`, VIEW_W / 2 - 92, 78);
         ctx.fillStyle = bs.ctf.goldenFlag ? '#fde047' : '#ffffff';
-        ctx.fillText(timeStr, VIEW_W / 2, 34);
+        ctx.fillText(timeStr, VIEW_W / 2, 78);
         ctx.fillStyle = '#fb7185';
-        ctx.fillText(`${bs.ctf.scores.red}/${bs.ctf.targetScore} 🚩`, VIEW_W / 2 + 96, 34);
+        ctx.fillText(`${bs.ctf.scores.red}/${bs.ctf.targetScore} 🚩`, VIEW_W / 2 + 92, 78);
         ctx.restore();
       }
 
