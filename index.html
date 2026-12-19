@@ -173,32 +173,39 @@
     }
 
     .lobby-hero-wrap {
-      flex: 1 1 auto;
-      min-height: 0;
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 4px;
-      margin-top: -36px;
-      padding-bottom: 12px;
+      position: absolute;
+      inset: 0;
+      z-index: 10;
       pointer-events: none;
     }
 
     .lobby-canvas-box {
+      position: absolute;
+      left: 50%;
+      bottom: 96px;
+      transform: translateX(-50%);
       height: min(46dvh, 380px);
       width: min(46dvh, 380px);
       max-width: 86vw;
-      max-height: calc(100% - 28px);
+      max-height: calc(100% - 108px);
       aspect-ratio: 1 / 1;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: grab;
       touch-action: none;
-      position: relative;
       pointer-events: auto;
+    }
+
+    #lobbyHeroTag {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 25;
+      pointer-events: none;
+      white-space: nowrap;
+      transform-origin: center center;
+      will-change: transform;
     }
 
     .lobby-canvas-box:active {
@@ -689,7 +696,7 @@
     <!-- ===================== VISTA LOBBY ===================== -->
     <section id="view-lobby" class="w-full h-full flex items-center justify-center">
       <div class="lobby-stage">
-        <img id="lobbyBgImg" src="assets/bg-lobby.png" alt="" class="lobby-stage-bg hidden" onload="this.classList.remove('hidden'); document.querySelector('.lobby-pedestal-glow')?.classList.add('hidden');" onerror="this.remove();" />
+        <img id="lobbyBgImg" src="assets/bg-lobby.png" alt="" class="lobby-stage-bg hidden" onload="this.classList.remove('hidden'); document.querySelector('.lobby-pedestal-glow')?.classList.add('hidden'); if(typeof syncLobbyHeroPosition==='function') syncLobbyHeroPosition();" onerror="this.remove();" />
         <div class="lobby-pedestal-glow"></div>
 
         <!-- Riga superiore: Riquadri laterali -->
@@ -722,14 +729,13 @@
           </div>
         </div>
 
-        <!-- Centro: blocco compatto sopra la testa + Anteprima 3D HD Herobot -->
-        <div class="lobby-hero-wrap relative z-10">
-          <div class="hero-tag-pill relative z-20 shrink-0">
+        <!-- Centro: Herobot 3D ancorato al piedistallo + Targhetta dinamica agganciata alla testa -->
+        <div id="lobbyHeroWrap" class="lobby-hero-wrap">
+          <div id="lobby3dHost" class="lobby-canvas-box" title="Trascina per ruotare • Tocca per aprire il Garage"></div>
+          <div id="lobbyHeroTag" class="hero-tag-pill">
             <span id="lobbyCharName" class="font-brawl text-yellow-300 text-[11px] px-0.5">HEROBOT BASE</span>
             <span class="bg-indigo-600 text-white font-brawl px-1.5 py-0.5 rounded text-[10px]">LIV. <span id="lobbyLevelVal">1</span></span>
           </div>
-
-          <div id="lobby3dHost" class="lobby-canvas-box" title="Trascina per ruotare • Tocca per aprire il Garage"></div>
         </div>
 
         <!-- Barra inferiore: Card Modalità + COMBATTI -->
@@ -2193,6 +2199,13 @@
         }
       });
 
+      const nameplateAnchor = new THREE.Object3D();
+      const anchorY = heroKey === 'base' ? 1.32 : (heroKey === 'speedster' ? 1.24 : 0.96);
+      nameplateAnchor.position.set(0, anchorY, 0);
+      anim.headGroup.add(nameplateAnchor);
+      anim.nameplateAnchor = nameplateAnchor;
+      bodyGroup.position.y = anim.hasLegs ? 0.62 : 0.92;
+
       const scale3d = (CHARACTERS[charId] && CHARACTERS[charId].scale3d) || 1.0;
       root.scale.setScalar(scale3d);
       return anim;
@@ -2475,7 +2488,61 @@
       resizeShared3D();
     }
 
+    const _lobbyTagVec = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+
+    function syncLobbyHeroPosition() {
+      const stage = document.querySelector('#view-lobby .lobby-stage');
+      const host = document.getElementById('lobby3dHost');
+      if (!stage || !host) return;
+      const sw = stage.clientWidth;
+      const sh = stage.clientHeight;
+      const ch = host.clientHeight;
+      if (!sw || !sh || !ch) return;
+
+      const bg = document.getElementById('lobbyBgImg');
+      let pedFromBottom = Math.max(122, sh * 0.235);
+      if (bg && !bg.classList.contains('hidden') && bg.naturalWidth > 0 && bg.naturalHeight > 0) {
+        const scale = Math.max(sw / bg.naturalWidth, sh / bg.naturalHeight);
+        const dispH = bg.naturalHeight * scale;
+        const offsetY = -(dispH - sh) * 0.84;
+        // 0.774 corrisponde al centro-interno del disco luminoso del piedistallo in bg-lobby.png
+        const pedFromTop = offsetY + 0.774 * dispH;
+        pedFromBottom = sh - pedFromTop;
+      }
+
+      // Con lookY=1.92 e dist=6.35 i piedi del modello 3D si trovano a ~14.9% dal bordo inferiore del canvas
+      const feetOffsetPx = ch * 0.149;
+      const maxBottom = Math.max(64, sh - ch - 44);
+      const targetBottom = clamp(pedFromBottom - feetOffsetPx, 64, maxBottom);
+      host.style.bottom = Math.round(targetBottom) + 'px';
+    }
+
+    function updateLobbyHeroTag(pitchVal) {
+      const tag = document.getElementById('lobbyHeroTag');
+      const wrap = document.getElementById('lobbyHeroWrap');
+      const host = document.getElementById('lobby3dHost');
+      if (!tag || !wrap || !host || !previewHeroAnim || !previewHeroAnim.nameplateAnchor || !previewCamera || !_lobbyTagVec) return;
+
+      previewHeroAnim.root.updateMatrixWorld(true);
+      previewHeroAnim.nameplateAnchor.getWorldPosition(_lobbyTagVec);
+      _lobbyTagVec.project(previewCamera);
+
+      const wRect = wrap.getBoundingClientRect();
+      const hRect = host.getBoundingClientRect();
+      if (!wRect.width || !wRect.height || !hRect.width || !hRect.height) return;
+
+      const tagX = (hRect.left - wRect.left) + (_lobbyTagVec.x * 0.5 + 0.5) * hRect.width;
+      const rawTagY = (hRect.top - wRect.top) + (-_lobbyTagVec.y * 0.5 + 0.5) * hRect.height;
+      const tagY = clamp(rawTagY, 28, Math.max(28, wRect.height - 96));
+
+      // Leggera prospettiva 3D coerente con inclinazione e rotazione dell'Herobot (sempre leggibile)
+      const tiltX = clamp((pitchVal - 0.18) * -28, -14, 14);
+      const tiltY = Math.sin(previewCamYaw - 0.22) * -14;
+      tag.style.transform = `translate3d(${tagX.toFixed(1)}px, ${tagY.toFixed(1)}px, 0) translate(-50%, -100%) perspective(460px) rotateX(${tiltX.toFixed(1)}deg) rotateY(${tiltY.toFixed(1)}deg)`;
+    }
+
     function resizeShared3D() {
+      if (currentView === 'lobby') syncLobbyHeroPosition();
       if (!sharedRenderer || !sharedRenderer.domElement.parentElement) return;
       const host = sharedRenderer.domElement.parentElement;
       const w = Math.max(1, host.clientWidth);
@@ -2567,7 +2634,7 @@
         }
         const isLobby = currentView === 'lobby';
         const distVal = isLobby ? 6.35 : previewCamDist;
-        const lookY = isLobby ? 2.02 : 1.82;
+        const lookY = isLobby ? 1.92 : 1.82;
         const pitchVal = isLobby ? clamp(previewCamPitch, -0.05, 0.55) : previewCamPitch;
         previewCamera.position.set(
           Math.sin(previewCamYaw) * Math.cos(pitchVal) * distVal,
@@ -2577,6 +2644,7 @@
         previewCamera.lookAt(0, lookY, 0);
         sharedRenderer.setClearColor(0x000000, 0);
         sharedRenderer.render(previewScene, previewCamera);
+        if (isLobby) updateLobbyHeroTag(pitchVal);
 
         previewLoopId = requestAnimationFrame(tick);
       };
@@ -3111,10 +3179,11 @@
       if (fmt) fmt.textContent = selectedBattleMode === '3v3' ? '3 vs 3' : '1 vs 1';
       if (diffEl) diffEl.textContent = diffCfg.label;
 
+      syncLobbyHeroPosition();
       mount3DRenderer('lobby3dHost');
       rebuildPreviewHero3D();
       startPreviewLoop();
-      requestAnimationFrame(resizeShared3D);
+      requestAnimationFrame(() => { syncLobbyHeroPosition(); resizeShared3D(); });
     }
 
     // =========================================================================
