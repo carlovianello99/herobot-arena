@@ -28,14 +28,28 @@
       -webkit-user-select: text;
     }
 
-    body {
+    html {
       margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0d1326;
+    }
+
+    body {
+      position: fixed;
+      inset: 0;
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      height: var(--app-height, 100dvh);
       font-family: 'Nunito', sans-serif;
       background: radial-gradient(circle at top, #1f2d5a 0%, #0d1326 100%);
       color: #ffffff;
-      min-height: 100vh;
-      min-height: 100dvh;
-      overflow-x: hidden;
+      overflow: hidden;
     }
 
     .font-brawl {
@@ -107,14 +121,13 @@
       animation: popIn 0.25s ease-out forwards;
     }
 
-    /* Lobby stile Arena Brawl */
+    /* Lobby stile Arena Brawl — si adatta esattamente allo spazio visibile di Safari */
     .lobby-stage {
       position: relative;
       width: 100%;
       max-width: 720px;
-      height: calc(100vh - 58px);
-      height: calc(100dvh - 58px);
-      min-height: 450px;
+      height: 100%;
+      min-height: 0;
       max-height: 760px;
       margin: 0 auto;
       border-radius: 20px;
@@ -174,12 +187,11 @@
     }
 
     .lobby-canvas-box {
-      height: min(46vh, 380px);
-      width: min(46vh, 380px);
       height: min(46dvh, 380px);
       width: min(46dvh, 380px);
       max-width: 86vw;
-      max-height: calc(100% - 30px);
+      max-height: calc(100% - 28px);
+      aspect-ratio: 1 / 1;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -187,21 +199,6 @@
       touch-action: none;
       position: relative;
       pointer-events: auto;
-    }
-
-    .lobby-canvas-box {
-      height: min(46vh, 380px);
-      width: min(46vh, 380px);
-      height: min(46dvh, 380px);
-      width: min(46dvh, 380px);
-      max-width: 86vw;
-      max-height: calc(100% - 30px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: grab;
-      touch-action: none;
-      position: relative;
     }
 
     .lobby-canvas-box:active {
@@ -301,15 +298,15 @@
     /* Arena Full 3D verticale 480x800 + HUD Canvas in sovrimpressione */
     .arena-viewport-frame {
       position: relative;
-      height: min(95vh, calc(96vw * 800 / 480));
-      height: min(95dvh, calc(96vw * 800 / 480));
+      height: min(100%, calc(96vw * 800 / 480));
       width: auto;
       aspect-ratio: 480 / 800;
-      max-width: 96vw;
+      max-width: 100%;
+      max-height: 100%;
       margin: 0 auto;
-      border: 5px solid var(--outline);
+      border: 4px solid var(--outline);
       border-radius: 18px;
-      box-shadow: 0 8px 0 var(--outline);
+      box-shadow: 0 6px 0 var(--outline);
       background: #0f172a;
       overflow: hidden;
     }
@@ -459,16 +456,45 @@
       touch-action: none;
     }
 
+    #view-lobby {
+      touch-action: none;
+    }
+
+    #view-lobby button,
     #view-battle > button,
     #matchEndOverlay button {
       touch-action: manipulation;
     }
+
+    /* Scorrimento interno pulito solo nei menu lunghi (senza barra scorrevole laterale di Safari) */
+    .app-scrollable {
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    #garageItemList,
+    #battlePauseCard {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+
+    .app-scrollable::-webkit-scrollbar,
+    #garageItemList::-webkit-scrollbar,
+    #battlePauseCard::-webkit-scrollbar {
+      display: none;
+    }
   </style>
 </head>
-<body class="flex flex-col min-h-screen">
+<body class="flex flex-col overflow-hidden">
 
   <!-- Barra Superiore NON STICKY -->
-  <header id="mainHeader" class="bg-[#121932]/95 border-b-3 border-[#090d1a] px-2.5 py-1.5">
+  <header id="mainHeader" class="shrink-0 bg-[#121932]/95 border-b-3 border-[#090d1a] px-2.5 py-1.5">
     <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-1.5">
       <!-- Logo / Banner Sinistra -->
       <div class="flex items-center gap-1.5 cursor-pointer shrink-0" onclick="switchView('lobby')">
@@ -538,7 +564,7 @@
   </div>
 
   <!-- Modal Login / Account -->
-  <div id="authModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+  <div id="authModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 overflow-y-auto">
     <div class="brawl-card p-4 w-full max-w-sm relative animate-pop-in">
       <button onclick="closeAuthModal()" class="brawl-btn absolute top-2.5 right-2.5 px-1.5 py-0.5 text-xs bg-rose-600">✕</button>
       <h2 class="font-brawl text-2xl text-yellow-300 mb-1">ACCOUNT &amp; SALVATAGGIO</h2>
@@ -659,10 +685,10 @@
   </div>
 
   <!-- Contenuto Principale -->
-  <main id="mainContainer" class="flex-1 w-full max-w-5xl mx-auto p-1.5 sm:p-2.5">
+  <main id="mainContainer" class="flex-1 min-h-0 w-full max-w-5xl mx-auto p-1.5 sm:p-2.5 overflow-hidden">
 
     <!-- ===================== VISTA LOBBY ===================== -->
-    <section id="view-lobby" class="w-full">
+    <section id="view-lobby" class="w-full h-full flex items-center justify-center">
       <div class="lobby-stage">
         <img id="lobbyBgImg" src="assets/bg-lobby.webp" alt="" class="lobby-stage-bg hidden" onload="this.classList.remove('hidden');" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='assets/bg-lobby.png';}else{this.remove();}" />
         <div class="lobby-pedestal-glow"></div>
@@ -731,7 +757,7 @@
     </section>
 
     <!-- ===================== VISTA BATTAGLIA FULL 3D ===================== -->
-    <section id="view-battle" class="hidden relative w-full min-h-screen flex items-center justify-center p-2">
+    <section id="view-battle" class="hidden relative w-full h-full flex items-center justify-center p-1.5 sm:p-2 overflow-hidden">
       <button onclick="openBattlePauseModal()" class="fixed top-3 right-3 z-40 brawl-btn px-2 py-1 text-xs bg-slate-700">
         ⚙️ IMPOSTAZIONI
       </button>
@@ -3002,11 +3028,15 @@
       const mainContainer = document.getElementById('mainContainer');
       if (header) header.classList.toggle('hidden', isBattle);
       if (secondaryNav) secondaryNav.classList.toggle('hidden', view === 'lobby');
+      const isFixedFitView = (view === 'lobby' || view === 'battle');
       if (mainContainer) {
         mainContainer.classList.toggle('max-w-5xl', !isBattle);
         mainContainer.classList.toggle('p-1.5', !isBattle);
         mainContainer.classList.toggle('sm:p-2.5', !isBattle);
         mainContainer.classList.toggle('p-0', isBattle);
+        mainContainer.classList.toggle('overflow-hidden', isFixedFitView);
+        mainContainer.classList.toggle('app-scrollable', !isFixedFitView);
+        mainContainer.scrollTop = 0;
       }
 
       ['lobby', 'battle', 'garage', 'gacha', 'challenges', 'settings'].forEach(v => {
@@ -5123,22 +5153,56 @@
       if (currentView === 'battle') battleAnimId = requestAnimationFrame(battleLoop);
     }
 
+    // Adatta la pagina esattamente allo spazio visibile di Safari (senza barra scorrevole esterna)
+    function syncAppViewportHeight() {
+      const activeTag = document.activeElement ? document.activeElement.tagName : '';
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+      const h = window.innerHeight || document.documentElement.clientHeight;
+      if (h > 0) {
+        document.documentElement.style.setProperty('--app-height', h + 'px');
+      }
+      if (window.scrollY !== 0 || window.scrollX !== 0) {
+        window.scrollTo(0, 0);
+      }
+      resizeShared3D();
+    }
+
     // Protezione comandi nativi Safari iOS su tutta l'area di gioco (menu + arena)
     (function initSafariGameGuard() {
       const getEl = (t) => (t instanceof Element ? t : t?.parentElement);
+
+      syncAppViewportHeight();
+      window.addEventListener('resize', syncAppViewportHeight);
+      window.addEventListener('orientationchange', () => setTimeout(syncAppViewportHeight, 120));
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncAppViewportHeight);
+      }
+      window.addEventListener('focusout', () => {
+        setTimeout(syncAppViewportHeight, 80);
+      });
 
       // 1. Blocca pinch-to-zoom con due dita ovunque (senza interferire col multitouch dei tasti in arena)
       ['gesturestart', 'gesturechange', 'gestureend'].forEach(evt => {
         document.addEventListener(evt, e => e.preventDefault(), { passive: false });
       });
 
+      // 2. Blocca scorrimento/rimbalzo del browser fuori dai menu interni scorrevoli
       document.addEventListener('touchmove', e => {
         if (typeof e.scale === 'number' && e.scale !== 1) {
+          e.preventDefault();
+          return;
+        }
+        const el = getEl(e.target);
+        if (!el) { e.preventDefault(); return; }
+        if (el.closest('input[type="range"]')) return;
+        const inFixedCanvasArea = el.closest('#view-battle, #mobileLayoutEditor, #lobby3dHost, #garage3dHost');
+        const inInternalScroller = el.closest('.app-scrollable, #battlePauseCard, #garageItemList, #authModal');
+        if (inFixedCanvasArea || !inInternalScroller) {
           e.preventDefault();
         }
       }, { passive: false });
 
-      // 2. Blocca lo zoom da doppio tap/click ovunque (senza bloccare click rapidi su pulsanti/input)
+      // 3. Blocca lo zoom da doppio tap/click ovunque (senza bloccare click rapidi su pulsanti/input)
       document.addEventListener('dblclick', e => {
         const el = getEl(e.target);
         if (!el || !el.closest('input, textarea')) e.preventDefault();
@@ -5155,19 +5219,11 @@
         lastTouchEnd = now;
       }, { passive: false });
 
-      // 3. Blocca il menu a pressione prolungata (tranne nei campi di testo del Login)
+      // 4. Blocca il menu a pressione prolungata (tranne nei campi di testo del Login)
       document.addEventListener('contextmenu', e => {
         const el = getEl(e.target);
         if (listeningAction || !el || !el.closest('input, textarea')) {
           e.preventDefault();
-        }
-      });
-
-      // 4. Blocca lo scorrimento accidentale in Arena e nell'editor layout mobile (senza toccare il modal Pausa)
-      ['view-battle', 'mobileLayoutEditor'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) {
-          el.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
         }
       });
     })();
@@ -5200,7 +5256,7 @@
       bootApp();
     }
     window.addEventListener('pageshow', () => {
-      resizeShared3D();
+      syncAppViewportHeight();
     });
   </script>
 </body>
