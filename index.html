@@ -545,7 +545,7 @@
       <button onclick="switchView('garage')" id="nav-garage" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-indigo-500">🛠️ GARAGE</button>
       <button onclick="switchView('gacha')" id="nav-gacha" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-amber-500">🏪 NEGOZIO</button>
       <button onclick="switchView('challenges')" id="nav-challenges" class="brawl-btn relative px-2 py-0.5 text-[10px] sm:text-xs bg-emerald-500">
-        🏆 SFIDE
+        📋 SFIDE
         <span id="challengesBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-rose-500 border border-[#090d1a] text-white font-sans text-[8px] font-black flex items-center justify-center">!</span>
       </button>
       <button onclick="switchView('settings')" id="nav-settings" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-slate-600">⚙️ IMPOSTAZIONI</button>
@@ -630,10 +630,10 @@
       <div>
         <div class="text-[10px] font-black text-sky-300 mb-1">TIPO DI PARTITA</div>
         <div class="grid grid-cols-2 gap-2">
-          <button onclick="setGameType('elimination')" id="gtype-elimination" class="brawl-btn py-1.5 px-2 text-xs bg-emerald-600 ring-2 ring-white">
+          <button onclick="setGameType('elimination')" id="gtype-elimination" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33] ring-2 ring-white">
             ⚔️ ELIMINAZIONE<br><span class="text-[9px] font-sans font-bold opacity-95">Elimina gli avversari</span>
           </button>
-          <button onclick="setGameType('ctf')" id="gtype-ctf" class="brawl-btn py-1.5 px-2 text-xs bg-rose-600">
+          <button onclick="setGameType('ctf')" id="gtype-ctf" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33]">
             🚩 CATTURA LA BANDIERA<br><span class="text-[9px] font-sans font-bold opacity-95">2 min o 10 bandiere</span>
           </button>
         </div>
@@ -642,10 +642,10 @@
       <div>
         <div class="text-[10px] font-black text-purple-300 mb-1">FORMATO SQUADRE</div>
         <div class="grid grid-cols-2 gap-2">
-          <button onclick="setBattleMode('1v1')" id="mode-1v1" class="brawl-btn py-1.5 px-2 text-xs bg-sky-500 ring-2 ring-white">
-            ⚔️ 1 vs 1<br><span class="text-[9px] font-sans font-bold opacity-95">Duello Classico</span>
+          <button onclick="setBattleMode('1v1')" id="mode-1v1" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33] ring-2 ring-white">
+            👤 1 vs 1<br><span class="text-[9px] font-sans font-bold opacity-95">Duello Classico</span>
           </button>
-          <button onclick="setBattleMode('3v3')" id="mode-3v3" class="brawl-btn py-1.5 px-2 text-xs bg-purple-600">
+          <button onclick="setBattleMode('3v3')" id="mode-3v3" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33]">
             👥 3 vs 3<br><span class="text-[9px] font-sans font-bold opacity-95">Squadre (+25% Monete)</span>
           </button>
         </div>
@@ -654,14 +654,14 @@
       <div>
         <div class="text-[10px] font-black text-yellow-300 mb-1">DIFFICOLTÀ AVVERSARI</div>
         <div class="grid grid-cols-3 gap-1.5">
-          <button onclick="setDifficulty('easy')" id="diff-easy" class="brawl-btn py-1 px-1.5 text-[11px] bg-emerald-500">
-            FACILE<br><span class="text-[9px] font-sans font-extrabold">+60</span>
+          <button onclick="setDifficulty('easy')" id="diff-easy" class="brawl-btn py-1 px-1.5 text-[11px] bg-[#151c33]">
+            🟢 FACILE<br><span class="text-[9px] font-sans font-extrabold">+60</span>
           </button>
-          <button onclick="setDifficulty('normal')" id="diff-normal" class="brawl-btn py-1 px-1.5 text-[11px] bg-amber-500 ring-2 ring-white">
-            NORMALE<br><span class="text-[9px] font-sans font-extrabold">+100</span>
+          <button onclick="setDifficulty('normal')" id="diff-normal" class="brawl-btn py-1 px-1.5 text-[11px] bg-[#151c33] ring-2 ring-white">
+            🟠 NORMALE<br><span class="text-[9px] font-sans font-extrabold">+100</span>
           </button>
-          <button onclick="setDifficulty('hard')" id="diff-hard" class="brawl-btn py-1 px-1.5 text-[11px] bg-rose-600">
-            DIFFICILE<br><span class="text-[9px] font-sans font-extrabold">+160</span>
+          <button onclick="setDifficulty('hard')" id="diff-hard" class="brawl-btn py-1 px-1.5 text-[11px] bg-[#151c33]">
+            🔴 DIFFICILE<br><span class="text-[9px] font-sans font-extrabold">+160</span>
           </button>
         </div>
       </div>
@@ -718,7 +718,7 @@
           <div class="flex flex-col gap-2 pointer-events-auto">
             <button onclick="switchView('challenges')" class="lobby-side-tile relative">
               <span id="lobbyChallengesBadge" class="lobby-badge hidden">0</span>
-              <span class="text-base leading-none">🏆</span>
+              <span class="text-base leading-none">📋</span>
               <span class="font-brawl text-[8px] text-white leading-none">SFIDE</span>
             </button>
             <button onclick="switchView('gacha')" class="lobby-side-tile relative">
@@ -860,7 +860,7 @@
     <!-- ===================== VISTA SFIDE ===================== -->
     <section id="view-challenges" class="hidden">
       <div class="brawl-card p-5 max-w-3xl mx-auto">
-        <h2 class="font-brawl text-3xl text-yellow-300 mb-1">🏆 SFIDE &amp; RICOMPENSE</h2>
+        <h2 class="font-brawl text-3xl text-yellow-300 mb-1">SFIDE</h2>
         <p class="text-xs sm:text-sm text-slate-300 mb-4">Completa gli obiettivi in arena per riscuotere monete bonus e sbloccare nuovi Herobot.</p>
         <div id="challengesList" class="space-y-3"></div>
       </div>
