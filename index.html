@@ -539,16 +539,16 @@
       </div>
     </div>
 
-    <!-- Navigazione compatta sotto al banner principale per le altre sezioni -->
-    <nav id="secondaryNav" class="hidden max-w-5xl mx-auto flex-wrap items-center justify-center gap-1 mt-1.5 pt-1.5 border-t border-[#243056]/80">
-      <button onclick="switchView('lobby')" id="nav-lobby" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-sky-500">🏠 LOBBY</button>
-      <button onclick="switchView('garage')" id="nav-garage" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-indigo-500">🛠️ GARAGE</button>
-      <button onclick="switchView('gacha')" id="nav-gacha" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-amber-500">🏪 NEGOZIO</button>
-      <button onclick="switchView('challenges')" id="nav-challenges" class="brawl-btn relative px-2 py-0.5 text-[10px] sm:text-xs bg-emerald-500">
-        📋 SFIDE
+    <!-- Navigazione compatta sotto al banner principale per le altre sezioni (sempre su una riga) -->
+    <nav id="secondaryNav" class="hidden max-w-5xl mx-auto flex-nowrap items-center justify-between sm:justify-center gap-1 sm:gap-1.5 mt-1.5 pt-1.5 border-t border-[#243056]/80">
+      <button onclick="switchView('lobby')" id="nav-lobby" class="brawl-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 text-[9px] min-[390px]:text-[10px] sm:text-xs bg-[#151c33] whitespace-nowrap"><span>🏠</span><span>LOBBY</span></button>
+      <button onclick="switchView('garage')" id="nav-garage" class="brawl-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 text-[9px] min-[390px]:text-[10px] sm:text-xs bg-[#151c33] whitespace-nowrap"><span>🛠️</span><span>GARAGE</span></button>
+      <button onclick="switchView('gacha')" id="nav-gacha" class="brawl-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 text-[9px] min-[390px]:text-[10px] sm:text-xs bg-[#151c33] whitespace-nowrap"><span>🏪</span><span>NEGOZIO</span></button>
+      <button onclick="switchView('challenges')" id="nav-challenges" class="brawl-btn relative flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 text-[9px] min-[390px]:text-[10px] sm:text-xs bg-[#151c33] whitespace-nowrap">
+        <span>📋</span><span>SFIDE</span>
         <span id="challengesBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-rose-500 border border-[#090d1a] text-white font-sans text-[8px] font-black flex items-center justify-center">!</span>
       </button>
-      <button onclick="switchView('settings')" id="nav-settings" class="brawl-btn px-2 py-0.5 text-[10px] sm:text-xs bg-slate-600">⚙️ IMPOSTAZIONI</button>
+      <button onclick="switchView('settings')" id="nav-settings" class="brawl-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-2.5 py-1 text-[9px] min-[390px]:text-[10px] sm:text-xs bg-[#151c33] whitespace-nowrap"><span>⚙️</span><span class="sm:hidden">IMPOST.</span><span class="hidden sm:inline">IMPOSTAZIONI</span></button>
     </nav>
   </header>
 
@@ -868,35 +868,33 @@
 
     <!-- ===================== VISTA IMPOSTAZIONI ===================== -->
     <section id="view-settings" class="hidden">
-      <div class="brawl-card p-5 max-w-2xl mx-auto">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div class="brawl-card p-4 max-w-2xl mx-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
           <div>
-            <h2 class="font-brawl text-3xl text-yellow-300">IMPOSTAZIONI</h2>
-            <p class="text-xs sm:text-sm text-slate-300">Scegli dispositivo, qualità 3D e personalizza i tuoi comandi.</p>
+            <h2 class="font-brawl text-2xl sm:text-3xl text-yellow-300 leading-none">IMPOSTAZIONI</h2>
+            <p class="text-xs text-slate-300 mt-1">Scegli qualità grafica, schema comandi e personalizza i controlli.</p>
           </div>
         </div>
 
         <div id="settingsPageMount">
           <div id="settingsSharedContent">
-            <!-- Qualità Grafica 3D -->
-            <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-2.5 mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div class="font-brawl text-sm text-sky-300 leading-none">GRAFICA 3D</div>
-                <div class="text-[10px] font-bold text-slate-300 mt-0.5">HD include contorni cartoon e alta risoluzione</div>
+            <!-- Righe compatte: Qualità Grafica & Schema Comandi -->
+            <div class="space-y-2 mb-3 pb-3 border-b-2 border-slate-700/80">
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-brawl text-sm sm:text-base text-sky-300 leading-tight">QUALITÀ GRAFICA</div>
+                <div class="grid grid-cols-2 gap-1.5 w-[184px] sm:w-[216px] shrink-0">
+                  <button onclick="setQuality3D('hd')" id="qual3d-hd" class="brawl-btn py-1 px-1.5 text-[11px] sm:text-xs bg-[#151c33] ring-2 ring-white whitespace-nowrap">🧱 HD</button>
+                  <button onclick="setQuality3D('mobile')" id="qual3d-mobile" class="brawl-btn py-1 px-1.5 text-[11px] sm:text-xs bg-[#151c33] whitespace-nowrap">🪶 LEGGERA</button>
+                </div>
               </div>
-              <div class="flex items-center gap-1.5">
-                <button onclick="setQuality3D('hd')" id="qual3d-hd" class="brawl-btn px-2.5 py-1 text-xs bg-indigo-600 ring-2 ring-white">✨ HD</button>
-                <button onclick="setQuality3D('mobile')" id="qual3d-mobile" class="brawl-btn px-2.5 py-1 text-xs bg-slate-600">📱 LEGGERA</button>
-              </div>
-            </div>
 
-            <div class="grid grid-cols-2 gap-2 mb-4">
-              <button onclick="setControlMode('pc')" id="ctrlMode-pc" class="brawl-btn py-1.5 px-2 text-xs bg-sky-500 ring-2 ring-white">
-                💻 COMPUTER (PC)<br><span class="text-[9px] font-sans font-bold opacity-95">Tastiera e Mouse</span>
-              </button>
-              <button onclick="setControlMode('mobile')" id="ctrlMode-mobile" class="brawl-btn py-1.5 px-2 text-xs bg-indigo-600">
-                📱 MOBILE (TOUCH)<br><span class="text-[9px] font-sans font-bold opacity-95">Joystick e Pulsanti</span>
-              </button>
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-brawl text-sm sm:text-base text-sky-300 leading-tight">SCHEMA COMANDI</div>
+                <div class="grid grid-cols-2 gap-1.5 w-[184px] sm:w-[216px] shrink-0">
+                  <button onclick="setControlMode('pc')" id="ctrlMode-pc" class="brawl-btn py-1 px-1.5 text-[11px] sm:text-xs bg-[#151c33] ring-2 ring-white whitespace-nowrap">💻 COMPUTER</button>
+                  <button onclick="setControlMode('mobile')" id="ctrlMode-mobile" class="brawl-btn py-1 px-1.5 text-[11px] sm:text-xs bg-[#151c33] whitespace-nowrap">📱 MOBILE</button>
+                </div>
+              </div>
             </div>
 
             <div id="settings-pc-panel">
@@ -2668,9 +2666,7 @@
       const bMob = document.getElementById('qual3d-mobile');
       if (bHd && bMob) {
         bHd.classList.toggle('ring-2', isHd); bHd.classList.toggle('ring-white', isHd);
-        bHd.classList.toggle('bg-indigo-600', isHd); bHd.classList.toggle('bg-slate-600', !isHd);
         bMob.classList.toggle('ring-2', !isHd); bMob.classList.toggle('ring-white', !isHd);
-        bMob.classList.toggle('bg-amber-600', !isHd); bMob.classList.toggle('bg-slate-600', isHd);
       }
       resizeShared3D();
     }
@@ -2680,7 +2676,7 @@
       saveState();
       playSound('click');
       applyQuality3DSetting();
-      showToast(state.quality3d === 'hd' ? '✨ Grafica 3D HD attivata' : '📱 Grafica 3D Leggera attivata');
+      showToast(state.quality3d === 'hd' ? '🧱 Qualità grafica HD attivata' : '🪶 Qualità grafica Leggera attivata');
     }
 
     // --- Costruzione Scena Arena 3D ---
@@ -3408,8 +3404,12 @@
     function renderSettings() {
       applyQuality3DSetting();
       const isMobile = state.controlMode === 'mobile';
-      document.getElementById('ctrlMode-pc').classList.toggle('ring-2', !isMobile);
-      document.getElementById('ctrlMode-mobile').classList.toggle('ring-2', isMobile);
+      const bPc = document.getElementById('ctrlMode-pc');
+      const bCtrlMob = document.getElementById('ctrlMode-mobile');
+      if (bPc && bCtrlMob) {
+        bPc.classList.toggle('ring-2', !isMobile); bPc.classList.toggle('ring-white', !isMobile);
+        bCtrlMob.classList.toggle('ring-2', isMobile); bCtrlMob.classList.toggle('ring-white', isMobile);
+      }
       document.getElementById('settings-pc-panel').classList.toggle('hidden', isMobile);
       document.getElementById('settings-mobile-panel').classList.toggle('hidden', !isMobile);
       if (isMobile) {
