@@ -407,6 +407,62 @@
       touch-action: none;
       box-shadow: 0 6px 0 #090d1a;
     }
+
+    /* Protezione globale contro i gesti nativi di Safari iOS (menu + arena 3D) */
+    html, body {
+      touch-action: manipulation;
+      overscroll-behavior: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    * {
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button, a, [onclick], .brawl-btn, .lobby-side-tile, .combat-btn {
+      touch-action: manipulation;
+    }
+
+    img, canvas {
+      -webkit-user-drag: none;
+      user-drag: none;
+    }
+
+    /* Evita l'auto-zoom di Safari sui campi del Login e mantiene selezione/copia-incolla */
+    input[type="text"],
+    input[type="password"],
+    input[type="email"],
+    textarea,
+    select {
+      font-size: 16px !important;
+      user-select: text;
+      -webkit-user-select: text;
+      -webkit-touch-callout: default;
+    }
+
+    /* Blocca ogni gesto browser in Arena 3D, anteprime 3D ed editor comandi mobile */
+    #view-battle,
+    #arenaViewportFrame,
+    #arena3dHost,
+    #arena3dHost canvas,
+    #arenaHudCanvas,
+    #mobileControlsOverlay,
+    #mobileControlsOverlay *,
+    #mobileLayoutEditor,
+    #mobileLayoutEditor *,
+    #lobby3dHost,
+    #lobby3dHost canvas,
+    #garage3dHost,
+    #garage3dHost canvas {
+      touch-action: none;
+    }
+
+    #view-battle > button,
+    #matchEndOverlay button {
+      touch-action: manipulation;
+    }
   </style>
 </head>
 <body class="flex flex-col min-h-screen">
@@ -5066,6 +5122,55 @@
       }
       if (currentView === 'battle') battleAnimId = requestAnimationFrame(battleLoop);
     }
+
+    // Protezione comandi nativi Safari iOS su tutta l'area di gioco (menu + arena)
+    (function initSafariGameGuard() {
+      const getEl = (t) => (t instanceof Element ? t : t?.parentElement);
+
+      // 1. Blocca pinch-to-zoom con due dita ovunque (senza interferire col multitouch dei tasti in arena)
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach(evt => {
+        document.addEventListener(evt, e => e.preventDefault(), { passive: false });
+      });
+
+      document.addEventListener('touchmove', e => {
+        if (typeof e.scale === 'number' && e.scale !== 1) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      // 2. Blocca lo zoom da doppio tap/click ovunque (senza bloccare click rapidi su pulsanti/input)
+      document.addEventListener('dblclick', e => {
+        const el = getEl(e.target);
+        if (!el || !el.closest('input, textarea')) e.preventDefault();
+      }, { passive: false });
+
+      let lastTouchEnd = 0;
+      document.addEventListener('touchend', e => {
+        const now = Date.now();
+        const el = getEl(e.target);
+        const isInteractive = el && el.closest('button, input, select, textarea, a, label, [onclick]');
+        if (now - lastTouchEnd <= 320 && !isInteractive) {
+          e.preventDefault();
+        }
+        lastTouchEnd = now;
+      }, { passive: false });
+
+      // 3. Blocca il menu a pressione prolungata (tranne nei campi di testo del Login)
+      document.addEventListener('contextmenu', e => {
+        const el = getEl(e.target);
+        if (listeningAction || !el || !el.closest('input, textarea')) {
+          e.preventDefault();
+        }
+      });
+
+      // 4. Blocca lo scorrimento accidentale in Arena e nell'editor layout mobile (senza toccare il modal Pausa)
+      ['view-battle', 'mobileLayoutEditor'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+        }
+      });
+    })();
 
     let appBooted = false;
     function bootApp() {
