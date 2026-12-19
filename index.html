@@ -116,6 +116,14 @@
       flex-shrink: 0;
     }
 
+    .hero-head-svg {
+      display: inline-block;
+      width: 1.55em;
+      height: 1.55em;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+
     @keyframes popIn {
       0% { transform: scale(0.75); opacity: 0; }
       70% { transform: scale(1.05); opacity: 1; }
@@ -728,10 +736,10 @@
 
     <!-- ===================== VISTA SFIDE ===================== -->
     <section id="view-challenges" class="hidden">
-      <div class="brawl-card p-5 max-w-3xl mx-auto">
-        <h2 class="font-brawl text-3xl text-yellow-300 mb-1">SFIDE</h2>
-        <p class="text-xs sm:text-sm text-slate-300 mb-4">Completa gli obiettivi in arena per riscuotere monete bonus e sbloccare nuovi Herobot.</p>
-        <div id="challengesList" class="space-y-3"></div>
+      <div class="brawl-card p-4 max-w-3xl mx-auto">
+        <h2 class="font-brawl text-2xl sm:text-3xl text-yellow-300 leading-none">SFIDE</h2>
+        <p class="text-xs text-slate-300 mt-1 mb-3">Completa gli obiettivi in arena per riscuotere monete bonus e sbloccare nuovi Herobot.</p>
+        <div id="challengesList" class="space-y-2"></div>
       </div>
     </section>
 
@@ -1192,6 +1200,11 @@
     // =========================================================================
     const COIN_SVG = `<svg class="coin-svg" viewBox="0 0 32 32" aria-label="monete"><circle cx="16" cy="16" r="14" fill="#facc15" stroke="#090d1a" stroke-width="3"/><circle cx="16" cy="16" r="9.5" fill="#eab308" stroke="#fef08a" stroke-width="2"/><path d="M16 9.5l1.9 4.2 4.6.5-3.4 3.1.9 4.5L16 19.6l-4 2.2.9-4.5-3.4-3.1 4.6-.5z" fill="#fef9c3" stroke="#090d1a" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
     const JET_SVG = `<svg class="jet-svg" viewBox="0 0 36 36" aria-label="Ali Jet"><path d="M18 19 L4 8 L7 22 L15 24 Z" fill="#facc15" stroke="#090d1a" stroke-width="2.6" stroke-linejoin="round"/><path d="M18 19 L32 8 L29 22 L21 24 Z" fill="#facc15" stroke="#090d1a" stroke-width="2.6" stroke-linejoin="round"/><path d="M18 11 L22 25 L18 29 L14 25 Z" fill="#38bdf8" stroke="#090d1a" stroke-width="2.4" stroke-linejoin="round"/></svg>`;
+    const HEROBOT_HEAD_SVG = {
+      brawler: `<svg class="hero-head-svg" viewBox="0 0 36 36" aria-label="Herobot Base"><path d="M8 14 L5 7 L13 10 L18 2 L23 10 L31 7 L28 14 Z" fill="#facc15" stroke="#090d1a" stroke-width="2.4" stroke-linejoin="round"/><rect x="7" y="13" width="22" height="19" rx="5" fill="#b0bec5" stroke="#090d1a" stroke-width="2.4"/><rect x="6" y="12" width="24" height="5" rx="2" fill="#f8fafc" stroke="#090d1a" stroke-width="2.2"/><rect x="10" y="19" width="16" height="6.5" rx="2.2" fill="#0f172a"/><rect x="12" y="20.6" width="4.5" height="3.2" rx="1" fill="#38e8ff"/><rect x="19.5" y="20.6" width="4.5" height="3.2" rx="1" fill="#38e8ff"/><rect x="12" y="27.2" width="12" height="4.8" rx="2" fill="#90a4ae" stroke="#090d1a" stroke-width="1.8"/></svg>`,
+      speedster: `<svg class="hero-head-svg" viewBox="0 0 36 36" aria-label="Herobot Speedster"><path d="M18 2 L25 13 L11 13 Z" fill="#262b33" stroke="#090d1a" stroke-width="2.4" stroke-linejoin="round"/><rect x="4" y="16" width="5" height="8" rx="2" fill="#94a3b8" stroke="#090d1a" stroke-width="2"/><rect x="27" y="16" width="5" height="8" rx="2" fill="#94a3b8" stroke="#090d1a" stroke-width="2"/><path d="M8 15 C8 10 28 10 28 15 L26 27 C25 31 21 33 18 33 C15 33 11 31 10 27 Z" fill="#262b33" stroke="#090d1a" stroke-width="2.4" stroke-linejoin="round"/><rect x="10.5" y="16" width="15" height="8.5" rx="3" fill="#2dd4bf" stroke="#090d1a" stroke-width="2"/><path d="M12.2 18.6 L17 20 L16.2 22.3 L12 21 Z" fill="#84cc16" stroke="#090d1a" stroke-width="1"/><path d="M23.8 18.6 L19 20 L19.8 22.3 L24 21 Z" fill="#84cc16" stroke="#090d1a" stroke-width="1"/><path d="M13 26.5 L23 26.5 L21 31.5 L15 31.5 Z" fill="#1f242b" stroke="#090d1a" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
+      tank: `<svg class="hero-head-svg" viewBox="0 0 36 36" aria-label="Herobot Tank"><rect x="6" y="6" width="24" height="24" rx="9" fill="#8d6748" stroke="#090d1a" stroke-width="2.5"/><path d="M10 10 C13 8.5 23 8.5 26 10" fill="none" stroke="#b08968" stroke-width="2" stroke-linecap="round"/><rect x="9" y="14.5" width="18" height="6" rx="2.2" fill="#0f172a"/><rect x="11.2" y="16" width="5" height="3" rx="1" fill="#38e8ff"/><rect x="19.8" y="16" width="5" height="3" rx="1" fill="#38e8ff"/><path d="M7.5 22 L28.5 22 L27 29.5 C26.5 31.5 23.5 32.5 18 32.5 C12.5 32.5 9.5 31.5 9 29.5 Z" fill="#78553a" stroke="#090d1a" stroke-width="2.2" stroke-linejoin="round"/></svg>`
+    };
 
     function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
     function dist(x1, y1, x2, y2) { return Math.hypot(x2 - x1, y2 - y1); }
@@ -3323,7 +3336,9 @@
       state.coins += st.step.rewardCoins;
       if (st.step.unlockChar && !state.unlockedChars.includes(st.step.unlockChar)) state.unlockedChars.push(st.step.unlockChar);
       saveState(); updateHud(); playSound('win'); renderChallenges();
-      showToast(`🎉 Sfida riscattata! +${st.step.rewardCoins} ${COIN_SVG}`);
+      const unlockChar = st.step.unlockChar ? CHARACTERS[st.step.unlockChar] : null;
+      const unlockHead = st.step.unlockChar && HEROBOT_HEAD_SVG[st.step.unlockChar] ? ` + ${HEROBOT_HEAD_SVG[st.step.unlockChar]} <b>${unlockChar ? unlockChar.name : ''}</b>` : '';
+      showToast(`🎉 Sfida riscattata! +${st.step.rewardCoins} ${COIN_SVG}${unlockHead}`);
     }
 
     function renderChallenges() {
@@ -3332,7 +3347,43 @@
       list.innerHTML = CHALLENGES.map(c => {
         const st = getChallengeStatus(c);
         const pct = Math.round((st.val / st.step.target) * 100);
-        return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="flex-1"><h3 class="font-brawl text-2xl text-yellow-300 leading-none">${c.title}</h3><p class="text-xs text-slate-300 mt-1">${c.getDesc(st.step)}</p><div class="w-full h-3 bg-slate-800 rounded-full border-2 border-[#090d1a] overflow-hidden mt-2"><div class="h-full bg-emerald-400" style="width:${pct}%"></div></div><div class="text-[11px] font-black text-slate-400 mt-1">${st.val} / ${st.step.target}</div></div><div class="flex items-center gap-2">${st.allClaimed ? '<div class="px-2.5 py-1 rounded-lg bg-slate-700 font-brawl text-xs">✅ FATTO</div>' : (st.canClaim ? `<button onclick="claimChallenge('${c.id}')" class="brawl-btn px-3 py-1 text-xs bg-emerald-500">RISCUOTI!</button>` : '<div class="px-2.5 py-1 rounded-lg bg-slate-800 font-brawl text-xs text-slate-400">IN CORSO</div>')}</div></div>`;
+        const unlockId = st.step.unlockChar;
+        const unlockChar = unlockId ? CHARACTERS[unlockId] : null;
+        const headBadge = unlockId && HEROBOT_HEAD_SVG[unlockId]
+          ? `<div class="flex items-center justify-center bg-[#1b2442] border-2 border-[#090d1a] rounded-lg p-0.5 shadow-[0_2px_0_#090d1a]" title="Sblocca ${unlockChar ? unlockChar.name : unlockId}">${HEROBOT_HEAD_SVG[unlockId]}</div>`
+          : '';
+        const rewardsHtml = `
+          <div class="flex items-center gap-1 shrink-0 ${st.allClaimed ? 'opacity-50' : ''}">
+            <div class="flex items-center gap-1 bg-[#1b2442] border-2 border-[#090d1a] rounded-lg px-1.5 py-0.5 shadow-[0_2px_0_#090d1a]">
+              <span class="font-brawl text-yellow-300 text-xs leading-none">+${st.step.rewardCoins}</span>
+              <span class="text-xs leading-none">${COIN_SVG}</span>
+            </div>
+            ${headBadge}
+          </div>
+        `;
+        const statusHtml = st.allClaimed
+          ? '<div class="px-2 py-0.5 rounded-lg bg-slate-700 border-2 border-[#090d1a] font-brawl text-[11px] text-white whitespace-nowrap text-center">✅ FATTO</div>'
+          : (st.canClaim
+              ? `<button onclick="claimChallenge('${c.id}')" class="brawl-btn px-2.5 py-0.5 text-[11px] bg-emerald-500 whitespace-nowrap">RISCUOTI!</button>`
+              : '<div class="px-2 py-0.5 rounded-lg bg-slate-800 border-2 border-[#090d1a] font-brawl text-[11px] text-slate-400 whitespace-nowrap text-center">IN CORSO</div>');
+        return `
+          <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-3 py-2.5 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <h3 class="font-brawl text-base sm:text-lg text-yellow-300 leading-tight">${c.title}</h3>
+                <p class="text-[11px] sm:text-xs text-slate-300 leading-snug mt-0.5">${c.getDesc(st.step)}</p>
+              </div>
+              ${rewardsHtml}
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <div class="relative flex-1 min-w-0 h-4 bg-slate-800 rounded-full border-2 border-[#090d1a] overflow-hidden">
+                <div class="h-full bg-emerald-400 transition-all" style="width:${pct}%"></div>
+                <div class="absolute inset-0 flex items-center justify-center text-[10px] font-black text-white leading-none" style="text-shadow: 0 1px 0 #090d1a, 1px 0 0 #090d1a, -1px 0 0 #090d1a, 0 -1px 0 #090d1a;">${st.val} / ${st.step.target}</div>
+              </div>
+              <div class="shrink-0">${statusHtml}</div>
+            </div>
+          </div>
+        `;
       }).join('');
     }
 
