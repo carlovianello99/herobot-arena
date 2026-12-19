@@ -151,7 +151,7 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
-      object-position: center 72%;
+      object-position: center 84%;
       pointer-events: none;
       z-index: 0;
     }
@@ -182,7 +182,7 @@
       justify-content: flex-end;
       gap: 4px;
       margin-top: -36px;
-      padding-bottom: 10px;
+      padding-bottom: 12px;
       pointer-events: none;
     }
 
@@ -508,28 +508,27 @@
         </div>
       </div>
 
-      <!-- Risorse, Profilo e Audio (sempre allineati a destra su una singola riga) -->
+      <!-- Audio, Risorse e Profilo (sempre allineati a destra su una singola riga) -->
       <div class="flex items-center gap-1 shrink-0">
+        <button type="button" onclick="toggleMute()" id="muteBtn" class="brawl-btn px-1.5 py-0.5 text-xs bg-emerald-500" title="Audio">🔊</button>
+
         <div class="flex items-center gap-1 bg-[#16203c] border-2 border-[#090d1a] rounded-lg px-1.5 py-0.5 shadow-[0_2px_0_#090d1a]">
-          <svg class="coin-svg text-xs" viewBox="0 0 32 32" aria-label="monete"><circle cx="16" cy="16" r="14" fill="#facc15" stroke="#090d1a" stroke-width="3"/><circle cx="16" cy="16" r="9.5" fill="#eab308" stroke="#fef08a" stroke-width="2"/><path d="M16 9.5l1.9 4.2 4.6.5-3.4 3.1.9 4.5L16 19.6l-4 2.2.9-4.5-3.4-3.1 4.6-.5z" fill="#fef9c3" stroke="#090d1a" stroke-width="1.2" stroke-linejoin="round"/></svg>
           <span id="hudCoins" class="font-brawl text-yellow-300 text-xs leading-none">150</span>
+          <svg class="coin-svg text-xs" viewBox="0 0 32 32" aria-label="monete"><circle cx="16" cy="16" r="14" fill="#facc15" stroke="#090d1a" stroke-width="3"/><circle cx="16" cy="16" r="9.5" fill="#eab308" stroke="#fef08a" stroke-width="2"/><path d="M16 9.5l1.9 4.2 4.6.5-3.4 3.1.9 4.5L16 19.6l-4 2.2.9-4.5-3.4-3.1 4.6-.5z" fill="#fef9c3" stroke="#090d1a" stroke-width="1.2" stroke-linejoin="round"/></svg>
         </div>
 
         <div class="flex items-center gap-1 bg-[#16203c] border-2 border-[#090d1a] rounded-lg px-1.5 py-0.5 shadow-[0_2px_0_#090d1a]" title="Trofei / Vittorie totali">
-          <span class="text-xs leading-none">🏆</span>
           <span id="hudWins" class="font-brawl text-amber-300 text-xs leading-none">0</span>
-          <span id="hudRankBadge" class="px-1 py-0.5 rounded bg-amber-500 border border-[#090d1a] font-brawl text-[8px] text-white leading-none">R1</span>
+          <span class="text-xs leading-none">🏆</span>
         </div>
 
         <button onclick="handleProfileCardClick()" id="accountBtn" class="flex items-center gap-1 bg-[#16203c] hover:bg-[#223059] border-2 border-[#090d1a] rounded-lg px-1.5 py-0.5 shadow-[0_2px_0_#090d1a] cursor-pointer transition" title="Profilo e Account">
-          <span class="text-xs leading-none">🤖</span>
-          <span class="text-left leading-tight max-w-[72px] truncate">
+          <span class="text-right leading-tight max-w-[72px] truncate">
             <span id="accountNameLabel" class="block font-brawl text-[10px] text-sky-300 truncate leading-none">OSPITE</span>
             <span id="accountSubLabel" class="block text-[7px] font-black text-slate-300 leading-none mt-0.5">ACCEDI</span>
           </span>
+          <span class="text-xs leading-none">🤖</span>
         </button>
-
-        <button type="button" onclick="toggleMute()" id="muteBtn" class="brawl-btn px-1.5 py-0.5 text-xs bg-emerald-500" title="Audio">🔊</button>
       </div>
     </div>
 
@@ -690,7 +689,7 @@
     <!-- ===================== VISTA LOBBY ===================== -->
     <section id="view-lobby" class="w-full h-full flex items-center justify-center">
       <div class="lobby-stage">
-        <img id="lobbyBgImg" src="assets/bg-lobby.webp" alt="" class="lobby-stage-bg hidden" onload="this.classList.remove('hidden');" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='assets/bg-lobby.png';}else{this.remove();}" />
+        <img id="lobbyBgImg" src="assets/bg-lobby.png" alt="" class="lobby-stage-bg hidden" onload="this.classList.remove('hidden'); document.querySelector('.lobby-pedestal-glow')?.classList.add('hidden');" onerror="this.remove();" />
         <div class="lobby-pedestal-glow"></div>
 
         <!-- Riga superiore: Riquadri laterali -->
@@ -2990,10 +2989,8 @@
     function updateHud() {
       const coinsEl = document.getElementById('hudCoins');
       const winsEl = document.getElementById('hudWins');
-      const rankEl = document.getElementById('hudRankBadge');
       if (coinsEl) coinsEl.textContent = state.coins;
       if (winsEl) winsEl.textContent = state.wins;
-      if (rankEl) rankEl.textContent = `R${computeRankFromWins(state.wins)}`;
 
       const claimable = CHALLENGES.filter(c => getChallengeStatus(c).canClaim).length;
       const badge = document.getElementById('challengesBadge');
@@ -3089,6 +3086,11 @@
     function setDifficulty(diff) { selectedDifficulty = diff; playSound('click'); syncModePickerButtons(); renderLobby(); }
 
     function renderLobby() {
+      const lobbyBg = document.getElementById('lobbyBgImg');
+      if (lobbyBg && lobbyBg.complete && lobbyBg.naturalWidth > 0) {
+        lobbyBg.classList.remove('hidden');
+        document.querySelector('.lobby-pedestal-glow')?.classList.add('hidden');
+      }
       const ch = CHARACTERS[state.selectedChar] || CHARACTERS.brawler;
       const prog = getCharProgress(ch.id);
       document.getElementById('lobbyCharName').textContent = ch.name.toUpperCase();
