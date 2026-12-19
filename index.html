@@ -3347,14 +3347,16 @@
       list.innerHTML = CHALLENGES.map(c => {
         const st = getChallengeStatus(c);
         const pct = Math.round((st.val / st.step.target) * 100);
-        const unlockId = st.step.unlockChar;
+        const unlockStepIdx = c.steps.findIndex(s => s.unlockChar);
+        const unlockId = unlockStepIdx >= 0 ? c.steps[unlockStepIdx].unlockChar : null;
         const unlockChar = unlockId ? CHARACTERS[unlockId] : null;
+        const isCharObtained = !!unlockId && (state.unlockedChars.includes(unlockId) || isChallengeStepClaimed(c.id, unlockStepIdx));
         const headBadge = unlockId && HEROBOT_HEAD_SVG[unlockId]
-          ? `<div class="flex items-center justify-center bg-[#1b2442] border-2 border-[#090d1a] rounded-lg p-0.5 shadow-[0_2px_0_#090d1a]" title="Sblocca ${unlockChar ? unlockChar.name : unlockId}">${HEROBOT_HEAD_SVG[unlockId]}</div>`
+          ? `<div class="flex items-center justify-center bg-[#1b2442] border-2 border-[#090d1a] rounded-lg p-0.5 shadow-[0_2px_0_#090d1a] ${isCharObtained ? 'opacity-50' : ''}" title="${isCharObtained ? `${unlockChar ? unlockChar.name : unlockId} già sbloccato` : `Sblocca ${unlockChar ? unlockChar.name : unlockId}`}">${HEROBOT_HEAD_SVG[unlockId]}</div>`
           : '';
         const rewardsHtml = `
-          <div class="flex items-center gap-1 shrink-0 ${st.allClaimed ? 'opacity-50' : ''}">
-            <div class="flex items-center gap-1 bg-[#1b2442] border-2 border-[#090d1a] rounded-lg px-1.5 py-0.5 shadow-[0_2px_0_#090d1a]">
+          <div class="flex items-center gap-1 shrink-0">
+            <div class="flex items-center gap-1 bg-[#1b2442] border-2 border-[#090d1a] rounded-lg px-1.5 py-0.5 shadow-[0_2px_0_#090d1a] ${st.allClaimed ? 'opacity-50' : ''}">
               <span class="font-brawl text-yellow-300 text-xs leading-none">+${st.step.rewardCoins}</span>
               <span class="text-xs leading-none">${COIN_SVG}</span>
             </div>
