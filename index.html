@@ -752,30 +752,44 @@
     </section>
 
     <!-- ===================== VISTA GARAGE 3D ===================== -->
-    <section id="view-garage" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-      <div class="lg:col-span-5 brawl-card p-4 flex flex-col items-center">
-        <div class="w-full flex items-center justify-between gap-2 mb-1">
-          <h2 class="font-brawl text-2xl text-yellow-300 leading-none">ANTEPRIMA 3D</h2>
-          <div class="flex items-center gap-1">
-            <button onclick="triggerPreviewArmShot('L')" class="brawl-btn px-2 py-0.5 text-[10px] bg-sky-500" title="Prova sparo braccio sinistro">🔫 SX</button>
-            <button onclick="triggerPreviewArmShot('R')" class="brawl-btn px-2 py-0.5 text-[10px] bg-rose-500" title="Prova sparo braccio destro">🔫 DX</button>
+    <section id="view-garage" class="hidden">
+      <div class="brawl-card p-2.5 sm:p-4 max-w-xl mx-auto space-y-2.5 sm:space-y-3">
+        <!-- 1. Selezione Herobot (icona, nome, livello, vita, velocità) -->
+        <div id="garageCharList" class="grid grid-cols-3 gap-1.5 sm:gap-2"></div>
+
+        <!-- 2. Blocchetto stato avanzamento livello -->
+        <div id="garageCharLevelBox" class="w-full"></div>
+
+        <!-- 3. Corsia Sinistra | Anteprima 3D Herobot | Corsia Destra -->
+        <div class="flex items-stretch gap-1.5 sm:gap-2.5 w-full">
+          <!-- Corsia Sinistra: Spara SX, Braccio SX, Gambe -->
+          <div class="w-[78px] sm:w-[108px] shrink-0 flex flex-col justify-between gap-1.5 sm:gap-2">
+            <button onclick="triggerPreviewArmShot('L')" class="brawl-btn flex-1 bg-sky-500 px-1 py-1.5 flex flex-col items-center justify-center gap-0.5 text-center" title="Prova sparo braccio sinistro">
+              <span class="text-base sm:text-xl leading-none">🔫</span>
+              <span class="text-[9px] sm:text-[11px] leading-tight whitespace-nowrap">SPARA SX</span>
+            </button>
+            <button onclick="openGarageModModal('leftArm')" id="garageBtn-leftArm" class="brawl-btn flex-1 bg-[#151c33] px-1 py-1.5 flex flex-col items-center justify-center gap-0.5 text-center min-w-0" title="Seleziona MOD Braccio SX"></button>
+            <button onclick="openGarageModModal('legs')" id="garageBtn-legs" class="brawl-btn flex-1 bg-[#151c33] px-1 py-1.5 flex flex-col items-center justify-center gap-0.5 text-center min-w-0" title="Seleziona MOD Gambe"></button>
+          </div>
+
+          <!-- Anteprima 3D Herobot al centro -->
+          <div id="garage3dHost" class="relative flex-1 min-w-0 h-[222px] sm:h-[272px] rounded-2xl border-3 border-[#090d1a] overflow-hidden">
+            <div class="absolute bottom-1.5 right-2 z-10 pointer-events-none text-[9px] font-black text-sky-200/80 bg-slate-900/60 px-1.5 py-0.5 rounded">🖱️ 360°</div>
+          </div>
+
+          <!-- Corsia Destra: Spara DX, Braccio DX, Nucleo -->
+          <div class="w-[78px] sm:w-[108px] shrink-0 flex flex-col justify-between gap-1.5 sm:gap-2">
+            <button onclick="triggerPreviewArmShot('R')" class="brawl-btn flex-1 bg-rose-500 px-1 py-1.5 flex flex-col items-center justify-center gap-0.5 text-center" title="Prova sparo braccio destro">
+              <span class="text-base sm:text-xl leading-none">🔫</span>
+              <span class="text-[9px] sm:text-[11px] leading-tight whitespace-nowrap">SPARA DX</span>
+            </button>
+            <button onclick="openGarageModModal('rightArm')" id="garageBtn-rightArm" class="brawl-btn flex-1 bg-[#151c33] px-1 py-1.5 flex flex-col items-center justify-center gap-0.5 text-center min-w-0" title="Seleziona MOD Braccio DX"></button>
+            <button onclick="openGarageModModal('core')" id="garageBtn-core" class="brawl-btn flex-1 bg-[#151c33] px-1 py-1.5 flex flex-col items-center justify-center gap-0.5 text-center min-w-0" title="Seleziona MOD Nucleo"></button>
           </div>
         </div>
-        <div id="garage3dHost" class="relative w-56 h-56 sm:w-64 sm:h-64 rounded-2xl border-3 border-[#090d1a] my-2 overflow-hidden">
-          <div class="absolute bottom-1.5 right-2 z-10 pointer-events-none text-[9px] font-black text-sky-200/80 bg-slate-900/60 px-1.5 py-0.5 rounded">🖱️ 360°</div>
-        </div>
-        <div id="garageCharLevelBox" class="w-full mb-2"></div>
-        <div id="garageCharStats" class="w-full grid grid-cols-2 gap-2 my-1 text-xs"></div>
-        <div class="w-full mt-2">
-          <div class="text-xs font-black text-slate-300 mb-2 text-center">SCEGLI HEROBOT</div>
-          <div id="garageCharList" class="grid grid-cols-3 gap-2"></div>
-        </div>
-      </div>
 
-      <div class="lg:col-span-7 brawl-card p-4">
-        <h2 class="font-brawl text-2xl text-sky-300 mb-2">PERSONALIZZA LE 5 MOD</h2>
-        <div id="garageSlotTabs" class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 mb-3"></div>
-        <div id="garageItemList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[58vh] overflow-y-auto pr-1"></div>
+        <!-- 4. Pulsante Override sotto tutto -->
+        <button onclick="openGarageModModal('override')" id="garageBtn-override" class="brawl-btn w-full py-2 px-3 flex items-center justify-between gap-2 text-left" title="Seleziona MOD Override"></button>
       </div>
     </section>
 
@@ -1052,6 +1066,18 @@
       </div>
 
       <button onclick="closeModePickerModal()" class="brawl-btn w-full py-1.5 text-sm bg-sky-500">CONFERMA</button>
+    </div>
+  </div>
+
+  <!-- Modal Selezione MOD Garage -->
+  <div id="garageModModal" onclick="if(event.target===this) closeGarageModModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4">
+    <div class="brawl-card p-3.5 sm:p-4 w-full max-w-lg max-h-[84dvh] flex flex-col relative animate-pop-in">
+      <button onclick="closeGarageModModal()" class="brawl-btn absolute top-2.5 right-2.5 px-1.5 py-0.5 text-xs bg-rose-600">✕</button>
+      <div class="pr-8 mb-2.5 shrink-0">
+        <h2 id="garageModModalTitle" class="font-brawl text-xl sm:text-2xl text-yellow-300 leading-none">SELEZIONA MOD</h2>
+        <p id="garageModModalSubtitle" class="text-[11px] text-slate-300 mt-1"></p>
+      </div>
+      <div id="garageItemList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto pr-0.5 flex-1 min-h-0"></div>
     </div>
   </div>
 
@@ -3028,6 +3054,14 @@
         assignKeybind(e.code); return;
       }
       if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      if (e.code === 'Escape') {
+        const gModal = document.getElementById('garageModModal');
+        if (gModal && !gModal.classList.contains('hidden')) {
+          e.preventDefault();
+          closeGarageModModal();
+          return;
+        }
+      }
       if (currentView === 'battle') {
         if (e.code === 'Escape' && battleState && !battleState.ended) {
           e.preventDefault();
@@ -3215,6 +3249,7 @@
         mountSettingsInto('settingsPageMount');
       }
       if (view !== 'lobby' && view !== 'garage') stopPreviewLoop();
+      if (currentView === 'garage' && view !== 'garage') closeGarageModModal();
       if (currentView === 'gacha' && view !== 'gacha') finishAllGachaSpins(true);
 
       listeningAction = null;
@@ -3332,53 +3367,75 @@
     // =========================================================================
     // 7. GARAGE, PACCHETTI, SFIDE & IMPOSTAZIONI
     // =========================================================================
+    const GARAGE_SLOT_META = {
+      leftArm:  { label: 'BRACCIO SX', title: '🔫 BRACCIO SX', subtitle: "Scegli la MOD da equipaggiare sul braccio sinistro.", itemSlot: 'arm' },
+      rightArm: { label: 'BRACCIO DX', title: '🔫 BRACCIO DX', subtitle: "Scegli la MOD da equipaggiare sul braccio destro.", itemSlot: 'arm' },
+      legs:     { label: 'GAMBE',      title: '👟 GAMBE',      subtitle: "Scegli la MOD per velocità e scatto.", itemSlot: 'legs' },
+      core:     { label: 'NUCLEO',     title: '🛡️ NUCLEO',     subtitle: "Scegli il modulo tattico sul petto.", itemSlot: 'core' },
+      override: { label: 'OVERRIDE',   title: '⚡ OVERRIDE',   subtitle: "Personalizza la mossa speciale del tuo Herobot.", itemSlot: 'override' }
+    };
+
+    function renderMiniStatBlocks(val, activeColor) {
+      const filled = clamp(Math.round(val), 1, 5);
+      let html = '<div class="flex items-center gap-0.5 w-full">';
+      for (let i = 1; i <= 5; i++) {
+        const bg = i <= filled ? activeColor : '#0f172a';
+        html += `<span class="flex-1 h-1.5 sm:h-2 rounded-[2px] border border-[#090d1a]" style="background:${bg};"></span>`;
+      }
+      html += '</div>';
+      return html;
+    }
+
     function selectChar(charId) {
       if (!state.unlockedChars.includes(charId)) { showToast('🔒 Completa la sfida corrispondente per sbloccare questo Herobot!'); return; }
       state.selectedChar = charId; saveState(); playSound('click'); renderGarage();
     }
-    function selectGarageSlot(slotKey) { selectedGarageSlot = slotKey; playSound('click'); renderGarage(); }
+
+    function openGarageModModal(slotKey) {
+      if (!GARAGE_SLOT_META[slotKey]) return;
+      selectedGarageSlot = slotKey;
+      playSound('click');
+      renderGarageModModal();
+      document.getElementById('garageModModal')?.classList.remove('hidden');
+    }
+
+    function closeGarageModModal() {
+      document.getElementById('garageModModal')?.classList.add('hidden');
+    }
+
+    function selectGarageSlot(slotKey) { openGarageModModal(slotKey); }
+
     function equipItem(slotKey, itemId) {
       if (slotKey === 'override') {
         const prog = getCharProgress(state.selectedChar);
         if (prog.level < MAX_CHAR_LEVEL) { showToast(`🔒 Porta questo Herobot al <b>Livello ${MAX_CHAR_LEVEL}</b> per sbloccare il Chip Override!`); playSound('lose'); return; }
-        if (itemId === null) { state.charOverrides[state.selectedChar] = null; saveState(); playSound('click'); renderGarage(); showToast('⚡ Ripristinata la Super Personale!'); return; }
+        if (itemId === null) { state.charOverrides[state.selectedChar] = null; saveState(); playSound('click'); closeGarageModModal(); renderGarage(); showToast('⚡ Ripristinata la Super Personale!'); return; }
         if ((state.inventory[itemId] || 0) <= 0) return;
-        state.charOverrides[state.selectedChar] = itemId; saveState(); playSound('click'); renderGarage(); return;
+        state.charOverrides[state.selectedChar] = itemId; saveState(); playSound('click'); closeGarageModModal(); renderGarage(); return;
       }
       const qty = state.inventory[itemId] || 0;
       if (qty <= 0) return;
       if (slotKey === 'leftArm' && state.loadout.rightArm === itemId && qty < 2) { showToast(`⚠️ Hai solo <b>x1 ${ITEMS[itemId].name}</b> ed è già sul Braccio DX!`); playSound('lose'); return; }
       if (slotKey === 'rightArm' && state.loadout.leftArm === itemId && qty < 2) { showToast(`⚠️ Hai solo <b>x1 ${ITEMS[itemId].name}</b> ed è già sul Braccio SX!`); playSound('lose'); return; }
-      state.loadout[slotKey] = itemId; saveState(); playSound('click'); renderGarage();
+      state.loadout[slotKey] = itemId; saveState(); playSound('click'); closeGarageModModal(); renderGarage();
     }
 
-    function renderGarage() {
+    function renderGarageModModal() {
       const activeChar = CHARACTERS[state.selectedChar] || CHARACTERS.brawler;
       const activeProg = getCharProgress(activeChar.id);
       const overrideUnlocked = activeProg.level >= MAX_CHAR_LEVEL;
-      document.getElementById('garageCharLevelBox').innerHTML = renderCharLevelHtml(activeChar.id);
-      document.getElementById('garageCharStats').innerHTML = renderCharStatsHtml(activeChar);
-      document.getElementById('garageCharList').innerHTML = Object.values(CHARACTERS).map(ch => {
-        const unlocked = state.unlockedChars.includes(ch.id);
-        const selected = state.selectedChar === ch.id;
-        const cp = getCharProgress(ch.id);
-        return `<button onclick="selectChar('${ch.id}')" class="brawl-btn p-1.5 text-center ${selected ? 'bg-yellow-500 ring-2 ring-white' : (unlocked ? 'bg-[#243056]' : 'bg-slate-800 opacity-60')}"><div class="w-5 h-5 rounded-full mx-auto mb-0.5 border border-[#090d1a]" style="background:${ch.color}"></div><div class="text-[10px] leading-tight">${ch.name.replace('Herobot ', '')}</div><div class="text-[9px] font-sans font-bold text-slate-200">${unlocked ? `Lv. ${cp.level}` : '🔒'}</div></button>`;
-      }).join('');
-
-      const slotDefs = [
-        { key: 'leftArm', label: 'GOM. SX', itemSlot: 'arm' },
-        { key: 'rightArm', label: 'GOM. DX', itemSlot: 'arm' },
-        { key: 'legs', label: 'GAMBE', itemSlot: 'legs' },
-        { key: 'core', label: 'NUCLEO', itemSlot: 'core' },
-        { key: 'override', label: overrideUnlocked ? 'OVERRIDE' : '🔒 OVERRIDE', itemSlot: 'override' }
-      ];
-      document.getElementById('garageSlotTabs').innerHTML = slotDefs.map(s => `<button onclick="selectGarageSlot('${s.key}')" class="brawl-btn py-1 px-1.5 text-[11px] ${selectedGarageSlot === s.key ? 'bg-sky-500 ring-2 ring-white' : (s.key === 'override' && !overrideUnlocked ? 'bg-slate-800 opacity-75' : 'bg-[#243056]')}">${s.label}</button>`).join('');
-
+      const meta = GARAGE_SLOT_META[selectedGarageSlot] || GARAGE_SLOT_META.leftArm;
+      const titleEl = document.getElementById('garageModModalTitle');
+      const subEl = document.getElementById('garageModModalSubtitle');
       const itemListEl = document.getElementById('garageItemList');
+      if (titleEl) titleEl.textContent = selectedGarageSlot === 'override' && !overrideUnlocked ? '🔒 OVERRIDE' : meta.title;
+      if (subEl) subEl.textContent = meta.subtitle;
+      if (!itemListEl) return;
+
       if (selectedGarageSlot === 'override') {
         const defaultSuperItem = ITEMS[activeChar.defaultSuper] || ITEMS.superlaser;
         if (!overrideUnlocked) {
-          itemListEl.innerHTML = `<div class="sm:col-span-2 bg-[#151c33] border-2 border-[#090d1a] rounded-2xl p-5 text-center space-y-3"><div class="text-4xl">🔒</div><div class="font-brawl text-2xl text-amber-300 leading-none">SLOT CHIP OVERRIDE BLOCCATO</div><p class="text-xs text-slate-300 max-w-md mx-auto">Porta <b>${activeChar.name}</b> al <b>Livello ${MAX_CHAR_LEVEL}</b> per sbloccare il Chip Override.</p><div class="max-w-xs mx-auto">${renderCharLevelHtml(activeChar.id)}</div></div>`;
+          itemListEl.innerHTML = `<div class="sm:col-span-2 bg-[#151c33] border-2 border-[#090d1a] rounded-2xl p-5 text-center space-y-3"><div class="text-4xl">🔒</div><div class="font-brawl text-2xl text-amber-300 leading-none">SLOT CHIP OVERRIDE BLOCCATO</div><p class="text-xs text-slate-300 max-w-md mx-auto">Porta <b>${activeChar.name}</b> al <b>Livello ${MAX_CHAR_LEVEL}</b> per sbloccare il Chip Override. Fino ad allora resta attiva la sua Super Personale (<b>${defaultSuperItem.icon} ${defaultSuperItem.name}</b>).</p><div class="max-w-xs mx-auto">${renderCharLevelHtml(activeChar.id)}</div></div>`;
         } else {
           const customEquipped = isCustomOverrideActive(activeChar.id) ? state.charOverrides[activeChar.id] : null;
           const ownedOverrides = Object.values(ITEMS).filter(it => it.slot === 'override' && (state.inventory[it.id] || 0) > 0);
@@ -3390,14 +3447,99 @@
           itemListEl.innerHTML = defaultCard + ownedCards;
         }
       } else {
-        const activeDef = slotDefs.find(s => s.key === selectedGarageSlot) || slotDefs[0];
-        const items = Object.values(ITEMS).filter(it => it.slot === activeDef.itemSlot && (state.inventory[it.id] || 0) > 0);
+        const items = Object.values(ITEMS).filter(it => it.slot === meta.itemSlot && (state.inventory[it.id] || 0) > 0);
         itemListEl.innerHTML = items.map(it => {
           const qty = state.inventory[it.id] || 0;
           const rar = RARITY_STYLES[it.rarity] || RARITY_STYLES.common;
           const isEquipped = state.loadout[selectedGarageSlot] === it.id;
-          return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-2xl p-3 flex flex-col justify-between gap-2"><div><div class="flex items-start justify-between gap-2"><div class="flex items-center gap-2"><span class="text-2xl">${it.icon}</span><div><div class="font-brawl text-lg text-white leading-none">${it.name}</div><span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-black ${rar.bg} ${rar.text}">${rar.label}</span></div></div><span class="px-2 py-0.5 rounded-lg bg-slate-800 text-xs font-black text-yellow-300">x${qty}</span></div><p class="text-xs text-slate-300 mt-2">${it.desc}</p></div>${isEquipped ? `<div class="w-full py-1 text-center rounded-xl bg-sky-500/25 border-2 border-sky-400 font-brawl text-xs text-sky-300">✅ EQUIPAGGIATO</div>` : `<button onclick="equipItem('${selectedGarageSlot}', '${it.id}')" class="brawl-btn w-full py-1 text-xs bg-emerald-500">EQUIPAGGIA</button>`}</div>`;
+          const usedOnOtherArm = (selectedGarageSlot === 'leftArm' && state.loadout.rightArm === it.id && qty < 2)
+            || (selectedGarageSlot === 'rightArm' && state.loadout.leftArm === it.id && qty < 2);
+          const actionHtml = isEquipped
+            ? `<div class="w-full py-1 text-center rounded-xl bg-sky-500/25 border-2 border-sky-400 font-brawl text-xs text-sky-300">✅ EQUIPAGGIATO</div>`
+            : `<button onclick="equipItem('${selectedGarageSlot}', '${it.id}')" class="brawl-btn w-full py-1 text-xs ${usedOnOtherArm ? 'bg-slate-600' : 'bg-emerald-500'}">${usedOnOtherArm ? (selectedGarageSlot === 'leftArm' ? 'IN USO SU BRACCIO DX' : 'IN USO SU BRACCIO SX') : 'EQUIPAGGIA'}</button>`;
+          return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-2xl p-3 flex flex-col justify-between gap-2" style="border-left: 4px solid ${rar.border};"><div><div class="flex items-start justify-between gap-2"><div class="flex items-center gap-2 min-w-0"><span class="text-2xl shrink-0">${it.icon}</span><div class="min-w-0"><div class="font-brawl text-base sm:text-lg text-white leading-none truncate">${it.name}</div><span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-black ${rar.bg} ${rar.text}">${rar.label}</span></div></div><span class="px-2 py-0.5 rounded-lg bg-slate-800 text-xs font-black text-yellow-300 shrink-0">x${qty}</span></div><p class="text-xs text-slate-300 mt-2">${it.desc}</p></div>${actionHtml}</div>`;
         }).join('');
+      }
+      itemListEl.scrollTop = 0;
+    }
+
+    function renderGarage() {
+      const activeChar = CHARACTERS[state.selectedChar] || CHARACTERS.brawler;
+      const activeProg = getCharProgress(activeChar.id);
+      const overrideUnlocked = activeProg.level >= MAX_CHAR_LEVEL;
+
+      // 1. Selezione Herobot (icona, nome, livello, vita, velocità)
+      document.getElementById('garageCharList').innerHTML = Object.values(CHARACTERS).map(ch => {
+        const unlocked = state.unlockedChars.includes(ch.id);
+        const selected = state.selectedChar === ch.id;
+        const cp = getCharProgress(ch.id);
+        const shortName = ch.name.replace('Herobot ', '').toUpperCase();
+        return `
+          <button onclick="selectChar('${ch.id}')" class="brawl-btn p-1.5 sm:p-2 text-left flex flex-col justify-between gap-1.5 min-w-0 ${selected ? 'bg-[#243056] ring-2 ring-white' : (unlocked ? 'bg-[#151c33]' : 'bg-slate-800/80 opacity-65')}">
+            <div class="flex items-center gap-1 sm:gap-1.5 min-w-0 w-full">
+              <div class="w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#0f172a]/85 border border-[#090d1a] flex items-center justify-center shrink-0 text-base sm:text-xl leading-none">
+                ${HEROBOT_HEAD_SVG[ch.id] || '🤖'}
+              </div>
+              <div class="min-w-0 flex-1 leading-tight">
+                <div class="font-brawl text-[10px] sm:text-xs ${selected ? 'text-yellow-300' : 'text-white'} truncate leading-none">${shortName}</div>
+                <div class="text-[8px] sm:text-[10px] font-sans font-black ${unlocked ? 'text-sky-300' : 'text-slate-400'} mt-0.5 leading-none whitespace-nowrap" style="text-shadow:none;">${unlocked ? `LIV. ${cp.level}` : '🔒 BLOCCATO'}</div>
+              </div>
+            </div>
+            <div class="w-full space-y-1 font-sans" style="text-shadow:none;">
+              <div>
+                <div class="text-[7.5px] sm:text-[9px] font-black text-emerald-300 leading-none mb-0.5">VITA</div>
+                ${renderMiniStatBlocks(ch.hpRating, '#22c55e')}
+              </div>
+              <div>
+                <div class="text-[7.5px] sm:text-[9px] font-black text-sky-300 leading-none mb-0.5">VELOCITÀ</div>
+                ${renderMiniStatBlocks(ch.speedRating, '#38bdf8')}
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      // 2. Blocchetto stato avanzamento livello
+      document.getElementById('garageCharLevelBox').innerHTML = renderCharLevelHtml(activeChar.id);
+
+      // 3. Pulsanti MOD nelle due corsie laterali
+      const laneSlots = [
+        { key: 'leftArm', label: 'BRACCIO SX', item: ITEMS[state.loadout.leftArm] || ITEMS.blaster },
+        { key: 'legs',    label: 'GAMBE',      item: ITEMS[state.loadout.legs] || ITEMS.dash },
+        { key: 'rightArm', label: 'BRACCIO DX', item: ITEMS[state.loadout.rightArm] || ITEMS.blaster },
+        { key: 'core',    label: 'NUCLEO',     item: ITEMS[state.loadout.core] || ITEMS.shield }
+      ];
+      laneSlots.forEach(s => {
+        const btn = document.getElementById(`garageBtn-${s.key}`);
+        if (!btn) return;
+        btn.innerHTML = `
+          <span class="text-base sm:text-xl leading-none">${s.item.icon}</span>
+          <span class="text-[8.5px] sm:text-[10.5px] text-white leading-none whitespace-nowrap mt-0.5">${s.label}</span>
+          <span class="font-sans text-[7.5px] sm:text-[9px] font-extrabold text-sky-300 leading-tight truncate w-full px-0.5" style="text-shadow:none;">${s.item.name}</span>
+        `;
+      });
+
+      // 4. Pulsante Override sotto tutto
+      const ovBtn = document.getElementById('garageBtn-override');
+      if (ovBtn) {
+        const effOv = ITEMS[getEffectiveOverride(activeChar.id)] || ITEMS.superlaser;
+        const isCustomOv = isCustomOverrideActive(activeChar.id);
+        ovBtn.className = `brawl-btn w-full py-2 px-3 flex items-center justify-between gap-2 text-left ${overrideUnlocked ? 'bg-[#151c33] ring-1 ring-amber-400/70' : 'bg-slate-800/85 opacity-85'}`;
+        ovBtn.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-lg sm:text-xl leading-none shrink-0">${overrideUnlocked ? effOv.icon : '🔒'}</span>
+            <div class="min-w-0 leading-tight">
+              <div class="font-brawl text-xs sm:text-sm ${overrideUnlocked ? 'text-amber-300' : 'text-slate-200'} leading-none">${overrideUnlocked ? 'OVERRIDE' : '🔒 OVERRIDE'}</div>
+              <div class="font-sans text-[10px] sm:text-xs font-extrabold text-slate-300 truncate mt-0.5" style="text-shadow:none;">${effOv.name}${overrideUnlocked ? (isCustomOv ? ' • Chip attivo' : ' • Super personale') : ` • Sblocca al Liv. ${MAX_CHAR_LEVEL}`}</div>
+            </div>
+          </div>
+          <span class="shrink-0 px-2 py-0.5 rounded-lg bg-[#243056] border border-[#090d1a] font-sans text-[9px] sm:text-[10px] font-black text-yellow-300" style="text-shadow:none;">${overrideUnlocked ? 'CAMBIA ▾' : 'DETTAGLI'}</span>
+        `;
+      }
+
+      const gModal = document.getElementById('garageModModal');
+      if (gModal && !gModal.classList.contains('hidden')) {
+        renderGarageModModal();
       }
 
       mount3DRenderer('garage3dHost');
