@@ -668,12 +668,75 @@
       font-family: 'Lilita One', 'Bangers', cursive;
       font-size: 12px;
       line-height: 1;
-      color: #fb7185;
+      color: #fde047;
       text-shadow: 0 1.5px 0 #090d1a, 1px 0 0 #090d1a, -1px 0 0 #090d1a, 0 -1px 0 #090d1a;
     }
 
-    .battle-roster-slot.is-dead .roster-dead-mark {
+    .battle-roster-slot.is-dead.has-respawn .roster-dead-mark {
       display: flex;
+    }
+
+    /* Minimappa tattica in alto a sinistra (mostra solo Herobot che sparano) */
+    #battleMinimap {
+      width: 50px;
+      height: 84px;
+      border-radius: 10px;
+      border: 2px solid #090d1a;
+      background: rgba(15, 23, 42, 0.88);
+      box-shadow: 0 3px 0 #090d1a;
+      overflow: hidden;
+    }
+
+    @media (min-width: 640px) {
+      #battleMinimap {
+        width: 66px;
+        height: 110px;
+        border-radius: 12px;
+      }
+    }
+
+    .minimap-hero-marker {
+      position: absolute;
+      width: 17px;
+      height: 17px;
+      border-radius: 9999px;
+      border: 1.5px solid #090d1a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.55);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+      will-change: left, top, opacity, transform;
+      z-index: 3;
+    }
+
+    @media (min-width: 640px) {
+      .minimap-hero-marker {
+        width: 21px;
+        height: 21px;
+        border-width: 2px;
+      }
+    }
+
+    .minimap-hero-marker.is-firing {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .minimap-hero-marker .minimap-hero-icon {
+      font-size: 9px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @media (min-width: 640px) {
+      .minimap-hero-marker .minimap-hero-icon {
+        font-size: 11px;
+      }
     }
 
     #mobileLayoutEditor {
@@ -906,14 +969,18 @@
 
     <!-- ===================== VISTA BATTAGLIA FULL 3D ===================== -->
     <section id="view-battle" class="hidden relative w-full h-full flex items-center justify-center p-1.5 sm:p-2 overflow-hidden">
-      <button onclick="openBattlePauseModal()" class="fixed top-3 right-3 z-40 brawl-btn px-2 py-1 text-xs bg-slate-700">
-        ⚙️ IMPOSTAZIONI
+      <button onclick="openBattlePauseModal()" class="fixed top-2.5 right-2.5 sm:top-3 sm:right-3 z-40 brawl-btn w-9 h-9 flex items-center justify-center text-base leading-none bg-slate-700" title="Impostazioni" aria-label="Impostazioni">
+        ⚙️
       </button>
 
       <div id="arenaViewportFrame" class="arena-viewport-frame">
         <div id="arena3dHost"></div>
         <canvas id="arenaHudCanvas" width="480" height="800"></canvas>
-        <div id="battleRosterBanner" class="hidden absolute top-2 left-2 sm:left-1/2 sm:-translate-x-1/2 z-20 pointer-events-none flex items-center gap-1.5 bg-[#0f172a]/90 border-2 border-[#090d1a] rounded-xl px-1.5 py-1 shadow-[0_3px_0_#090d1a]"></div>
+        <div id="battleMinimap" class="hidden absolute top-2 left-2 z-20 pointer-events-none">
+          <canvas id="battleMinimapBg" width="66" height="110" class="block w-full h-full"></canvas>
+          <div id="battleMinimapIcons" class="absolute inset-0"></div>
+        </div>
+        <div id="battleRosterBanner" class="hidden absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex items-center gap-1.5 bg-[#0f172a]/90 border-2 border-[#090d1a] rounded-xl px-1.5 py-1 shadow-[0_3px_0_#090d1a]"></div>
         <div id="mobileControlsOverlay" class="hidden absolute inset-0 z-20 pointer-events-none overflow-hidden rounded-[14px] touch-zone"></div>
 
         <div id="countdownOverlay" class="hidden absolute inset-0 z-30 flex items-center justify-center bg-black/45 pointer-events-none">
@@ -1218,7 +1285,7 @@
             ⚔️ ELIMINAZIONE<br><span class="text-[9px] font-sans font-bold opacity-95">Elimina gli avversari</span>
           </button>
           <button onclick="setGameType('ctf')" id="gtype-ctf" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33]">
-            🚩 CATTURA LA BANDIERA<br><span class="text-[9px] font-sans font-bold opacity-95">2 min o 10 bandiere</span>
+            🚩 CATTURA LA BANDIERA<br><span class="text-[9px] font-sans font-bold opacity-95">2 min o 5 bandiere</span>
           </button>
         </div>
       </div>
@@ -4215,6 +4282,7 @@
         aimYaw: initYaw,
         firingL: false,
         firingR: false,
+        minimapFireTimer: 0,
         hp: maxHp, maxHp,
         baseSpeed: ch.speed * (ITEMS[loadout.legs]?.speedBonus || 1) * (team === 'red' ? diff.speedMult : 1),
         dmgMult: ch.dmgMult * (team === 'red' ? diff.dmgMult : 1),
@@ -4294,7 +4362,7 @@
 
       const ctfObj = isCtf ? {
         scores: { blue: 0, red: 0 },
-        targetScore: 10,
+        targetScore: 5,
         timeLeft: 120,
         goldenFlag: false,
         bases: {
@@ -4327,6 +4395,7 @@
       }
 
       setupBattleRosterBanner(fighters);
+      setupBattleMinimap(fighters);
       document.getElementById('matchEndOverlay').classList.add('hidden');
       document.getElementById('countdownOverlay').classList.remove('hidden');
       requestAnimationFrame(() => {
@@ -4417,7 +4486,7 @@
         const teamStyle = f.isPlayer
           ? 'bg-sky-500/45 border-yellow-300 ring-1 ring-yellow-300/70'
           : (f.team === 'blue' ? 'bg-sky-600/35 border-sky-400' : 'bg-rose-600/35 border-rose-400');
-        return `<div id="roster-${f.id}" class="battle-roster-slot ${teamStyle}" title="${f.name}"><span class="roster-icon">${HEROBOT_HEAD_SVG[f.charId] || '🤖'}</span><span id="roster-dead-${f.id}" class="roster-dead-mark">✕</span></div>`;
+        return `<div id="roster-${f.id}" class="battle-roster-slot ${teamStyle}" title="${f.name}"><span class="roster-icon">${HEROBOT_HEAD_SVG[f.charId] || '🤖'}</span><span id="roster-dead-${f.id}" class="roster-dead-mark"></span></div>`;
       };
       banner.innerHTML = `
         <div class="flex items-center gap-1">${blueTeam.map(renderSlot).join('')}</div>
@@ -4433,14 +4502,91 @@
       for (const f of bs.fighters) {
         const isDead = f.hp <= 0;
         const respSec = isDead && bs.ctf && f.respawnTimer > 0 ? Math.ceil(f.respawnTimer) : 0;
+        const hasRespawn = respSec > 0;
         const key = isDead ? `dead_${respSec}` : 'alive';
         if (f._rosterKey === key) continue;
         f._rosterKey = key;
         const slotEl = document.getElementById(`roster-${f.id}`);
-        if (slotEl) slotEl.classList.toggle('is-dead', isDead);
+        if (slotEl) {
+          slotEl.classList.toggle('is-dead', isDead);
+          slotEl.classList.toggle('has-respawn', hasRespawn);
+        }
         const markEl = document.getElementById(`roster-dead-${f.id}`);
-        if (markEl && isDead) {
-          markEl.textContent = respSec > 0 ? `${respSec}s` : '✕';
+        if (markEl) {
+          markEl.textContent = hasRespawn ? `${respSec}s` : '';
+        }
+      }
+    }
+
+    function setupBattleMinimap(fighters) {
+      const box = document.getElementById('battleMinimap');
+      const bgCanvas = document.getElementById('battleMinimapBg');
+      const iconsLayer = document.getElementById('battleMinimapIcons');
+      if (!box || !bgCanvas || !iconsLayer) return;
+
+      const ctx = bgCanvas.getContext('2d');
+      const w = bgCanvas.width, h = bgCanvas.height;
+      const sx = w / ARENA_W, sy = h / ARENA_H;
+      ctx.clearRect(0, 0, w, h);
+
+      // Sfondo arena
+      ctx.fillStyle = '#131d36';
+      ctx.fillRect(0, 0, w, h);
+
+      // Linea metà campo
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, h / 2);
+      ctx.lineTo(w, h / 2);
+      ctx.stroke();
+
+      // Cespugli blu
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.42)';
+      for (const b of ARENA_BUSHES) {
+        ctx.fillRect(b.x * sx, b.y * sy, Math.max(2, b.w * sx), Math.max(2, b.h * sy));
+      }
+
+      // Muri / casse
+      ctx.fillStyle = '#475569';
+      ctx.strokeStyle = '#090d1a';
+      ctx.lineWidth = 0.8;
+      for (const wall of ARENA_WALLS) {
+        const wx = wall.x * sx, wy = wall.y * sy;
+        const ww = Math.max(2, wall.w * sx), wh = Math.max(2, wall.h * sy);
+        ctx.fillRect(wx, wy, ww, wh);
+        ctx.strokeRect(wx, wy, ww, wh);
+      }
+
+      // Crea un marker DOM per ciascun Herobot (visibile solo quando spara)
+      iconsLayer.innerHTML = fighters.map(f => {
+        const ringStyle = f.isPlayer
+          ? 'background:rgba(14,165,233,0.92); border-color:#fde047; box-shadow:0 0 6px rgba(253,224,71,0.9);'
+          : (f.team === 'blue'
+              ? 'background:rgba(14,165,233,0.9); border-color:#7dd3fc; box-shadow:0 0 5px rgba(56,189,248,0.85);'
+              : 'background:rgba(225,29,72,0.9); border-color:#fda4af; box-shadow:0 0 5px rgba(244,63,94,0.9);');
+        return `<div id="minimap-f-${f.id}" class="minimap-hero-marker" style="${ringStyle}"><span class="minimap-hero-icon">${HEROBOT_HEAD_SVG[f.charId] || '🤖'}</span></div>`;
+      }).join('');
+
+      fighters.forEach(f => { f._minimapVisible = false; });
+      box.classList.remove('hidden');
+    }
+
+    function updateBattleMinimap(bs) {
+      if (!bs || !bs.fighters) return;
+      for (const f of bs.fighters) {
+        const el = document.getElementById(`minimap-f-${f.id}`);
+        if (!el) continue;
+        const show = f.hp > 0 && f.minimapFireTimer > 0;
+        if (show) {
+          const px = clamp((f.x / ARENA_W) * 100, 12, 88);
+          const py = clamp((f.y / ARENA_H) * 100, 8, 92);
+          el.style.left = `${px.toFixed(1)}%`;
+          el.style.top = `${py.toFixed(1)}%`;
+        }
+        if (f._minimapVisible !== show) {
+          f._minimapVisible = show;
+          el.classList.toggle('is-firing', show);
         }
       }
     }
@@ -4449,6 +4595,7 @@
       stopBattleLoop();
       clearArena3DDynamic();
       document.getElementById('battleRosterBanner')?.classList.add('hidden');
+      document.getElementById('battleMinimap')?.classList.add('hidden');
       switchView('lobby');
     }
 
@@ -4600,6 +4747,7 @@
     function fireArm(f, slotKey) {
       if (f.cd[slotKey] > 0 || f.hp <= 0) return;
       revealFighterInBush(f);
+      f.minimapFireTimer = 0.65;
       const item = ITEMS[f.loadout[slotKey]] || ITEMS.blaster;
       f.cd[slotKey] = item.cooldown * (f.overclockTimer > 0 ? 0.5 : 1) * (f.team === 'red' ? battleState.diff.fireDelay : 1);
 
@@ -4718,7 +4866,10 @@
     function activateOverride(f) {
       if (f.overrideCharge < 100 || f.hp <= 0) return;
       const item = ITEMS[f.loadout.override] || ITEMS.superlaser;
-      if (item.type !== 'overclock') revealFighterInBush(f);
+      if (item.type !== 'overclock') {
+        revealFighterInBush(f);
+        f.minimapFireTimer = 0.85;
+      }
       f.overrideCharge = 0;
       playSound('super');
       battleState.shake = Math.max(battleState.shake, 0.85);
@@ -4792,6 +4943,7 @@
       spawnFloatingText(target.x, target.y - 28, `-${amount}`, target.team === 'red' ? '#fde047' : '#fb7185', 16);
 
       if (target.hp <= 0) {
+        target.minimapFireTimer = 0;
         if (target.anim3d) target.anim3d.root.visible = false;
         spawnExplosion(target.x, target.y, target.color);
         if (battleState?.ctf) {
@@ -5218,6 +5370,7 @@
           f.hitFlash = Math.max(0, f.hitFlash - dt);
           f.bushRevealTimer = Math.max(0, f.bushRevealTimer - dt);
           f.bushHealFxTimer = Math.max(0, f.bushHealFxTimer - dt);
+          f.minimapFireTimer = Math.max(0, (f.minimapFireTimer || 0) - dt);
 
           const prevX = f.x, prevY = f.y;
 
@@ -5626,8 +5779,9 @@
         arenaCamera.lookAt(bs.cam3x * 0.92, 0.5, bs.cam3z - 18.0);
       }
 
-      // Aggiorna banner Herobot in partita (oscura chi è eliminato)
+      // Aggiorna banner Herobot e minimappa (solo chi sta sparando)
       updateBattleRosterBanner(bs);
+      updateBattleMinimap(bs);
 
       // Aggiorna cooldown pulsanti Mobile Touch
       if (state.controlMode === 'mobile') {
@@ -5686,6 +5840,7 @@
     function endMatch(victory) {
       battleState.ended = true;
       updateBattleRosterBanner(battleState);
+      updateBattleMinimap(battleState);
       const modeMult = battleState.mode === '3v3' ? 1.25 : 1.0;
       const reward = victory ? Math.round(battleState.diff.reward * modeMult) : Math.round(battleState.diff.reward * 0.25);
       const xpRes = addCharXp(battleState.player.charId, Math.round((victory ? 60 : 25) * modeMult));
@@ -5895,7 +6050,7 @@
         ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
         ctx.strokeStyle = bs.ctf.goldenFlag ? '#facc15' : '#090d1a';
         ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.roundRect(VIEW_W / 2 - 150, 56, 300, 34, 11); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(VIEW_W / 2 - 138, 56, 276, 34, 11); ctx.fill(); ctx.stroke();
 
         ctx.font = '900 14px Nunito, sans-serif';
         ctx.textAlign = 'center';
@@ -5903,11 +6058,11 @@
           ? '⚡ GOLDEN FLAG'
           : `${Math.floor(bs.ctf.timeLeft / 60)}:${String(Math.ceil(bs.ctf.timeLeft % 60)).padStart(2, '0')}`;
         ctx.fillStyle = '#38bdf8';
-        ctx.fillText(`🚩 ${bs.ctf.scores.blue}/${bs.ctf.targetScore}`, VIEW_W / 2 - 92, 78);
+        ctx.fillText(`🚩 ${bs.ctf.scores.blue}/${bs.ctf.targetScore}`, VIEW_W / 2 - 86, 78);
         ctx.fillStyle = bs.ctf.goldenFlag ? '#fde047' : '#ffffff';
         ctx.fillText(timeStr, VIEW_W / 2, 78);
         ctx.fillStyle = '#fb7185';
-        ctx.fillText(`${bs.ctf.scores.red}/${bs.ctf.targetScore} 🚩`, VIEW_W / 2 + 92, 78);
+        ctx.fillText(`${bs.ctf.scores.red}/${bs.ctf.targetScore} 🚩`, VIEW_W / 2 + 86, 78);
         ctx.restore();
       }
 
