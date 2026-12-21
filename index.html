@@ -682,9 +682,13 @@
       height: 84px;
       border-radius: 10px;
       border: 2px solid #090d1a;
-      background: rgba(15, 23, 42, 0.88);
+      background: transparent;
       box-shadow: 0 3px 0 #090d1a;
       overflow: hidden;
+    }
+
+    #battleMinimapBg {
+      opacity: 0.65;
     }
 
     @media (min-width: 640px) {
@@ -697,10 +701,10 @@
 
     .minimap-hero-marker {
       position: absolute;
-      width: 17px;
-      height: 17px;
+      width: 9px;
+      height: 9px;
       border-radius: 9999px;
-      border: 1.5px solid #090d1a;
+      border: 1px solid #090d1a;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -714,9 +718,9 @@
 
     @media (min-width: 640px) {
       .minimap-hero-marker {
-        width: 21px;
-        height: 21px;
-        border-width: 2px;
+        width: 11px;
+        height: 11px;
+        border-width: 1px;
       }
     }
 
@@ -726,7 +730,7 @@
     }
 
     .minimap-hero-marker .minimap-hero-icon {
-      font-size: 9px;
+      font-size: 4.5px;
       line-height: 1;
       display: flex;
       align-items: center;
@@ -735,7 +739,7 @@
 
     @media (min-width: 640px) {
       .minimap-hero-marker .minimap-hero-icon {
-        font-size: 11px;
+        font-size: 5.5px;
       }
     }
 
@@ -4169,19 +4173,41 @@
       { x: 284, y: 880, w: 84, h: 84 }, { x: 592, y: 880, w: 84, h: 84 }
     ];
 
-    // Caricamento opzionale pavimento.png dalla cartella assets/ (con fallback procedurale HD)
+    // Caricamento opzionale pavimento.png dalla cartella assets/ (ricampionato 512x512 POT per evitare texture nere in WebGL/Safari)
     function tryLoadExternalArenaFloor() {
       const img = new Image();
       img.onload = () => {
         if (!arenaFloorMat || typeof THREE === 'undefined') return;
-        const tex = new THREE.Texture(img);
-        tex.encoding = THREE.sRGBEncoding;
-        tex.wrapS = THREE.RepeatWrapping;
-        tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(12, 20);
-        tex.needsUpdate = true;
-        arenaFloorMat.map = tex;
-        arenaFloorMat.needsUpdate = true;
+        if (!img.naturalWidth || !img.naturalHeight) return;
+        try {
+          const tile = document.createElement('canvas');
+          tile.width = 512;
+          tile.height = 512;
+          const tctx = tile.getContext('2d');
+          if (!tctx) return;
+          tctx.fillStyle = '#738294';
+          tctx.fillRect(0, 0, 512, 512);
+          tctx.drawImage(img, 0, 0, 512, 512);
+
+          // Verifica che il canvas non sia bloccato (tainted) o completamente nero
+          const sample = tctx.getImageData(256, 256, 1, 1).data;
+          if (sample[3] === 0) return;
+
+          const tex = new THREE.CanvasTexture(tile);
+          tex.encoding = THREE.sRGBEncoding;
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(12, 20);
+          tex.minFilter = THREE.LinearMipmapLinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          tex.needsUpdate = true;
+          arenaFloorMat.color.setHex(0xffffff);
+          arenaFloorMat.map = tex;
+          arenaFloorMat.needsUpdate = true;
+        } catch (err) {
+          // In caso di errore (es. apertura da file:// locale), mantiene la texture procedurale HD
+          console.warn('Fallback pavimento procedurale:', err);
+        }
       };
       img.src = 'assets/pavimento.png';
     }
@@ -4534,7 +4560,7 @@
       ctx.fillRect(0, 0, w, h);
 
       // Linea metà campo
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, h / 2);
@@ -4542,15 +4568,15 @@
       ctx.stroke();
 
       // Cespugli blu
-      ctx.fillStyle = 'rgba(14, 165, 233, 0.42)';
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.72)';
       for (const b of ARENA_BUSHES) {
         ctx.fillRect(b.x * sx, b.y * sy, Math.max(2, b.w * sx), Math.max(2, b.h * sy));
       }
 
       // Muri / casse
-      ctx.fillStyle = '#475569';
+      ctx.fillStyle = '#64748b';
       ctx.strokeStyle = '#090d1a';
-      ctx.lineWidth = 0.8;
+      ctx.lineWidth = 0.9;
       for (const wall of ARENA_WALLS) {
         const wx = wall.x * sx, wy = wall.y * sy;
         const ww = Math.max(2, wall.w * sx), wh = Math.max(2, wall.h * sy);
@@ -4558,13 +4584,13 @@
         ctx.strokeRect(wx, wy, ww, wh);
       }
 
-      // Crea un marker DOM per ciascun Herobot (visibile solo quando spara)
+      // Crea un marker DOM per ciascun Herobot (visibile solo quando spara, al 100% di opacità)
       iconsLayer.innerHTML = fighters.map(f => {
         const ringStyle = f.isPlayer
-          ? 'background:rgba(14,165,233,0.92); border-color:#fde047; box-shadow:0 0 6px rgba(253,224,71,0.9);'
+          ? 'background:#0ea5e9; border-color:#fde047; box-shadow:0 0 4px #fde047;'
           : (f.team === 'blue'
-              ? 'background:rgba(14,165,233,0.9); border-color:#7dd3fc; box-shadow:0 0 5px rgba(56,189,248,0.85);'
-              : 'background:rgba(225,29,72,0.9); border-color:#fda4af; box-shadow:0 0 5px rgba(244,63,94,0.9);');
+              ? 'background:#0ea5e9; border-color:#7dd3fc; box-shadow:0 0 3px #38bdf8;'
+              : 'background:#e11d48; border-color:#fda4af; box-shadow:0 0 3px #f43f5e;');
         return `<div id="minimap-f-${f.id}" class="minimap-hero-marker" style="${ringStyle}"><span class="minimap-hero-icon">${HEROBOT_HEAD_SVG[f.charId] || '🤖'}</span></div>`;
       }).join('');
 
@@ -4579,8 +4605,8 @@
         if (!el) continue;
         const show = f.hp > 0 && f.minimapFireTimer > 0;
         if (show) {
-          const px = clamp((f.x / ARENA_W) * 100, 12, 88);
-          const py = clamp((f.y / ARENA_H) * 100, 8, 92);
+          const px = clamp((f.x / ARENA_W) * 100, 9, 91);
+          const py = clamp((f.y / ARENA_H) * 100, 6, 94);
           el.style.left = `${px.toFixed(1)}%`;
           el.style.top = `${py.toFixed(1)}%`;
         }
@@ -6033,9 +6059,13 @@
         }
       };
 
-      for (const f of bs.fighters) {
-        if (f.team === 'red' && f.hp > 0 && !isFighterHiddenFrom(f, 'blue')) {
-          drawArrow(f.x, f.y, '#f43f5e', null);
+      // Temporaneamente disabilitate le frecce che indicano i nemici fuori schermo
+      const showEnemyOffscreenArrows = false;
+      if (showEnemyOffscreenArrows) {
+        for (const f of bs.fighters) {
+          if (f.team === 'red' && f.hp > 0 && !isFighterHiddenFrom(f, 'blue')) {
+            drawArrow(f.x, f.y, '#f43f5e', null);
+          }
         }
       }
       if (bs.ctf) {
