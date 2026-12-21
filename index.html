@@ -2154,14 +2154,21 @@
       sharedRenderer.domElement.style.height = '100%';
       sharedRenderer.domElement.style.display = 'block';
 
-      const gData = new Uint8Array([92, 98, 118, 255, 185, 192, 205, 255, 255, 255, 255, 255]);
-      TOON_GRADIENT = new THREE.DataTexture(gData, 3, 1, THREE.RGBAFormat);
+      // 4-band crisp cel-shading gradient (balanced for sRGB->Linear faithful colors)
+      const gData = new Uint8Array([
+        96, 102, 122, 255,
+        172, 178, 192, 255,
+        238, 240, 246, 255,
+        255, 255, 255, 255
+      ]);
+      TOON_GRADIENT = new THREE.DataTexture(gData, 4, 1, THREE.RGBAFormat);
       TOON_GRADIENT.minFilter = THREE.NearestFilter;
       TOON_GRADIENT.magFilter = THREE.NearestFilter;
       TOON_GRADIENT.generateMipmaps = false;
       TOON_GRADIENT.needsUpdate = true;
 
-      OUTLINE_MAT = new THREE.MeshBasicMaterial({ color: 0x141824, side: THREE.BackSide });
+      OUTLINE_MAT = new THREE.MeshBasicMaterial({ color: 0x10131c, side: THREE.BackSide });
+      window.HIT_FLASH_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
       SHARED_GEO = {
         projSphere: new THREE.SphereGeometry(1, 8, 8),
@@ -2172,52 +2179,111 @@
         laserCyl: new THREE.CylinderGeometry(1, 1, 1, 8)
       };
 
-      // Procedural Textures (256x256, cached once)
+      // Procedural Textures (256x256, cached once — calibrated to reference art palettes)
       PROC_TEX.metalPanel = makeCanvasTex((ctx, w, h) => {
-        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(10, 10, w - 20, 26);
-        ctx.strokeStyle = 'rgba(20,24,36,0.45)'; ctx.lineWidth = 8;
-        ctx.strokeRect(6, 6, w - 12, h - 12);
-        ctx.beginPath(); ctx.moveTo(0, h * 0.5); ctx.lineTo(w, h * 0.5); ctx.stroke();
-        ctx.fillStyle = 'rgba(20,24,36,0.55)';
-        [[26, 26], [w - 26, 26], [26, h - 26], [w - 26, h - 26]].forEach(([x, y]) => {
-          ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.75, '#f2f4f8');
+        g.addColorStop(1, '#dde3ec');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(255,255,255,0.42)'; ctx.fillRect(14, 14, w - 28, 24);
+        ctx.strokeStyle = 'rgba(18,24,36,0.28)'; ctx.lineWidth = 6;
+        ctx.strokeRect(8, 8, w - 16, h - 16);
+        ctx.strokeStyle = 'rgba(18,24,36,0.22)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(14, h * 0.54); ctx.lineTo(w - 14, h * 0.54); ctx.stroke();
+        ctx.fillStyle = 'rgba(24,32,48,0.38)';
+        [[28, 28], [w - 28, 28], [28, h - 28], [w - 28, h - 28]].forEach(([x, y]) => {
+          ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2); ctx.fill();
         });
       });
 
-      PROC_TEX.tankSalopette = makeCanvasTex((ctx, w, h) => {
-        ctx.fillStyle = '#4c5b6e'; ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#5e6f85'; ctx.fillRect(16, 16, w - 32, h * 0.42);
-        ctx.strokeStyle = '#1b2330'; ctx.lineWidth = 10;
+      PROC_TEX.tankIvory = makeCanvasTex((ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, '#fbf3df');
+        g.addColorStop(0.55, '#f1e3c8');
+        g.addColorStop(1, '#dac8a7');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(255,253,245,0.55)'; ctx.fillRect(16, 14, w - 32, 32);
+        ctx.strokeStyle = '#332d28'; ctx.lineWidth = 6;
         ctx.strokeRect(8, 8, w - 16, h - 16);
+        ctx.strokeStyle = 'rgba(54,46,38,0.42)'; ctx.lineWidth = 4;
         ctx.beginPath(); ctx.moveTo(12, h * 0.52); ctx.lineTo(w - 12, h * 0.52); ctx.stroke();
-        ctx.fillStyle = '#253040';
+        ctx.beginPath(); ctx.moveTo(w * 0.5, 12); ctx.lineTo(w * 0.5, h - 12); ctx.stroke();
+        ctx.fillStyle = '#47433f';
+        [[30, 30], [w - 30, 30], [30, h - 30], [w - 30, h - 30]].forEach(([x, y]) => {
+          ctx.beginPath(); ctx.arc(x, y, 7.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#201e1c'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(x - 5, y - 3); ctx.lineTo(x + 5, y + 3); ctx.stroke();
+        });
+      });
+
+      PROC_TEX.tankBronze = makeCanvasTex((ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, '#b08b74');
+        g.addColorStop(0.45, '#9b7862');
+        g.addColorStop(1, '#785a47');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(242,216,196,0.22)'; ctx.fillRect(18, 16, w - 36, 30);
+        ctx.strokeStyle = 'rgba(38,24,18,0.48)'; ctx.lineWidth = 6;
+        ctx.strokeRect(8, 8, w - 16, h - 16);
+        ctx.strokeStyle = 'rgba(38,24,18,0.34)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(w * 0.5, 10); ctx.lineTo(w * 0.5, h - 10); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(10, h * 0.58); ctx.lineTo(w - 10, h * 0.58); ctx.stroke();
+      });
+
+      PROC_TEX.tankSalopette = makeCanvasTex((ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, '#727f91');
+        g.addColorStop(0.5, '#5e6a7b');
+        g.addColorStop(1, '#475161');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(205,220,240,0.18)'; ctx.fillRect(16, 14, w - 32, 34);
+        ctx.strokeStyle = '#1d2430'; ctx.lineWidth = 7;
+        ctx.strokeRect(8, 8, w - 16, h - 16);
+        ctx.strokeStyle = 'rgba(24,30,42,0.52)'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(12, h * 0.54); ctx.lineTo(w - 12, h * 0.54); ctx.stroke();
+        ctx.fillStyle = '#2a3342';
         [[28, 28], [w - 28, 28], [28, h - 28], [w - 28, h - 28]].forEach(([x, y]) => {
-          ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
         });
       });
 
       PROC_TEX.baseVest = makeCanvasTex((ctx, w, h) => {
-        ctx.fillStyle = '#dc2626'; ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#ef4444'; ctx.fillRect(14, 14, w - 28, 56);
-        ctx.strokeStyle = '#450a0a'; ctx.lineWidth = 8;
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, '#e34842');
+        g.addColorStop(0.55, '#cc332e');
+        g.addColorStop(1, '#9e2320');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(255,205,196,0.22)'; ctx.fillRect(14, 14, w - 28, 34);
+        ctx.strokeStyle = '#471010'; ctx.lineWidth = 7;
         ctx.strokeRect(6, 6, w - 12, h - 12);
-        ctx.setLineDash([12, 8]);
-        ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 4;
-        ctx.strokeRect(22, 22, w - 44, h - 44);
+        ctx.strokeStyle = 'rgba(65,15,15,0.45)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(12, h * 0.62); ctx.lineTo(w - 12, h * 0.62); ctx.stroke();
+        ctx.setLineDash([10, 8]);
+        ctx.strokeStyle = 'rgba(255,220,210,0.26)'; ctx.lineWidth = 3;
+        ctx.strokeRect(20, 20, w - 40, h - 40);
       });
 
       PROC_TEX.baseKhaki = makeCanvasTex((ctx, w, h) => {
-        ctx.fillStyle = '#cbb082'; ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#dcc59a'; ctx.fillRect(16, 16, w - 32, 60);
-        ctx.strokeStyle = '#4a3a22'; ctx.lineWidth = 8;
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, '#dfc08d');
+        g.addColorStop(0.55, '#ccab76');
+        g.addColorStop(1, '#ab8a56');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(255,244,218,0.25)'; ctx.fillRect(16, 14, w - 32, 34);
+        ctx.strokeStyle = '#4a3820'; ctx.lineWidth = 7;
         ctx.strokeRect(6, 6, w - 12, h - 12);
-        ctx.beginPath(); ctx.moveTo(0, h * 0.65); ctx.lineTo(w, h * 0.65); ctx.stroke();
+        ctx.strokeStyle = 'rgba(74,56,32,0.48)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(10, h * 0.62); ctx.lineTo(w - 10, h * 0.62); ctx.stroke();
       });
 
       PROC_TEX.speedsterHex = makeCanvasTex((ctx, w, h) => {
-        ctx.fillStyle = '#252b35'; ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = '#3b4454'; ctx.lineWidth = 4;
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, '#4a4e58');
+        g.addColorStop(0.5, '#3a3d46');
+        g.addColorStop(1, '#282b33');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(22,25,33,0.58)'; ctx.lineWidth = 3;
         const r = 24;
         for (let y = 0; y < h + r; y += r * 1.5) {
           for (let x = 0; x < w + r; x += r * 1.73) {
@@ -2232,17 +2298,32 @@
             ctx.closePath(); ctx.stroke();
           }
         }
+        ctx.strokeStyle = 'rgba(130,145,170,0.22)'; ctx.lineWidth = 4;
+        ctx.strokeRect(10, 10, w - 20, h - 20);
+      });
+
+      PROC_TEX.pomelloMetal = makeCanvasTex((ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, '#8d97a6');
+        g.addColorStop(0.35, '#687180');
+        g.addColorStop(0.75, '#4c5462');
+        g.addColorStop(1, '#343b47');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(235,244,255,0.26)';
+        ctx.fillRect(0, h * 0.14, w, h * 0.14);
       });
 
       PROC_TEX.hazard = makeCanvasTex((ctx, w, h) => {
-        ctx.fillStyle = '#f97316'; ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#1e293b';
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#1c2331';
         for (let i = -w; i < w * 2; i += 48) {
           ctx.beginPath();
           ctx.moveTo(i, 0); ctx.lineTo(i + 24, 0);
           ctx.lineTo(i - 40, h); ctx.lineTo(i - 64, h);
           ctx.closePath(); ctx.fill();
         }
+        ctx.strokeStyle = '#10131c'; ctx.lineWidth = 10;
+        ctx.strokeRect(5, 5, w - 10, h - 10);
       });
 
       PROC_TEX.stadiumFloor = makeCanvasTex((ctx, w, h) => {
@@ -2678,15 +2759,18 @@
         }
       }, 1, 1, 512, 256);
 
-      // --- Preview Scene (Lobby & Garage) ---
+      // --- Preview Scene (Lobby & Garage — clean studio cel-lighting for true colors) ---
       previewScene = new THREE.Scene();
       previewCamera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-      previewScene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.90));
-      const pKey = new THREE.DirectionalLight(0xfff5e4, 1.05);
-      pKey.position.set(5, 9, 7);
+      previewScene.add(new THREE.HemisphereLight(0xf6f9ff, 0x3b4963, 0.56));
+      const pKey = new THREE.DirectionalLight(0xfffaf2, 0.80);
+      pKey.position.set(4.2, 8.5, 8.2);
       previewScene.add(pKey);
-      const pRim = new THREE.DirectionalLight(0x38e8ff, 0.95);
-      pRim.position.set(-5, 6, -8);
+      const pFill = new THREE.DirectionalLight(0xeef5ff, 0.24);
+      pFill.position.set(-5.0, 3.0, 5.5);
+      previewScene.add(pFill);
+      const pRim = new THREE.DirectionalLight(0x7dd3fc, 0.48);
+      pRim.position.set(-4.8, 6.2, -7.5);
       previewScene.add(pRim);
 
       previewPedestal = new THREE.Group();
@@ -2702,15 +2786,142 @@
       setupPreviewInteractions();
     }
 
+    const HERO_GEO_CACHE = new Map();
+
+    function getCachedGeo(key, factoryFn) {
+      if (HERO_GEO_CACHE.has(key)) return HERO_GEO_CACHE.get(key);
+      const geo = factoryFn();
+      HERO_GEO_CACHE.set(key, geo);
+      return geo;
+    }
+
+    function normalizePlanarUVs(geo) {
+      geo.computeBoundingBox();
+      const bb = geo.boundingBox;
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      if (!bb || !pos || !uv) return geo;
+      const rx = Math.max(0.0001, bb.max.x - bb.min.x);
+      const ry = Math.max(0.0001, bb.max.y - bb.min.y);
+      for (let i = 0; i < pos.count; i++) {
+        uv.setXY(i, (pos.getX(i) - bb.min.x) / rx, (pos.getY(i) - bb.min.y) / ry);
+      }
+      uv.needsUpdate = true;
+      return geo;
+    }
+
+    function makeBeveledBox(w, h, d, r = 0.05, bevel = 0.03) {
+      const key = `bbox_${w}_${h}_${d}_${r}_${bevel}`;
+      return getCachedGeo(key, () => {
+        const bw = Math.max(0.02, w - bevel * 2);
+        const bh = Math.max(0.02, h - bevel * 2);
+        const bd = Math.max(0.01, d - bevel * 2);
+        const cr = Math.min(r, bw * 0.45, bh * 0.45);
+        const hw = bw / 2, hh = bh / 2;
+        const sh = new THREE.Shape();
+        sh.moveTo(-hw + cr, -hh);
+        sh.lineTo(hw - cr, -hh);
+        sh.quadraticCurveTo(hw, -hh, hw, -hh + cr);
+        sh.lineTo(hw, hh - cr);
+        sh.quadraticCurveTo(hw, hh, hw - cr, hh);
+        sh.lineTo(-hw + cr, hh);
+        sh.quadraticCurveTo(-hw, hh, -hw, hh - cr);
+        sh.lineTo(-hw, -hh + cr);
+        sh.quadraticCurveTo(-hw, -hh, -hw + cr, -hh);
+        const geo = new THREE.ExtrudeGeometry(sh, {
+          depth: bd, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel,
+          bevelSegments: 2, curveSegments: 4
+        });
+        geo.center();
+        return normalizePlanarUVs(geo);
+      });
+    }
+
+    function makeTaperedPlate(wTop, wBot, h, d, bevel = 0.035) {
+      const key = `tplate_${wTop}_${wBot}_${h}_${d}_${bevel}`;
+      return getCachedGeo(key, () => {
+        const wt = Math.max(0.02, wTop - bevel * 2) / 2;
+        const wb = Math.max(0.02, wBot - bevel * 2) / 2;
+        const hh = Math.max(0.02, h - bevel * 2) / 2;
+        const bd = Math.max(0.01, d - bevel * 2);
+        const sh = new THREE.Shape();
+        sh.moveTo(-wb, -hh);
+        sh.lineTo(wb, -hh);
+        sh.lineTo(wt, hh);
+        sh.lineTo(-wt, hh);
+        sh.closePath();
+        const geo = new THREE.ExtrudeGeometry(sh, {
+          depth: bd, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel,
+          bevelSegments: 2, curveSegments: 3
+        });
+        geo.center();
+        return normalizePlanarUVs(geo);
+      });
+    }
+
+    function makeLatheProfile(key, pts, segs = 14) {
+      return getCachedGeo(key, () => {
+        const v2 = pts.map(([r, y]) => new THREE.Vector2(Math.max(0.002, r), y));
+        return new THREE.LatheGeometry(v2, segs);
+      });
+    }
+
+    function makeHairSpikeGeo(len, baseW, baseD, bendX = 0, bendZ = 0) {
+      const key = `hspike_${len}_${baseW}_${baseD}_${bendX}_${bendZ}`;
+      return getCachedGeo(key, () => {
+        const geo = new THREE.ConeGeometry(1, len, 4, 3);
+        geo.translate(0, len * 0.5, 0);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const y = pos.getY(i);
+          const t = clamp(y / len, 0, 1);
+          const x = pos.getX(i) * baseW + bendX * t * t;
+          const z = pos.getZ(i) * baseD + bendZ * t * t;
+          pos.setXYZ(i, x, y, z);
+        }
+        geo.computeVertexNormals();
+        return geo;
+      });
+    }
+
+    function makeRibbonGeo(len, wStart, wEnd, waveAmp) {
+      const key = `rib_${len}_${wStart}_${wEnd}_${waveAmp}`;
+      return getCachedGeo(key, () => {
+        const sh = new THREE.Shape();
+        const steps = 6;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const x = t * len;
+          const wy = Math.sin(t * Math.PI * 1.45) * waveAmp;
+          const hw = (wStart * (1 - t) + wEnd * t) * 0.5;
+          if (i === 0) sh.moveTo(x, wy + hw); else sh.lineTo(x, wy + hw);
+        }
+        sh.lineTo(len * 0.88, Math.sin(1.45 * Math.PI) * waveAmp);
+        for (let i = steps; i >= 0; i--) {
+          const t = i / steps;
+          const x = t * len;
+          const wy = Math.sin(t * Math.PI * 1.45) * waveAmp;
+          const hw = (wStart * (1 - t) + wEnd * t) * 0.5;
+          sh.lineTo(x, wy - hw);
+        }
+        sh.closePath();
+        const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 1 });
+        geo.translate(0, 0, -0.0125);
+        return geo;
+      });
+    }
+
     function getToonMat(hex, opts = {}) {
       const texKey = opts.texName || '';
       const key = `${hex}_${texKey}_${opts.emissive || 0}_${opts.emissiveIntensity || 0}`;
       if (!opts.unique && TOON_MAT_CACHE.has(key)) return TOON_MAT_CACHE.get(key);
+      const col = new THREE.Color(hex).convertSRGBToLinear();
+      const emis = opts.emissive ? new THREE.Color(opts.emissive).convertSRGBToLinear() : new THREE.Color(0x000000);
       const mat = new THREE.MeshToonMaterial({
-        color: hex,
+        color: col,
         map: texKey ? PROC_TEX[texKey] : null,
         gradientMap: TOON_GRADIENT,
-        emissive: opts.emissive ? new THREE.Color(opts.emissive) : new THREE.Color(0x000000),
+        emissive: emis,
         emissiveIntensity: opts.emissiveIntensity || 0
       });
       if (!opts.unique) TOON_MAT_CACHE.set(key, mat);
@@ -2736,7 +2947,7 @@
 
       if (opts.outline !== false) {
         const outMesh = new THREE.Mesh(geo, OUTLINE_MAT);
-        outMesh.scale.setScalar(opts.outlineScale || 1.06);
+        outMesh.scale.setScalar(opts.outlineScale || 1.055);
         outMesh.userData.isOutline = true;
         outMesh.visible = state.quality3d === 'hd';
         mesh.add(outMesh);
@@ -2754,7 +2965,7 @@
       return sp;
     }
 
-    // --- Costruzione 3 Herobot HD con Pomelli su Gomiti, Ginocchia e Petto ---
+    // --- Costruzione 3 Herobot HD fedeli ai concept (Tank, Base, Speedster) con Pomelli su Gomiti, Ginocchia e Petto ---
     function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = false) {
       const heroKey = charId === 'brawler' ? 'base' : (charId === 'speedster' ? 'speedster' : 'tank');
       const root = new THREE.Group();
@@ -2861,67 +3072,115 @@
         anim.overclockRing = ocRing;
       }
 
+      // Pomello sferico HD con anello meccanico superiore e perni laterali incassati (come nei 3 concept)
       function addPomello(parent, radius) {
-        addToonMesh(parent, new THREE.CylinderGeometry(radius * 0.92, radius * 0.92, radius * 0.72, 12), 0x334155, { pos: [0, radius * 0.62, 0], outlineScale: 1.07, isBodyPart: false });
-        addToonMesh(parent, new THREE.CylinderGeometry(radius * 0.38, radius * 0.38, radius * 2.15, 10), 0x475569, { pos: [0, radius * 0.52, 0], rot: [0, 0, Math.PI / 2], outlineScale: 1.08, isBodyPart: false });
-        addToonMesh(parent, new THREE.SphereGeometry(radius, 12, 12), 0x5d6b7d, { pos: [0, 0, 0], outlineScale: 1.07, isBodyPart: false });
+        addToonMesh(parent, getCachedGeo(`pcuff_${radius}`, () => new THREE.CylinderGeometry(radius * 0.96, radius * 0.86, radius * 0.70, 14)), 0x3e4756, { pos: [0, radius * 0.64, 0], outlineScale: 1.07, isBodyPart: false });
+        addToonMesh(parent, getCachedGeo(`pring_${radius}`, () => new THREE.CylinderGeometry(radius * 1.04, radius * 1.04, radius * 0.22, 14)), 0x626c7c, { pos: [0, radius * 0.44, 0], outlineScale: 1.07, isBodyPart: false });
+        addToonMesh(parent, getCachedGeo(`paxle_${radius}`, () => new THREE.CylinderGeometry(radius * 0.44, radius * 0.44, radius * 2.25, 12)), 0x566070, { pos: [0, radius * 0.46, 0], rot: [0, 0, Math.PI / 2], outlineScale: 1.08, isBodyPart: false });
+        [-1, 1].forEach(s => {
+          addToonMesh(parent, getCachedGeo(`pcap_${radius}`, () => new THREE.CylinderGeometry(radius * 0.24, radius * 0.24, radius * 0.14, 10)), 0x8e99a8, { pos: [s * radius * 1.12, radius * 0.46, 0], rot: [0, 0, Math.PI / 2], outline: false, isBodyPart: false });
+        });
+        addToonMesh(parent, getCachedGeo(`pball_${radius}`, () => new THREE.SphereGeometry(radius, 14, 14)), 0xffffff, { pos: [0, 0, 0], texName: 'pomelloMetal', outlineScale: 1.065, isBodyPart: false });
       }
 
       if (heroKey === 'base') {
-        addToonMesh(upperBody, new THREE.BoxGeometry(0.94, 0.72, 0.62), 0xeef2f6, { pos: [0, 1.52, 0], texName: 'metalPanel' });
-        addToonMesh(upperBody, new THREE.BoxGeometry(0.74, 0.34, 0.52), 0x64748b, { pos: [0, 1.06, 0], texName: 'metalPanel' });
-        addToonMesh(upperBody, new THREE.BoxGeometry(0.28, 0.74, 0.68), 0xffffff, { pos: [-0.38, 1.52, 0.01], texName: 'baseVest' });
-        addToonMesh(upperBody, new THREE.BoxGeometry(0.28, 0.74, 0.68), 0xffffff, { pos: [0.38, 1.52, 0.01], texName: 'baseVest' });
-        addToonMesh(upperBody, new THREE.BoxGeometry(0.98, 0.74, 0.24), 0xffffff, { pos: [0, 1.52, -0.24], texName: 'baseVest' });
-        addToonMesh(upperBody, new THREE.CylinderGeometry(0.38, 0.44, 0.22, 10, 1, false, Math.PI * 0.2, Math.PI * 1.6), 0xdc2626, { pos: [0, 1.92, -0.02] });
-        [-0.36, 0.36].forEach(bx => addToonMesh(upperBody, new THREE.BoxGeometry(0.14, 0.12, 0.06), 0x94a3b8, { pos: [bx, 1.72, 0.36], outlineScale: 1.12 }));
-        addToonMesh(upperBody, new THREE.BoxGeometry(0.11, 0.17, 0.04), 0xdbeafe, { pos: [-0.07, 1.74, 0.34], rot: [0, 0, 0.16], outlineScale: 1.14 });
-        addToonMesh(upperBody, new THREE.BoxGeometry(0.11, 0.17, 0.04), 0x94a3b8, { pos: [0.07, 1.72, 0.35], rot: [0, 0, -0.16], outlineScale: 1.14 });
+        // HEROBOT BASE
+        addToonMesh(upperBody, makeTaperedPlate(0.92, 0.72, 0.68, 0.58, 0.05), 0xe8ecf0, { pos: [0, 1.52, 0], texName: 'metalPanel' });
+        addToonMesh(upperBody, makeTaperedPlate(0.70, 0.60, 0.15, 0.50, 0.03), 0x818e9e, { pos: [0, 1.19, 0.01] });
+        addToonMesh(upperBody, makeTaperedPlate(0.64, 0.56, 0.15, 0.48, 0.03), 0x697686, { pos: [0, 1.05, 0.01] });
 
-        addToonMesh(lowerBody, new THREE.BoxGeometry(0.92, 0.22, 0.60), 0x85583a, { pos: [0, 0.88, 0] });
-        addToonMesh(lowerBody, new THREE.BoxGeometry(0.24, 0.24, 0.16), 0x6b442a, { pos: [-0.32, 0.88, 0.30] });
-        addToonMesh(lowerBody, new THREE.BoxGeometry(0.24, 0.24, 0.16), 0x6b442a, { pos: [0.32, 0.88, 0.30] });
-        addToonMesh(lowerBody, new THREE.BoxGeometry(0.76, 0.24, 0.50), 0x475569, { pos: [0, 0.72, 0] });
+        // Piastrine militari al collo
+        addToonMesh(upperBody, getCachedGeo('base_chain', () => new THREE.TorusGeometry(0.22, 0.018, 6, 16, Math.PI * 1.12)), 0x3b4454, { pos: [0, 1.88, 0.30], rot: [0.15, 0, Math.PI * 0.94], outline: false });
+        addToonMesh(upperBody, makeBeveledBox(0.11, 0.17, 0.035, 0.03, 0.01), 0xe2eaf2, { pos: [-0.048, 1.65, 0.32], rot: [0, 0, 0.14], outlineScale: 1.12 });
+        addToonMesh(upperBody, makeBeveledBox(0.11, 0.17, 0.035, 0.03, 0.01), 0xb2c0cf, { pos: [0.052, 1.63, 0.335], rot: [0, 0, -0.15], outlineScale: 1.12 });
 
-        sockets.socket_core.position.set(0, 1.44, 0.35);
+        // Giacca tattica rossa aperta
+        [-1, 1].forEach(side => {
+          addToonMesh(upperBody, makeTaperedPlate(0.32, 0.28, 0.74, 0.65, 0.04), 0xffffff, { pos: [side * 0.37, 1.52, 0.01], rot: [0, side * 0.08, 0], texName: 'baseVest' });
+          addToonMesh(upperBody, makeBeveledBox(0.11, 0.44, 0.07, 0.02, 0.012), 0x5c4335, { pos: [side * 0.36, 1.62, 0.335], outlineScale: 1.09 });
+          addToonMesh(upperBody, makeBeveledBox(0.14, 0.12, 0.06, 0.02, 0.012), 0xc2ceda, { pos: [side * 0.36, 1.67, 0.365], outlineScale: 1.10 });
+          addToonMesh(upperBody, makeBeveledBox(0.08, 0.06, 0.03, 0.01, 0.005), 0x262e3c, { pos: [side * 0.36, 1.67, 0.388], outline: false });
+          addToonMesh(upperBody, makeBeveledBox(0.24, 0.12, 0.08, 0.02, 0.015), 0xa82420, { pos: [side * 0.35, 1.24, 0.33], rot: [0, 0, side * 0.25] });
+        });
+        addToonMesh(upperBody, makeBeveledBox(0.96, 0.74, 0.25, 0.06, 0.04), 0xffffff, { pos: [0, 1.52, -0.24], texName: 'baseVest' });
+        addToonMesh(upperBody, getCachedGeo('base_collar', () => new THREE.CylinderGeometry(0.41, 0.46, 0.24, 14, 1, false, Math.PI * 0.24, Math.PI * 1.52)), 0xcf3530, { pos: [0, 1.94, -0.02] });
+        addToonMesh(upperBody, getCachedGeo('base_collar_rim', () => new THREE.TorusGeometry(0.41, 0.04, 6, 14, Math.PI * 1.52)), 0xe5534c, { pos: [0, 2.04, -0.02], rot: [Math.PI / 2, 0, Math.PI * 0.74], outline: false });
+
+        // Cintura tattica marrone con tasche
+        addToonMesh(lowerBody, makeBeveledBox(0.94, 0.22, 0.58, 0.06, 0.03), 0x946b4c, { pos: [0, 0.89, 0] });
+        addToonMesh(lowerBody, makeTaperedPlate(0.36, 0.22, 0.34, 0.54, 0.04), 0x896245, { pos: [0, 0.77, 0.05] });
+        addToonMesh(lowerBody, makeBeveledBox(0.24, 0.14, 0.10, 0.02, 0.015), 0xa67c5c, { pos: [0, 0.88, 0.32] });
+        [-1, 1].forEach(side => {
+          addToonMesh(lowerBody, makeBeveledBox(0.24, 0.24, 0.16, 0.04, 0.02), 0x7b563c, { pos: [side * 0.35, 0.89, 0.29] });
+          addToonMesh(lowerBody, makeBeveledBox(0.25, 0.08, 0.17, 0.02, 0.012), 0xa67c5c, { pos: [side * 0.35, 0.96, 0.295] });
+          addToonMesh(lowerBody, makeBeveledBox(0.16, 0.24, 0.24, 0.04, 0.02), 0x7b563c, { pos: [side * 0.49, 0.89, 0.02] });
+        });
+        addToonMesh(lowerBody, makeBeveledBox(0.72, 0.22, 0.48, 0.05, 0.03), 0x515d6d, { pos: [0, 0.71, 0] });
+
+        // Socket Nucleo e Schiena
+        sockets.socket_core.position.set(0, 1.38, 0.34);
         upperBody.add(sockets.socket_core);
-        addToonMesh(sockets.socket_core, new THREE.CylinderGeometry(0.20, 0.20, 0.08, 6), 0x1e293b, { rot: [Math.PI / 2, 0, 0], isBodyPart: false });
+        addToonMesh(sockets.socket_core, getCachedGeo('sock_hex_m', () => new THREE.CylinderGeometry(0.19, 0.20, 0.08, 6)), 0x252e3d, { rot: [Math.PI / 2, 0, 0], isBodyPart: false });
         sockets.socket_back.position.set(0, 1.56, -0.38);
         upperBody.add(sockets.socket_back);
 
+        // Testa, fascia con code svolazzanti e ciuffo biondo anime
         anim.headGroup.position.set(0, 2.02, 0);
-        addToonMesh(anim.headGroup, new THREE.BoxGeometry(0.68, 0.64, 0.64), 0xb0bec5, { pos: [0, 0.32, 0], texName: 'metalPanel' });
-        addToonMesh(anim.headGroup, new THREE.BoxGeometry(0.46, 0.22, 0.16), 0x90a4ae, { pos: [0, 0.12, 0.28] });
-        addToonMesh(anim.headGroup, new THREE.BoxGeometry(0.56, 0.18, 0.08), 0x0f172a, { pos: [0, 0.36, 0.31], outline: false });
-        [-0.14, 0.14].forEach(ex => {
-          addToonMesh(anim.headGroup, new THREE.BoxGeometry(0.17, 0.10, 0.06), 0x38e8ff, { pos: [ex, 0.36, 0.34], emissive: 0x38e8ff, emissiveIntensity: 0.9, outline: false });
-          addGlowSprite(anim.headGroup, PROC_TEX.glowCyan, 0.34, [ex, 0.36, 0.39]);
+        addToonMesh(anim.headGroup, getCachedGeo('base_neck', () => new THREE.CylinderGeometry(0.18, 0.21, 0.18, 10)), 0x4b5666, { pos: [0, 0.04, 0] });
+        addToonMesh(anim.headGroup, makeTaperedPlate(0.72, 0.56, 0.64, 0.62, 0.065), 0xb7c6d4, { pos: [0, 0.34, 0], texName: 'metalPanel' });
+        addToonMesh(anim.headGroup, makeTaperedPlate(0.16, 0.12, 0.30, 0.14, 0.025), 0xcad7e3, { pos: [0, 0.26, 0.29] });
+        addToonMesh(anim.headGroup, makeTaperedPlate(0.46, 0.30, 0.20, 0.18, 0.035), 0x91a2b3, { pos: [0, 0.12, 0.26] });
+        [-1, 1].forEach(s => {
+          addToonMesh(anim.headGroup, getCachedGeo('base_ear', () => new THREE.CylinderGeometry(0.14, 0.14, 0.10, 12)), 0x8696a7, { pos: [s * 0.37, 0.33, 0], rot: [0, 0, Math.PI / 2] });
+          addToonMesh(anim.headGroup, getCachedGeo('base_ear_in', () => new THREE.CylinderGeometry(0.08, 0.08, 0.12, 10)), 0x455060, { pos: [s * 0.38, 0.33, 0], rot: [0, 0, Math.PI / 2], outline: false });
         });
-        addToonMesh(anim.headGroup, new THREE.BoxGeometry(0.74, 0.16, 0.70), 0xf8fafc, { pos: [0, 0.54, 0] });
-        [0, 1].forEach(idx => {
+        addToonMesh(anim.headGroup, makeBeveledBox(0.56, 0.18, 0.08, 0.04, 0.015), 0x101724, { pos: [0, 0.37, 0.30], outline: false, isBodyPart: false });
+        [-1, 1].forEach(s => {
+          addToonMesh(anim.headGroup, makeBeveledBox(0.19, 0.095, 0.05, 0.025, 0.01), 0x4ce8ff, { pos: [s * 0.145, 0.37, 0.33], rot: [0, 0, s * 0.14], emissive: 0x38e8ff, emissiveIntensity: 0.95, outline: false, isBodyPart: false });
+          addToonMesh(anim.headGroup, makeBeveledBox(0.11, 0.048, 0.04, 0.015, 0.005), 0xe6feff, { pos: [s * 0.145, 0.37, 0.345], rot: [0, 0, s * 0.14], emissive: 0xcffafe, emissiveIntensity: 1.0, outline: false, isBodyPart: false });
+          addGlowSprite(anim.headGroup, PROC_TEX.glowCyan, 0.36, [s * 0.145, 0.37, 0.39]);
+        });
+
+        addToonMesh(anim.headGroup, makeBeveledBox(0.78, 0.17, 0.70, 0.09, 0.03), 0xf1f3f5, { pos: [0, 0.56, 0] });
+        addToonMesh(anim.headGroup, makeBeveledBox(0.79, 0.03, 0.71, 0.02, 0.005), 0xcbd3dc, { pos: [0, 0.55, 0], outline: false });
+        addToonMesh(anim.headGroup, getCachedGeo('band_knot', () => new THREE.SphereGeometry(0.10, 10, 10)), 0xe9edf2, { pos: [0.39, 0.56, -0.10] });
+        [
+          { len: 0.64, w1: 0.13, w2: 0.06, amp: 0.06, y: 0.58, z: -0.11, col: 0xf4f6f8, rz: 0.16 },
+          { len: 0.54, w1: 0.12, w2: 0.055, amp: -0.05, y: 0.51, z: -0.14, col: 0xdce2ea, rz: -0.26 }
+        ].forEach(rb => {
           const rib = new THREE.Group();
-          rib.position.set(0.35, 0.54 - idx * 0.08, -0.14 - idx * 0.05);
-          addToonMesh(rib, new THREE.BoxGeometry(0.48, 0.09, 0.04), idx === 0 ? 0xf8fafc : 0xe2e8f0, { pos: [0.22, 0, 0], outlineScale: 1.1 });
+          rib.position.set(0.39, rb.y, rb.z);
+          rib.userData.baseRotZ = rb.rz;
+          addToonMesh(rib, makeRibbonGeo(rb.len, rb.w1, rb.w2, rb.amp), rb.col, { pos: [0, 0, 0], outlineScale: 1.09 });
           anim.headGroup.add(rib);
           anim.bandanaRibbons.push(rib);
         });
+
+        addToonMesh(anim.headGroup, getCachedGeo('hair_cap', () => new THREE.SphereGeometry(0.37, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56)), 0xf5c43d, { pos: [0, 0.58, -0.02], scale: [1.06, 0.78, 1.02] });
         [
-          { p: [0, 0.86, 0.06], r: [0.16, 0, 0], s: [0.24, 0.54, 0.24], c: 0xfacc15 },
-          { p: [-0.24, 0.80, 0.02], r: [0.10, 0, 0.45], s: [0.22, 0.48, 0.22], c: 0xf59e0b },
-          { p: [0.24, 0.80, 0.02], r: [0.10, 0, -0.45], s: [0.22, 0.48, 0.22], c: 0xfacc15 },
-          { p: [-0.36, 0.66, 0.12], r: [0.35, 0, 0.82], s: [0.16, 0.38, 0.16], c: 0xfde047 },
-          { p: [0.36, 0.66, 0.12], r: [0.35, 0, -0.82], s: [0.16, 0.38, 0.16], c: 0xf59e0b },
-          { p: [0, 0.78, -0.22], r: [-0.55, 0, 0], s: [0.22, 0.44, 0.22], c: 0xf59e0b },
-          { p: [-0.18, 0.72, 0.25], r: [0.68, 0, 0.25], s: [0.14, 0.36, 0.14], c: 0xfef08a },
-          { p: [0.18, 0.72, 0.25], r: [0.68, 0, -0.25], s: [0.14, 0.36, 0.14], c: 0xfef08a }
-        ].forEach(sp => addToonMesh(anim.headGroup, new THREE.ConeGeometry(1, 1, 5), sp.c, { pos: sp.p, rot: sp.r, scale: sp.s, outlineScale: 1.09 }));
+          { p: [0.02, 0.76, 0.02], r: [0.12, 0, -0.14], len: 0.66, bw: 0.22, bd: 0.16, bx: 0.14, bz: -0.06, c: 0xf8cb46 },
+          { p: [-0.14, 0.74, 0.02], r: [0.10, 0, 0.36], len: 0.60, bw: 0.21, bd: 0.15, bx: -0.12, bz: -0.04, c: 0xfde276 },
+          { p: [0.20, 0.74, -0.02], r: [0.08, 0, -0.52], len: 0.58, bw: 0.20, bd: 0.15, bx: 0.18, bz: -0.06, c: 0xf8cb46 },
+          { p: [-0.30, 0.68, 0.04], r: [0.14, 0, 0.84], len: 0.50, bw: 0.17, bd: 0.13, bx: -0.14, bz: 0.02, c: 0xf2b934 },
+          { p: [0.32, 0.68, 0.02], r: [0.10, 0, -0.88], len: 0.52, bw: 0.17, bd: 0.13, bx: 0.16, bz: -0.04, c: 0xefa92c },
+          { p: [-0.34, 0.62, -0.10], r: [-0.15, 0, 1.15], len: 0.42, bw: 0.15, bd: 0.12, bx: -0.10, bz: -0.08, c: 0xe39e28 },
+          { p: [0.34, 0.62, -0.10], r: [-0.15, 0, -1.15], len: 0.44, bw: 0.15, bd: 0.12, bx: 0.12, bz: -0.08, c: 0xe39e28 },
+          { p: [0, 0.74, -0.18], r: [-0.48, 0, 0], len: 0.52, bw: 0.20, bd: 0.15, bx: 0.04, bz: -0.14, c: 0xeba72f },
+          { p: [-0.20, 0.68, -0.22], r: [-0.58, 0, 0.42], len: 0.46, bw: 0.17, bd: 0.14, bx: -0.08, bz: -0.12, c: 0xdf9b26 },
+          { p: [0.20, 0.68, -0.22], r: [-0.58, 0, -0.42], len: 0.46, bw: 0.17, bd: 0.14, bx: 0.08, bz: -0.12, c: 0xdf9b26 },
+          { p: [-0.24, 0.66, 0.26], r: [2.42, 0, 0.34], len: 0.38, bw: 0.12, bd: 0.08, bx: -0.08, bz: 0.08, c: 0xfee87c },
+          { p: [0.24, 0.66, 0.26], r: [2.38, 0, -0.38], len: 0.40, bw: 0.13, bd: 0.08, bx: 0.10, bz: 0.08, c: 0xfee87c },
+          { p: [-0.06, 0.68, 0.30], r: [2.10, 0, 0.16], len: 0.26, bw: 0.10, bd: 0.07, bx: -0.04, bz: 0.06, c: 0xfff099 }
+        ].forEach(sp => addToonMesh(anim.headGroup, makeHairSpikeGeo(sp.len, sp.bw, sp.bd, sp.bx, sp.bz), sp.c, { pos: sp.p, rot: sp.r, outlineScale: 1.09 }));
 
         anim.shoulderL.position.set(-0.68, 1.72, 0);
         anim.shoulderR.position.set(0.68, 1.72, 0);
         [-1, 1].forEach(side => {
           const sh = side < 0 ? anim.shoulderL : anim.shoulderR;
-          addToonMesh(sh, new THREE.BoxGeometry(0.42, 0.34, 0.50), 0xffffff, { pos: [side * 0.04, 0.06, 0], rot: [0, 0, -side * 0.18], texName: 'baseVest' });
-          addToonMesh(sh, new THREE.CylinderGeometry(0.15, 0.14, 0.42, 10), 0x94a3b8, { pos: [side * 0.04, -0.26, 0] });
+          addToonMesh(sh, makeTaperedPlate(0.46, 0.36, 0.34, 0.48, 0.05), 0xffffff, { pos: [side * 0.05, 0.06, 0], rot: [0, 0, -side * 0.22], texName: 'baseVest' });
+          addToonMesh(sh, makeBeveledBox(0.32, 0.10, 0.42, 0.03, 0.015), 0xe64d46, { pos: [side * 0.05, 0.20, 0], rot: [0, 0, -side * 0.22] });
+          addToonMesh(sh, getCachedGeo('base_bicep', () => new THREE.CylinderGeometry(0.155, 0.14, 0.42, 12)), 0x95a5b5, { pos: [side * 0.04, -0.26, 0], texName: 'metalPanel' });
+          addToonMesh(sh, getCachedGeo('base_bicep_ring', () => new THREE.CylinderGeometry(0.165, 0.165, 0.08, 12)), 0x525e6e, { pos: [side * 0.04, -0.22, 0] });
           const sock = side < 0 ? sockets.socket_arm_L : sockets.socket_arm_R;
           sock.position.set(side * 0.04, -0.56, 0);
           sh.add(sock);
@@ -2932,55 +3191,94 @@
         anim.hipR.position.set(0.28, 0.68, 0);
         [-1, 1].forEach(side => {
           const hip = side < 0 ? anim.hipL : anim.hipR;
-          addToonMesh(hip, new THREE.BoxGeometry(0.32, 0.46, 0.36), 0xffffff, { pos: [0, -0.22, 0], texName: 'baseKhaki' });
+          addToonMesh(hip, makeTaperedPlate(0.35, 0.29, 0.48, 0.38, 0.05), 0xffffff, { pos: [0, -0.22, 0], texName: 'baseKhaki' });
+          addToonMesh(hip, makeBeveledBox(0.24, 0.12, 0.08, 0.03, 0.015), 0xb89660, { pos: [0, -0.37, 0.18] });
           const sock = side < 0 ? sockets.socket_leg_L : sockets.socket_leg_R;
           sock.position.set(0, -0.52, 0);
           hip.add(sock);
           addPomello(sock, 0.17);
         });
       } else if (heroKey === 'speedster') {
-        addToonMesh(upperBody, new THREE.BoxGeometry(0.76, 0.62, 0.48), 0xffffff, { pos: [0, 1.50, 0], texName: 'speedsterHex' });
-        addToonMesh(upperBody, new THREE.BoxGeometry(0.56, 0.36, 0.40), 0x7a8694, { pos: [0, 1.08, 0], texName: 'metalPanel' });
-        addToonMesh(lowerBody, new THREE.BoxGeometry(0.60, 0.24, 0.42), 0xffffff, { pos: [0, 0.80, 0], texName: 'speedsterHex' });
+        // HEROBOT SPEEDSTER
+        addToonMesh(upperBody, makeTaperedPlate(0.84, 0.56, 0.62, 0.48, 0.055), 0xffffff, { pos: [0, 1.50, 0], texName: 'speedsterHex' });
+        [-1, 1].forEach(side => {
+          addToonMesh(upperBody, makeTaperedPlate(0.30, 0.20, 0.30, 0.10, 0.025), 0x4b4f5a, { pos: [side * 0.20, 1.56, 0.23], rot: [0, side * 0.14, side * 0.08] });
+        });
+        addToonMesh(upperBody, makeTaperedPlate(0.56, 0.48, 0.14, 0.40, 0.03), 0x86909c, { pos: [0, 1.18, 0.01] });
+        addToonMesh(upperBody, makeTaperedPlate(0.48, 0.42, 0.13, 0.38, 0.03), 0x727c88, { pos: [0, 1.05, 0.01] });
+        addToonMesh(upperBody, makeTaperedPlate(0.44, 0.40, 0.11, 0.36, 0.025), 0x5c6470, { pos: [0, 0.94, 0.01] });
+        addToonMesh(lowerBody, makeTaperedPlate(0.60, 0.32, 0.28, 0.42, 0.045), 0xffffff, { pos: [0, 0.80, 0], texName: 'speedsterHex' });
 
-        sockets.socket_core.position.set(0, 1.48, 0.27);
+        // Gemma romboidale verde neon incassata al centro del petto
+        sockets.socket_core.position.set(0, 1.48, 0.275);
         upperBody.add(sockets.socket_core);
-        addToonMesh(sockets.socket_core, new THREE.CylinderGeometry(0.19, 0.19, 0.07, 4), 0x84cc16, { rot: [Math.PI / 2, 0, 0], emissive: 0x84cc16, emissiveIntensity: 0.55, isBodyPart: false });
+        addToonMesh(sockets.socket_core, getCachedGeo('spd_gem_frame', () => new THREE.CylinderGeometry(0.22, 0.22, 0.07, 4)), 0x2a2e38, { rot: [Math.PI / 2, 0, 0], scale: [0.85, 1, 1.15], isBodyPart: false });
+        addToonMesh(sockets.socket_core, getCachedGeo('spd_gem_core', () => new THREE.OctahedronGeometry(0.155, 0)), 0x9ef566, { pos: [0, 0, 0.02], scale: [0.78, 1.15, 0.42], emissive: 0x84f048, emissiveIntensity: 0.85, outline: false, isBodyPart: false });
+        addGlowSprite(sockets.socket_core, PROC_TEX.glowGreen, 0.48, [0, 0, 0.09]);
         sockets.socket_back.position.set(0, 1.54, -0.28);
         upperBody.add(sockets.socket_back);
 
+        // Coda articolata curva ad anelli alternati antracite e turchese
         let tailParent = lowerBody;
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < 10; i++) {
           const segGroup = new THREE.Group();
-          if (i === 0) { segGroup.position.set(0, 0.78, -0.22); segGroup.rotation.x = -0.32; }
-          else { segGroup.position.set(0, -0.02, -0.21); }
-          const r = 0.15 - i * 0.014;
-          const col = i % 2 === 0 ? 0x262b33 : 0x38e8ff;
-          const geo = i === 7 ? new THREE.ConeGeometry(r * 1.15, 0.28, 8) : new THREE.CylinderGeometry(r * 0.88, r, 0.22, 10);
-          addToonMesh(segGroup, geo, col, { pos: [0, 0, -0.10], rot: [i === 7 ? -Math.PI / 2 : Math.PI / 2, 0, 0], emissive: i % 2 === 1 ? 0x0284c7 : 0, emissiveIntensity: i % 2 === 1 ? 0.35 : 0, outlineScale: 1.09 });
+          if (i === 0) {
+            segGroup.position.set(0, 0.76, -0.20);
+            segGroup.rotation.set(-0.38, 0.14, 0);
+          } else {
+            segGroup.position.set(0, -0.025, -0.175);
+            segGroup.userData.baseYaw = 0.16;
+            segGroup.userData.basePitch = i < 4 ? 0.04 : 0.09;
+          }
+          const r = Math.max(0.045, 0.15 - i * 0.0115);
+          const isTeal = i % 2 === 1 && i < 9;
+          const col = isTeal ? 0x4ea5ba : 0x2e323c;
+          const geo = i === 9
+            ? getCachedGeo('spd_tail_tip', () => new THREE.ConeGeometry(0.068, 0.28, 10))
+            : getCachedGeo(`spd_tail_${i}`, () => new THREE.CylinderGeometry(r * 0.88, r, 0.19, 12));
+          addToonMesh(segGroup, geo, col, {
+            pos: [0, 0, -0.09],
+            rot: [i === 9 ? -Math.PI / 2 : Math.PI / 2, 0, 0],
+            emissive: isTeal ? 0x236a7d : 0,
+            emissiveIntensity: isTeal ? 0.28 : 0,
+            outlineScale: 1.09,
+            isBodyPart: !isTeal
+          });
           tailParent.add(segGroup);
           anim.tailSegments.push(segGroup);
           tailParent = segGroup;
         }
 
+        // Casco aerodinamico conico continuo + maschera turchese + occhi lime
         anim.headGroup.position.set(0, 1.94, 0);
-        addToonMesh(anim.headGroup, new THREE.SphereGeometry(0.36, 12, 12), 0xffffff, { pos: [0, 0.34, 0], scale: [0.95, 1.05, 1.05], texName: 'speedsterHex' });
-        addToonMesh(anim.headGroup, new THREE.ConeGeometry(0.34, 0.70, 8), 0x262b33, { pos: [0, 0.70, -0.14], rot: [-0.35, 0, 0] });
-        addToonMesh(anim.headGroup, new THREE.CylinderGeometry(0.14, 0.14, 0.10, 10), 0x94a3b8, { pos: [-0.35, 0.34, 0], rot: [0, 0, Math.PI / 2] });
-        addToonMesh(anim.headGroup, new THREE.CylinderGeometry(0.14, 0.14, 0.10, 10), 0x94a3b8, { pos: [0.35, 0.34, 0], rot: [0, 0, Math.PI / 2] });
-        addToonMesh(anim.headGroup, new THREE.BoxGeometry(0.48, 0.22, 0.12), 0x2dd4bf, { pos: [0, 0.36, 0.30], emissive: 0x0d9488, emissiveIntensity: 0.35 });
-        [-0.12, 0.12].forEach((ex, idx) => {
-          addToonMesh(anim.headGroup, new THREE.BoxGeometry(0.16, 0.08, 0.05), 0x84cc16, { pos: [ex, 0.37, 0.36], rot: [0, 0, idx === 0 ? -0.24 : 0.24], emissive: 0x84cc16, emissiveIntensity: 0.95, outline: false });
-          addGlowSprite(anim.headGroup, PROC_TEX.glowGreen, 0.32, [ex, 0.37, 0.41]);
+        addToonMesh(anim.headGroup, getCachedGeo('spd_neck', () => new THREE.CylinderGeometry(0.14, 0.17, 0.18, 10)), 0x30343e, { pos: [0, 0.04, 0] });
+        const spdHelmetGeo = makeLatheProfile('spd_helmet_v2', [
+          [0.02, 0.06], [0.22, 0.10], [0.31, 0.22], [0.37, 0.37],
+          [0.36, 0.54], [0.30, 0.72], [0.20, 0.90], [0.09, 1.03], [0.015, 1.09]
+        ], 16);
+        addToonMesh(anim.headGroup, spdHelmetGeo, 0xffffff, { pos: [0, 0, -0.02], scale: [0.96, 1.0, 1.08], texName: 'speedsterHex' });
+        addToonMesh(anim.headGroup, makeTaperedPlate(0.14, 0.24, 0.44, 0.12, 0.025), 0x4b4f5a, { pos: [0, 0.68, 0.24], rot: [-0.36, 0, 0] });
+        addToonMesh(anim.headGroup, makeTaperedPlate(0.50, 0.40, 0.25, 0.14, 0.03), 0x4ec4cc, { pos: [0, 0.36, 0.295], emissive: 0x1a7f8a, emissiveIntensity: 0.32, isBodyPart: false });
+        addToonMesh(anim.headGroup, makeTaperedPlate(0.18, 0.06, 0.18, 0.08, 0.015), 0x2c303a, { pos: [0, 0.41, 0.35], outline: false });
+        [-1, 1].forEach(s => {
+          addToonMesh(anim.headGroup, makeBeveledBox(0.19, 0.10, 0.04, 0.025, 0.008), 0x131922, { pos: [s * 0.125, 0.36, 0.352], rot: [0, 0, s * 0.28], outline: false, isBodyPart: false });
+          addToonMesh(anim.headGroup, makeBeveledBox(0.155, 0.072, 0.04, 0.02, 0.008), 0xa6fa68, { pos: [s * 0.125, 0.36, 0.366], rot: [0, 0, s * 0.28], emissive: 0x94f550, emissiveIntensity: 0.95, outline: false, isBodyPart: false });
+          addToonMesh(anim.headGroup, makeBeveledBox(0.085, 0.036, 0.03, 0.01, 0.004), 0xf3ffd1, { pos: [s * 0.125, 0.36, 0.378], rot: [0, 0, s * 0.28], emissive: 0xeaffb0, emissiveIntensity: 1.0, outline: false, isBodyPart: false });
+          addGlowSprite(anim.headGroup, PROC_TEX.glowGreen, 0.34, [s * 0.125, 0.36, 0.42]);
         });
-        addToonMesh(anim.headGroup, new THREE.BoxGeometry(0.32, 0.16, 0.14), 0x1f242b, { pos: [0, 0.17, 0.28] });
+        addToonMesh(anim.headGroup, makeTaperedPlate(0.36, 0.22, 0.20, 0.18, 0.03), 0x323640, { pos: [0, 0.16, 0.27] });
+        [-1, 1].forEach(s => {
+          addToonMesh(anim.headGroup, getCachedGeo('spd_ear', () => new THREE.CylinderGeometry(0.145, 0.145, 0.11, 12)), 0xa4aeb9, { pos: [s * 0.36, 0.35, 0], rot: [0, 0, Math.PI / 2] });
+          addToonMesh(anim.headGroup, getCachedGeo('spd_ear_in', () => new THREE.CylinderGeometry(0.085, 0.085, 0.13, 10)), 0x353944, { pos: [s * 0.37, 0.35, 0], rot: [0, 0, Math.PI / 2], outline: false });
+        });
 
         anim.shoulderL.position.set(-0.54, 1.68, 0);
         anim.shoulderR.position.set(0.54, 1.68, 0);
         [-1, 1].forEach(side => {
           const sh = side < 0 ? anim.shoulderL : anim.shoulderR;
-          addToonMesh(sh, new THREE.BoxGeometry(0.30, 0.24, 0.36), 0x262b33, { pos: [side * 0.02, 0.05, 0], rot: [0, 0, -side * 0.2] });
-          addToonMesh(sh, new THREE.CylinderGeometry(0.12, 0.11, 0.42, 10), 0x8a99a8, { pos: [side * 0.02, -0.25, 0] });
+          addToonMesh(sh, makeBeveledBox(0.32, 0.24, 0.38, 0.08, 0.04), 0x3c3f49, { pos: [side * 0.03, 0.06, 0], rot: [0, 0, -side * 0.22] });
+          addToonMesh(sh, getCachedGeo('spd_sh_bolt', () => new THREE.CylinderGeometry(0.075, 0.075, 0.06, 12)), 0x8e99a6, { pos: [-side * 0.05, -0.02, 0.18], rot: [Math.PI / 2, 0, 0], outlineScale: 1.12 });
+          addToonMesh(sh, getCachedGeo('spd_bicep', () => new THREE.CylinderGeometry(0.125, 0.11, 0.42, 12)), 0xa4b0bc, { pos: [side * 0.02, -0.25, 0], texName: 'metalPanel' });
           const sock = side < 0 ? sockets.socket_arm_L : sockets.socket_arm_R;
           sock.position.set(side * 0.02, -0.52, 0);
           sh.add(sock);
@@ -2991,54 +3289,95 @@
         anim.hipR.position.set(0.22, 0.72, 0);
         [-1, 1].forEach(side => {
           const hip = side < 0 ? anim.hipL : anim.hipR;
-          addToonMesh(hip, new THREE.BoxGeometry(0.24, 0.46, 0.28), 0xffffff, { pos: [0, -0.22, 0], texName: 'speedsterHex' });
+          addToonMesh(hip, makeTaperedPlate(0.28, 0.22, 0.48, 0.30, 0.045), 0xffffff, { pos: [0, -0.22, 0], texName: 'speedsterHex' });
+          addToonMesh(hip, makeBeveledBox(0.06, 0.34, 0.06, 0.02, 0.01), 0x565c68, { pos: [0, -0.22, 0.14], outline: false });
           const sock = side < 0 ? sockets.socket_leg_L : sockets.socket_leg_R;
           sock.position.set(0, -0.52, 0);
           hip.add(sock);
           addPomello(sock, 0.15);
         });
       } else {
-        // TANK
-        addToonMesh(upperBody, new THREE.BoxGeometry(1.36, 0.86, 0.82), 0xe7dcc8, { pos: [0, 1.62, 0], texName: 'metalPanel' });
-        addToonMesh(upperBody, new THREE.BoxGeometry(1.20, 0.72, 0.86), 0xffffff, { pos: [0, 1.24, 0.02], texName: 'tankSalopette' });
-        [-0.36, 0.36].forEach(x => {
-          addToonMesh(upperBody, new THREE.BoxGeometry(0.18, 0.56, 0.88), 0x475569, { pos: [x, 1.80, 0.02] });
-          addToonMesh(upperBody, new THREE.BoxGeometry(0.22, 0.15, 0.10), 0xeab308, { pos: [x, 1.58, 0.45], outlineScale: 1.1 });
-        });
-        addToonMesh(lowerBody, new THREE.BoxGeometry(1.08, 0.30, 0.72), 0xffffff, { pos: [0, 0.78, 0], texName: 'tankSalopette' });
+        // HEROBOT TANK
+        addToonMesh(upperBody, makeTaperedPlate(1.42, 1.18, 0.74, 0.80, 0.065), 0xffffff, { pos: [0, 1.66, 0], texName: 'tankIvory' });
+        addToonMesh(upperBody, getCachedGeo('tank_collar', () => new THREE.CylinderGeometry(0.42, 0.48, 0.20, 14, 1, false, Math.PI * 0.18, Math.PI * 1.64)), 0xf1e3c8, { pos: [0, 2.04, 0.02] });
 
-        sockets.socket_core.position.set(0, 1.38, 0.47);
+        addToonMesh(upperBody, makeTaperedPlate(1.16, 0.94, 0.56, 0.74, 0.05), 0x6b5242, { pos: [0, 1.18, 0] });
+
+        // Salopette ardesia bluastro
+        addToonMesh(upperBody, makeTaperedPlate(0.96, 1.12, 0.50, 0.16, 0.035), 0xffffff, { pos: [0, 1.38, 0.39], texName: 'tankSalopette' });
+        addToonMesh(upperBody, makeTaperedPlate(0.96, 0.84, 0.16, 0.80, 0.03), 0x5c6878, { pos: [0, 1.14, 0.04] });
+        addToonMesh(upperBody, makeTaperedPlate(0.84, 0.76, 0.15, 0.76, 0.03), 0x4f5a6a, { pos: [0, 1.00, 0.03] });
+        addToonMesh(upperBody, makeTaperedPlate(1.14, 1.02, 0.68, 0.18, 0.04), 0xffffff, { pos: [0, 1.32, -0.37], texName: 'tankSalopette' });
+
+        // Bretelle ardesia e fibbie/ganci dorati sul petto
+        [-1, 1].forEach(side => {
+          const sx = side * 0.38;
+          addToonMesh(upperBody, makeBeveledBox(0.19, 0.56, 0.10, 0.03, 0.018), 0x5c6878, { pos: [sx, 1.79, 0.40], rot: [0.08, 0, -side * 0.06] });
+          addToonMesh(upperBody, makeBeveledBox(0.19, 0.11, 0.86, 0.03, 0.018), 0x5c6878, { pos: [sx, 2.04, 0.01] });
+          addToonMesh(upperBody, makeBeveledBox(0.19, 0.56, 0.10, 0.03, 0.018), 0x5c6878, { pos: [sx, 1.79, -0.39], rot: [-0.06, 0, -side * 0.05] });
+          addToonMesh(upperBody, makeBeveledBox(0.24, 0.085, 0.09, 0.02, 0.012), 0xc9a252, { pos: [sx, 1.79, 0.445], outlineScale: 1.10 });
+          addToonMesh(upperBody, makeBeveledBox(0.24, 0.14, 0.09, 0.03, 0.014), 0xc9a252, { pos: [sx, 1.58, 0.46], outlineScale: 1.10 });
+          addToonMesh(upperBody, getCachedGeo('tank_rivet', () => new THREE.CylinderGeometry(0.045, 0.045, 0.06, 10)), 0xe2be6f, { pos: [sx, 1.54, 0.49], rot: [Math.PI / 2, 0, 0], outlineScale: 1.12 });
+        });
+
+        addToonMesh(lowerBody, makeBeveledBox(1.16, 0.24, 0.76, 0.07, 0.04), 0xffffff, { pos: [0, 0.85, 0], texName: 'tankSalopette' });
+        addToonMesh(lowerBody, makeTaperedPlate(0.48, 0.30, 0.36, 0.72, 0.045), 0x566272, { pos: [0, 0.72, 0.05] });
+        [-1, 1].forEach(side => {
+          addToonMesh(lowerBody, makeBeveledBox(0.26, 0.20, 0.14, 0.04, 0.02), 0x6a7789, { pos: [side * 0.38, 0.85, 0.36], rot: [0, side * 0.18, 0] });
+        });
+
+        sockets.socket_core.position.set(0, 1.35, 0.49);
         upperBody.add(sockets.socket_core);
-        addToonMesh(sockets.socket_core, new THREE.CylinderGeometry(0.24, 0.24, 0.10, 6), 0x1e293b, { rot: [Math.PI / 2, 0, 0], isBodyPart: false });
+        addToonMesh(sockets.socket_core, getCachedGeo('sock_hex_l', () => new THREE.CylinderGeometry(0.23, 0.24, 0.10, 6)), 0x252e3d, { rot: [Math.PI / 2, 0, 0], isBodyPart: false });
         sockets.socket_back.position.set(0, 1.64, -0.46);
         upperBody.add(sockets.socket_back);
 
+        // Testa bronzo caldo scolpita con cranio arrotondato, mascella e occhi ciano
         anim.headGroup.position.set(0, 2.08, 0.04);
-        addToonMesh(anim.headGroup, new THREE.SphereGeometry(0.36, 12, 12), 0x8d6748, { pos: [0, 0.34, 0], scale: [0.95, 1.06, 0.98], texName: 'metalPanel' });
-        addToonMesh(anim.headGroup, new THREE.BoxGeometry(0.46, 0.24, 0.26), 0x78553a, { pos: [0, 0.14, 0.20] });
-        addToonMesh(anim.headGroup, new THREE.BoxGeometry(0.48, 0.12, 0.08), 0x0f172a, { pos: [0, 0.36, 0.31], outline: false });
-        [-0.12, 0.12].forEach(ex => {
-          addToonMesh(anim.headGroup, new THREE.BoxGeometry(0.15, 0.08, 0.06), 0x38e8ff, { pos: [ex, 0.36, 0.34], emissive: 0x38e8ff, emissiveIntensity: 0.9, outline: false });
-          addGlowSprite(anim.headGroup, PROC_TEX.glowCyan, 0.34, [ex, 0.36, 0.40]);
+        addToonMesh(anim.headGroup, getCachedGeo('tank_neck', () => new THREE.CylinderGeometry(0.24, 0.28, 0.24, 12)), 0x594235, { pos: [0, 0.05, 0] });
+        [-0.14, 0.14].forEach(nx => {
+          addToonMesh(anim.headGroup, getCachedGeo('tank_piston', () => new THREE.CylinderGeometry(0.045, 0.045, 0.22, 8)), 0x7b5c49, { pos: [nx, 0.07, 0.16], outline: false });
+        });
+        const tankSkullGeo = makeLatheProfile('tank_skull_v2', [
+          [0.02, 0.08], [0.22, 0.10], [0.28, 0.22], [0.33, 0.38],
+          [0.33, 0.54], [0.27, 0.67], [0.15, 0.74], [0.02, 0.76]
+        ], 16);
+        addToonMesh(anim.headGroup, tankSkullGeo, 0xffffff, { pos: [0, 0, 0], scale: [0.97, 1.0, 1.02], texName: 'tankBronze' });
+        addToonMesh(anim.headGroup, makeTaperedPlate(0.46, 0.34, 0.28, 0.22, 0.04), 0x8a6853, { pos: [0, 0.22, 0.20] });
+        addToonMesh(anim.headGroup, makeTaperedPlate(0.32, 0.24, 0.14, 0.14, 0.025), 0x9d7a64, { pos: [0, 0.14, 0.26] });
+        addToonMesh(anim.headGroup, makeBeveledBox(0.26, 0.10, 0.10, 0.03, 0.015), 0xa8846d, { pos: [0, 0.50, 0.26] });
+        [-1, 1].forEach(s => {
+          addToonMesh(anim.headGroup, getCachedGeo('tank_ear', () => new THREE.CylinderGeometry(0.11, 0.11, 0.09, 10)), 0x7a5b48, { pos: [s * 0.33, 0.36, 0.01], rot: [0, 0, Math.PI / 2] });
+        });
+        addToonMesh(anim.headGroup, makeBeveledBox(0.48, 0.13, 0.08, 0.03, 0.012), 0x101724, { pos: [0, 0.39, 0.305], outline: false, isBodyPart: false });
+        [-1, 1].forEach(s => {
+          addToonMesh(anim.headGroup, makeBeveledBox(0.16, 0.075, 0.05, 0.02, 0.008), 0x5ce8ff, { pos: [s * 0.125, 0.39, 0.335], rot: [0, 0, s * 0.10], emissive: 0x38e8ff, emissiveIntensity: 0.95, outline: false, isBodyPart: false });
+          addToonMesh(anim.headGroup, makeBeveledBox(0.09, 0.038, 0.035, 0.01, 0.004), 0xe6feff, { pos: [s * 0.125, 0.39, 0.348], rot: [0, 0, s * 0.10], emissive: 0xd0fbff, emissiveIntensity: 1.0, outline: false, isBodyPart: false });
+          addGlowSprite(anim.headGroup, PROC_TEX.glowCyan, 0.36, [s * 0.125, 0.39, 0.40]);
         });
 
-        anim.shoulderL.position.set(-0.92, 1.78, 0);
-        anim.shoulderR.position.set(0.92, 1.78, 0);
+        anim.shoulderL.position.set(-0.94, 1.78, 0);
+        anim.shoulderR.position.set(0.94, 1.78, 0);
         [-1, 1].forEach(side => {
           const sh = side < 0 ? anim.shoulderL : anim.shoulderR;
-          addToonMesh(sh, new THREE.SphereGeometry(0.45, 12, 10), 0xe7dcc8, { pos: [side * 0.06, 0.08, 0], scale: [1.05, 0.95, 1.1], texName: 'metalPanel' });
-          addToonMesh(sh, new THREE.CylinderGeometry(0.24, 0.22, 0.48, 10), 0x8d6748, { pos: [side * 0.08, -0.32, 0] });
+          addToonMesh(sh, getCachedGeo('tank_sh_joint', () => new THREE.CylinderGeometry(0.18, 0.18, 0.24, 12)), 0x454f5e, { pos: [-side * 0.12, -0.06, 0], rot: [0, 0, Math.PI / 2] });
+          addToonMesh(sh, getCachedGeo('tank_pauldron', () => new THREE.SphereGeometry(0.46, 14, 12)), 0xffffff, { pos: [side * 0.06, 0.09, 0], scale: [1.06, 0.94, 1.12], texName: 'tankIvory' });
+          addToonMesh(sh, makeBeveledBox(0.44, 0.18, 0.56, 0.06, 0.03), 0xf8eed8, { pos: [side * 0.10, 0.30, 0], rot: [0, 0, -side * 0.32] });
+          addToonMesh(sh, getCachedGeo('tank_sh_bolt', () => new THREE.CylinderGeometry(0.075, 0.075, 0.06, 12)), 0x626b78, { pos: [side * 0.04, 0.06, 0.45], rot: [Math.PI / 2, 0, 0], outlineScale: 1.12 });
+          addToonMesh(sh, getCachedGeo('tank_bicep', () => new THREE.CylinderGeometry(0.25, 0.22, 0.50, 12)), 0xffffff, { pos: [side * 0.08, -0.32, 0], texName: 'tankBronze' });
+          addToonMesh(sh, makeBeveledBox(0.32, 0.26, 0.32, 0.05, 0.025), 0x876652, { pos: [side * 0.12, -0.30, 0.08] });
           const sock = side < 0 ? sockets.socket_arm_L : sockets.socket_arm_R;
           sock.position.set(side * 0.08, -0.68, 0);
           sh.add(sock);
           addPomello(sock, 0.23);
         });
 
-        anim.hipL.position.set(-0.36, 0.70, 0);
-        anim.hipR.position.set(0.36, 0.70, 0);
+        anim.hipL.position.set(-0.37, 0.70, 0);
+        anim.hipR.position.set(0.37, 0.70, 0);
         [-1, 1].forEach(side => {
           const hip = side < 0 ? anim.hipL : anim.hipR;
-          addToonMesh(hip, new THREE.BoxGeometry(0.44, 0.48, 0.48), 0xffffff, { pos: [0, -0.22, 0], texName: 'tankSalopette' });
+          addToonMesh(hip, makeTaperedPlate(0.48, 0.40, 0.50, 0.48, 0.06), 0xffffff, { pos: [0, -0.22, 0], rot: [0, 0, -side * 0.05], texName: 'tankSalopette' });
+          addToonMesh(hip, makeBeveledBox(0.30, 0.16, 0.10, 0.03, 0.02), 0x6f7c8e, { pos: [0, -0.34, 0.22] });
           const sock = side < 0 ? sockets.socket_leg_L : sockets.socket_leg_R;
           sock.position.set(0, -0.52, 0);
           hip.add(sock);
@@ -3060,7 +3399,7 @@
       });
 
       const nameplateAnchor = new THREE.Object3D();
-      const anchorY = heroKey === 'base' ? 1.32 : (heroKey === 'speedster' ? 1.24 : 0.96);
+      const anchorY = heroKey === 'base' ? 1.44 : (heroKey === 'speedster' ? 1.28 : 0.98);
       nameplateAnchor.position.set(0, anchorY, 0);
       anim.headGroup.add(nameplateAnchor);
       anim.nameplateAnchor = nameplateAnchor;
@@ -3078,52 +3417,69 @@
       g.rotation.x = -Math.PI * 0.44;
       socket.add(g);
 
-      addToonMesh(g, new THREE.CylinderGeometry(0.20, 0.22, 0.16, 12), 0x1e293b, { pos: [0, -0.06, 0] });
+      addToonMesh(g, getCachedGeo('arm_cuff', () => new THREE.CylinderGeometry(0.21, 0.23, 0.17, 14)), 0x2a3342, { pos: [0, -0.06, 0] });
+      addToonMesh(g, getCachedGeo('arm_cuff_rim', () => new THREE.CylinderGeometry(0.24, 0.24, 0.05, 14)), 0x5c6878, { pos: [0, -0.14, 0] });
 
-      let muzzleY = -0.82;
+      let muzzleY = -0.84;
       if (modId === 'blaster') {
-        addToonMesh(g, new THREE.BoxGeometry(0.30, 0.46, 0.32), 0x0284c7, { pos: [0, -0.34, 0], texName: 'metalPanel' });
-        addToonMesh(g, new THREE.CylinderGeometry(0.11, 0.14, 0.26, 10), 0x334155, { pos: [0, -0.64, 0] });
-        addToonMesh(g, new THREE.CylinderGeometry(0.08, 0.08, 0.10, 10), 0x38e8ff, { pos: [0, -0.78, 0], emissive: 0x38e8ff, emissiveIntensity: 0.95, outline: false });
+        addToonMesh(g, makeBeveledBox(0.32, 0.46, 0.34, 0.06, 0.03), 0x1688d4, { pos: [0, -0.35, 0], texName: 'metalPanel' });
+        addToonMesh(g, makeBeveledBox(0.14, 0.38, 0.09, 0.02, 0.015), 0x3b4758, { pos: [0, -0.36, -0.18] });
+        [-1, 1].forEach(s => {
+          addToonMesh(g, makeBeveledBox(0.05, 0.22, 0.12, 0.015, 0.008), 0x38e8ff, { pos: [s * 0.165, -0.35, 0], emissive: 0x38e8ff, emissiveIntensity: 0.75, outline: false, isBodyPart: false });
+        });
+        addToonMesh(g, getCachedGeo('bl_shroud', () => new THREE.CylinderGeometry(0.12, 0.15, 0.24, 12)), 0x384354, { pos: [0, -0.65, 0] });
+        addToonMesh(g, getCachedGeo('bl_ring', () => new THREE.CylinderGeometry(0.145, 0.145, 0.07, 12)), 0x1e2633, { pos: [0, -0.74, 0] });
+        addToonMesh(g, getCachedGeo('bl_tip', () => new THREE.CylinderGeometry(0.085, 0.085, 0.09, 12)), 0x5ce8ff, { pos: [0, -0.79, 0], emissive: 0x38e8ff, emissiveIntensity: 0.95, outline: false, isBodyPart: false });
       } else if (modId === 'pulse_rifle') {
-        addToonMesh(g, new THREE.BoxGeometry(0.26, 0.56, 0.28), 0xf8fafc, { pos: [0, -0.38, 0], texName: 'metalPanel' });
-        addToonMesh(g, new THREE.BoxGeometry(0.30, 0.30, 0.22), 0x10b981, { pos: [0, -0.34, 0.06] });
-        [-0.07, 0.07].forEach(bx => {
-          addToonMesh(g, new THREE.CylinderGeometry(0.05, 0.05, 0.38, 8), 0x334155, { pos: [bx, -0.76, 0] });
-          addToonMesh(g, new THREE.CylinderGeometry(0.04, 0.04, 0.08, 8), 0x34d399, { pos: [bx, -0.96, 0], emissive: 0x34d399, emissiveIntensity: 0.95, outline: false });
+        addToonMesh(g, makeBeveledBox(0.28, 0.54, 0.30, 0.05, 0.03), 0xedf2f7, { pos: [0, -0.38, 0], texName: 'metalPanel' });
+        addToonMesh(g, makeBeveledBox(0.32, 0.26, 0.22, 0.04, 0.02), 0x12b380, { pos: [0, -0.35, 0.05] });
+        addToonMesh(g, makeBeveledBox(0.20, 0.14, 0.08, 0.02, 0.01), 0x4ef5b8, { pos: [0, -0.35, 0.16], emissive: 0x10b981, emissiveIntensity: 0.85, outline: false, isBodyPart: false });
+        addToonMesh(g, makeBeveledBox(0.22, 0.07, 0.12, 0.02, 0.01), 0x384354, { pos: [0, -0.78, 0] });
+        [-0.072, 0.072].forEach(bx => {
+          addToonMesh(g, getCachedGeo('pr_bar', () => new THREE.CylinderGeometry(0.048, 0.052, 0.40, 10)), 0x3f4c5e, { pos: [bx, -0.76, 0] });
+          addToonMesh(g, getCachedGeo('pr_tip', () => new THREE.CylinderGeometry(0.042, 0.042, 0.08, 10)), 0x4ef5b8, { pos: [bx, -0.97, 0], emissive: 0x34d399, emissiveIntensity: 0.95, outline: false, isBodyPart: false });
         });
-        muzzleY = -1.0;
+        muzzleY = -1.02;
       } else if (modId === 'minigun') {
-        addToonMesh(g, new THREE.BoxGeometry(0.34, 0.38, 0.34), 0xf59e0b, { pos: [0, -0.30, 0], texName: 'metalPanel' });
-        addToonMesh(g, new THREE.CylinderGeometry(0.15, 0.15, 0.20, 10), 0x334155, { pos: [side * 0.22, -0.30, 0], rot: [0, 0, Math.PI / 2] });
+        addToonMesh(g, makeBeveledBox(0.36, 0.38, 0.36, 0.06, 0.03), 0xf09a1a, { pos: [0, -0.31, 0], texName: 'metalPanel' });
+        addToonMesh(g, getCachedGeo('mg_drum', () => new THREE.CylinderGeometry(0.16, 0.16, 0.22, 12)), 0x384354, { pos: [side * 0.24, -0.31, 0], rot: [0, 0, Math.PI / 2] });
+        addToonMesh(g, getCachedGeo('mg_drumcap', () => new THREE.CylinderGeometry(0.10, 0.10, 0.24, 10)), 0xe2b144, { pos: [side * 0.24, -0.31, 0], rot: [0, 0, Math.PI / 2], outline: false });
         const barrelCluster = new THREE.Group();
-        barrelCluster.position.set(0, -0.68, 0);
+        barrelCluster.position.set(0, -0.69, 0);
         g.add(barrelCluster);
-        [[0.07, 0.07], [-0.07, 0.07], [0.07, -0.07], [-0.07, -0.07]].forEach(([bx, bz]) => {
-          addToonMesh(barrelCluster, new THREE.CylinderGeometry(0.038, 0.038, 0.54, 8), 0x475569, { pos: [bx, 0, bz] });
-        });
-        addToonMesh(barrelCluster, new THREE.CylinderGeometry(0.14, 0.14, 0.07, 10), 0xfacc15, { pos: [0, -0.18, 0] });
+        for (let bi = 0; bi < 6; bi++) {
+          const ang = (bi / 6) * Math.PI * 2;
+          addToonMesh(barrelCluster, getCachedGeo('mg_bar', () => new THREE.CylinderGeometry(0.032, 0.032, 0.56, 8)), 0x526072, { pos: [Math.cos(ang) * 0.088, 0, Math.sin(ang) * 0.088] });
+        }
+        addToonMesh(barrelCluster, getCachedGeo('mg_clamp', () => new THREE.CylinderGeometry(0.145, 0.145, 0.065, 12)), 0xf5c42e, { pos: [0, -0.16, 0] });
+        addToonMesh(barrelCluster, getCachedGeo('mg_clamp2', () => new THREE.CylinderGeometry(0.145, 0.145, 0.055, 12)), 0x262e3d, { pos: [0, 0.12, 0] });
         if (side < 0) anim.minigunBarrelsL.push(barrelCluster);
         else anim.minigunBarrelsR.push(barrelCluster);
-        muzzleY = -0.98;
+        muzzleY = -1.00;
       } else if (modId === 'triple') {
-        addToonMesh(g, new THREE.BoxGeometry(0.38, 0.42, 0.28), 0x9333ea, { pos: [0, -0.32, 0], texName: 'metalPanel' });
-        [-0.15, 0, 0.15].forEach((px, idx) => {
+        addToonMesh(g, makeTaperedPlate(0.32, 0.44, 0.42, 0.28, 0.04), 0x8b35ea, { pos: [0, -0.32, 0], texName: 'metalPanel' });
+        addToonMesh(g, getCachedGeo('tr_core', () => new THREE.OctahedronGeometry(0.10, 0)), 0xf0abfc, { pos: [0, -0.32, 0.14], emissive: 0xe879f9, emissiveIntensity: 0.95, outline: false, isBodyPart: false });
+        [-0.16, 0, 0.16].forEach((px, idx) => {
           const rotZ = (idx - 1) * 0.24;
-          addToonMesh(g, new THREE.BoxGeometry(0.08, 0.32, 0.12), 0x334155, { pos: [px, -0.62, 0], rot: [0, 0, rotZ] });
-          addToonMesh(g, new THREE.SphereGeometry(0.065, 8, 8), 0xf0abfc, { pos: [px * 1.35, -0.78, 0], emissive: 0xe879f9, emissiveIntensity: 0.95, outline: false });
+          addToonMesh(g, makeBeveledBox(0.085, 0.34, 0.13, 0.02, 0.012), 0x384354, { pos: [px, -0.62, 0], rot: [0, 0, rotZ] });
+          addToonMesh(g, getCachedGeo('tr_orb', () => new THREE.SphereGeometry(0.068, 10, 10)), 0xf5b8ff, { pos: [px * 1.36, -0.79, 0], emissive: 0xe879f9, emissiveIntensity: 0.95, outline: false, isBodyPart: false });
         });
       } else if (modId === 'cannon') {
-        addToonMesh(g, new THREE.BoxGeometry(0.42, 0.50, 0.42), 0xffffff, { pos: [0, -0.36, 0], texName: 'hazard' });
-        addToonMesh(g, new THREE.CylinderGeometry(0.18, 0.22, 0.44, 10), 0x334155, { pos: [0, -0.74, 0] });
-        addToonMesh(g, new THREE.CylinderGeometry(0.24, 0.24, 0.14, 10), 0x1e293b, { pos: [0, -0.96, 0] });
-        addToonMesh(g, new THREE.CylinderGeometry(0.13, 0.13, 0.08, 10), 0xfb923c, { pos: [0, -1.02, 0], emissive: 0xf97316, emissiveIntensity: 0.95, outline: false });
-        muzzleY = -1.08;
+        addToonMesh(g, makeBeveledBox(0.44, 0.50, 0.42, 0.06, 0.035), 0xd93829, { pos: [0, -0.36, 0], texName: 'metalPanel' });
+        addToonMesh(g, makeBeveledBox(0.46, 0.18, 0.44, 0.04, 0.02), 0xffffff, { pos: [0, -0.44, 0], texName: 'hazard' });
+        [-1, 1].forEach(s => {
+          addToonMesh(g, getCachedGeo('cn_pist', () => new THREE.CylinderGeometry(0.045, 0.045, 0.42, 8)), 0x8a97a8, { pos: [s * 0.23, -0.60, 0] });
+        });
+        addToonMesh(g, getCachedGeo('cn_bar', () => new THREE.CylinderGeometry(0.19, 0.23, 0.44, 14)), 0x3b4657, { pos: [0, -0.74, 0] });
+        addToonMesh(g, getCachedGeo('cn_muzz', () => new THREE.CylinderGeometry(0.25, 0.24, 0.16, 14)), 0x222936, { pos: [0, -0.96, 0] });
+        addToonMesh(g, getCachedGeo('cn_glow', () => new THREE.CylinderGeometry(0.14, 0.14, 0.08, 12)), 0xfb923c, { pos: [0, -1.03, 0], emissive: 0xf97316, emissiveIntensity: 0.95, outline: false, isBodyPart: false });
+        muzzleY = -1.10;
       } else if (modId === 'bomber') {
-        addToonMesh(g, new THREE.CylinderGeometry(0.24, 0.22, 0.56, 10), 0x7c3aed, { pos: [0, -0.40, 0], texName: 'metalPanel' });
-        addToonMesh(g, new THREE.CylinderGeometry(0.27, 0.27, 0.12, 10), 0x1e293b, { pos: [0, -0.68, 0] });
-        addToonMesh(g, new THREE.SphereGeometry(0.16, 10, 10), 0xf59e0b, { pos: [0, -0.72, 0], emissive: 0xf59e0b, emissiveIntensity: 0.9, outline: false });
-        muzzleY = -0.82;
+        addToonMesh(g, getCachedGeo('bm_body', () => new THREE.CylinderGeometry(0.26, 0.22, 0.54, 14)), 0xf0741a, { pos: [0, -0.40, 0], texName: 'metalPanel' });
+        addToonMesh(g, getCachedGeo('bm_band', () => new THREE.CylinderGeometry(0.275, 0.275, 0.12, 14)), 0x343d4d, { pos: [0, -0.36, 0] });
+        addToonMesh(g, getCachedGeo('bm_rim', () => new THREE.CylinderGeometry(0.285, 0.285, 0.13, 14)), 0x212836, { pos: [0, -0.68, 0] });
+        addToonMesh(g, getCachedGeo('bm_orb', () => new THREE.SphereGeometry(0.17, 12, 12)), 0xfacc15, { pos: [0, -0.73, 0], emissive: 0xf59e0b, emissiveIntensity: 0.9, outline: false, isBodyPart: false });
+        muzzleY = -0.84;
       }
 
       const flash = addGlowSprite(g, PROC_TEX.glowOrange, 0.9, [0, muzzleY, 0]);
@@ -3137,55 +3493,55 @@
       socket.add(g);
 
       if (modId === 'dash') {
-        addToonMesh(g, new THREE.BoxGeometry(0.28, 0.44, 0.30), 0x64748b, { pos: [0, -0.28, 0], texName: 'metalPanel' });
-        addToonMesh(g, new THREE.BoxGeometry(0.32, 0.22, 0.48), 0x334155, { pos: [0, -0.58, 0.08] });
-        addToonMesh(g, new THREE.BoxGeometry(0.34, 0.09, 0.20), 0x38bdf8, { pos: [0, -0.52, 0.24], emissive: 0x0284c7, emissiveIntensity: 0.45 });
+        addToonMesh(g, makeTaperedPlate(0.30, 0.26, 0.44, 0.30, 0.04), 0x627285, { pos: [0, -0.28, 0], texName: 'metalPanel' });
+        addToonMesh(g, makeBeveledBox(0.32, 0.21, 0.48, 0.06, 0.03), 0x364152, { pos: [0, -0.58, 0.08] });
+        addToonMesh(g, makeBeveledBox(0.34, 0.08, 0.18, 0.02, 0.012), 0x4ce8ff, { pos: [0, -0.52, 0.25], emissive: 0x0284c7, emissiveIntensity: 0.65, isBodyPart: false });
       } else if (modId === 'agile_boots') {
-        addToonMesh(g, new THREE.CylinderGeometry(0.13, 0.11, 0.46, 10), 0xf8fafc, { pos: [0, -0.28, 0] });
-        addToonMesh(g, new THREE.BoxGeometry(0.24, 0.18, 0.46), 0x10b981, { pos: [0, -0.58, 0.08] });
-        addToonMesh(g, new THREE.BoxGeometry(0.06, 0.22, 0.26), 0x38e8ff, { pos: [side * 0.15, -0.44, -0.14], rot: [0.35, 0, 0], emissive: 0x0284c7, emissiveIntensity: 0.4 });
+        addToonMesh(g, getCachedGeo('ag_shin', () => new THREE.CylinderGeometry(0.14, 0.115, 0.46, 12)), 0xedf2f7, { pos: [0, -0.28, 0], texName: 'metalPanel' });
+        addToonMesh(g, makeBeveledBox(0.26, 0.18, 0.48, 0.06, 0.025), 0x16a34a, { pos: [0, -0.58, 0.09] });
+        addToonMesh(g, makeBeveledBox(0.22, 0.07, 0.16, 0.02, 0.01), 0xedf2f7, { pos: [0, -0.52, 0.26] });
+        addToonMesh(g, makeTaperedPlate(0.05, 0.08, 0.24, 0.26, 0.015), 0x4ce8ff, { pos: [side * 0.15, -0.44, -0.14], rot: [0.35, 0, side * 0.18], emissive: 0x0284c7, emissiveIntensity: 0.6, isBodyPart: false });
       } else if (modId === 'turbo') {
-        addToonMesh(g, new THREE.BoxGeometry(0.34, 0.46, 0.36), 0xf97316, { pos: [0, -0.28, 0], texName: 'metalPanel' });
-        addToonMesh(g, new THREE.BoxGeometry(0.36, 0.24, 0.50), 0x1e293b, { pos: [0, -0.58, 0.08] });
-        addToonMesh(g, new THREE.CylinderGeometry(0.09, 0.12, 0.24, 10), 0xfacc15, { pos: [0, -0.34, -0.24], rot: [0.45, 0, 0] });
-        const flame = addToonMesh(g, new THREE.ConeGeometry(0.09, 0.34, 8), 0x38e8ff, {
-          pos: [0, -0.48, -0.36], rot: [-2.7, 0, 0], emissive: 0x38e8ff, emissiveIntensity: 1.0, outline: false
+        addToonMesh(g, makeTaperedPlate(0.36, 0.32, 0.46, 0.36, 0.045), 0xf06d1a, { pos: [0, -0.28, 0], texName: 'metalPanel' });
+        addToonMesh(g, makeBeveledBox(0.38, 0.23, 0.52, 0.06, 0.03), 0x262e3d, { pos: [0, -0.58, 0.08] });
+        addToonMesh(g, makeBeveledBox(0.30, 0.08, 0.18, 0.02, 0.012), 0xf5c42e, { pos: [0, -0.51, 0.26] });
+        addToonMesh(g, getCachedGeo('tb_noz', () => new THREE.CylinderGeometry(0.09, 0.13, 0.26, 12)), 0xf5c42e, { pos: [0, -0.34, -0.25], rot: [0.45, 0, 0] });
+        const flame = addToonMesh(g, getCachedGeo('tb_flm', () => new THREE.ConeGeometry(0.095, 0.36, 8)), 0x4ce8ff, {
+          pos: [0, -0.49, -0.37], rot: [-2.7, 0, 0], emissive: 0x38e8ff, emissiveIntensity: 1.0, outline: false, isBodyPart: false
         });
         anim.jetFlames.push(flame);
       } else if (modId === 'longdash') {
-        addToonMesh(g, new THREE.BoxGeometry(0.28, 0.46, 0.32), 0x7c3aed, { pos: [0, -0.28, 0], texName: 'metalPanel' });
-        addToonMesh(g, new THREE.BoxGeometry(0.30, 0.20, 0.48), 0x1e293b, { pos: [0, -0.58, 0.08] });
-        addToonMesh(g, new THREE.BoxGeometry(0.06, 0.36, 0.28), 0x38e8ff, { pos: [side * 0.18, -0.32, -0.14], rot: [0.25, side * 0.25, 0], emissive: 0x38e8ff, emissiveIntensity: 0.55 });
+        addToonMesh(g, makeTaperedPlate(0.30, 0.24, 0.46, 0.32, 0.04), 0x7c3aed, { pos: [0, -0.28, 0], texName: 'metalPanel' });
+        addToonMesh(g, makeBeveledBox(0.31, 0.20, 0.50, 0.06, 0.025), 0x232a38, { pos: [0, -0.58, 0.09] });
+        addToonMesh(g, makeTaperedPlate(0.05, 0.08, 0.38, 0.28, 0.015), 0x4ce8ff, { pos: [side * 0.18, -0.32, -0.14], rot: [0.25, side * 0.24, 0], emissive: 0x38e8ff, emissiveIntensity: 0.72, isBodyPart: false });
       }
     }
 
     function attachCoreMod3D(frontSock, backSock, modId, anim) {
       if (!modId || modId === 'none') return;
       if (modId === 'shield') {
-        addToonMesh(frontSock, new THREE.CylinderGeometry(0.15, 0.15, 0.10, 6), 0x38e8ff, {
-          pos: [0, 0, 0.03], rot: [Math.PI / 2, 0, 0], emissive: 0x38e8ff, emissiveIntensity: 0.95
-        });
+        addToonMesh(frontSock, getCachedGeo('cr_sh_ring', () => new THREE.CylinderGeometry(0.175, 0.175, 0.07, 6)), 0x3a4658, { pos: [0, 0, 0.02], rot: [Math.PI / 2, 0, 0], isBodyPart: false });
+        addToonMesh(frontSock, getCachedGeo('cr_sh_core', () => new THREE.CylinderGeometry(0.125, 0.125, 0.10, 6)), 0x4ce8ff, { pos: [0, 0, 0.04], rot: [Math.PI / 2, 0, 0], emissive: 0x38e8ff, emissiveIntensity: 0.95, outline: false, isBodyPart: false });
       } else if (modId === 'stealth') {
-        addToonMesh(frontSock, new THREE.OctahedronGeometry(0.15, 0), 0xc084fc, {
-          pos: [0, 0, 0.05], emissive: 0xa855f7, emissiveIntensity: 0.95
-        });
+        addToonMesh(frontSock, getCachedGeo('cr_st_base', () => new THREE.CylinderGeometry(0.17, 0.17, 0.07, 8)), 0x252038, { pos: [0, 0, 0.02], rot: [Math.PI / 2, 0, 0], isBodyPart: false });
+        addToonMesh(frontSock, getCachedGeo('cr_st_gem', () => new THREE.OctahedronGeometry(0.145, 0)), 0xc084fc, { pos: [0, 0, 0.06], emissive: 0xa855f7, emissiveIntensity: 0.95, isBodyPart: false });
       } else if (modId === 'repair_core') {
-        addToonMesh(frontSock, new THREE.BoxGeometry(0.24, 0.09, 0.08), 0x34d399, { pos: [0, 0, 0.04], emissive: 0x10b981, emissiveIntensity: 0.95 });
-        addToonMesh(frontSock, new THREE.BoxGeometry(0.09, 0.24, 0.08), 0x34d399, { pos: [0, 0, 0.04], emissive: 0x10b981, emissiveIntensity: 0.95 });
+        addToonMesh(frontSock, getCachedGeo('cr_rp_base', () => new THREE.CylinderGeometry(0.18, 0.18, 0.07, 12)), 0xedf2f7, { pos: [0, 0, 0.02], rot: [Math.PI / 2, 0, 0], isBodyPart: false });
+        addToonMesh(frontSock, makeBeveledBox(0.24, 0.09, 0.08, 0.02, 0.01), 0x34d399, { pos: [0, 0, 0.05], emissive: 0x10b981, emissiveIntensity: 0.95, outline: false, isBodyPart: false });
+        addToonMesh(frontSock, makeBeveledBox(0.09, 0.24, 0.08, 0.02, 0.01), 0x34d399, { pos: [0, 0, 0.05], emissive: 0x10b981, emissiveIntensity: 0.95, outline: false, isBodyPart: false });
       } else if (modId === 'jetwings') {
-        addToonMesh(frontSock, new THREE.CylinderGeometry(0.14, 0.14, 0.10, 6), 0x38bdf8, {
-          pos: [0, 0, 0.03], rot: [Math.PI / 2, 0, 0], emissive: 0x0284c7, emissiveIntensity: 0.85
-        });
-        addToonMesh(backSock, new THREE.BoxGeometry(0.56, 0.48, 0.28), 0x334155, { pos: [0, 0, -0.14] });
+        addToonMesh(frontSock, getCachedGeo('cr_jw_core', () => new THREE.CylinderGeometry(0.14, 0.14, 0.10, 6)), 0x38bdf8, { pos: [0, 0, 0.03], rot: [Math.PI / 2, 0, 0], emissive: 0x0284c7, emissiveIntensity: 0.85, isBodyPart: false });
+        addToonMesh(backSock, makeBeveledBox(0.58, 0.50, 0.28, 0.07, 0.03), 0x364152, { pos: [0, 0, -0.14], texName: 'metalPanel' });
+        addToonMesh(backSock, makeBeveledBox(0.18, 0.36, 0.10, 0.03, 0.015), 0x38bdf8, { pos: [0, 0.02, -0.28], emissive: 0x0284c7, emissiveIntensity: 0.6, isBodyPart: false });
         [-1, 1].forEach(side => {
           const wing = new THREE.Group();
           wing.position.set(side * 0.26, 0.10, -0.20);
           backSock.add(wing);
-          addToonMesh(wing, new THREE.BoxGeometry(0.98, 0.24, 0.08), 0x0284c7, { pos: [side * 0.46, 0.16, -0.06], rot: [0, -side * 0.25, side * 0.28] });
-          addToonMesh(wing, new THREE.BoxGeometry(0.76, 0.16, 0.06), 0x38e8ff, { pos: [side * 0.38, -0.04, -0.08], rot: [0, -side * 0.25, side * 0.12], emissive: 0x38e8ff, emissiveIntensity: 0.45 });
-          addToonMesh(wing, new THREE.CylinderGeometry(0.10, 0.14, 0.28, 10), 0x1e293b, { pos: [side * 0.04, -0.24, -0.06] });
-          const flame = addToonMesh(wing, new THREE.ConeGeometry(0.11, 0.46, 8), 0x38e8ff, {
-            pos: [side * 0.04, -0.56, -0.06], rot: [Math.PI, 0, 0], emissive: 0x38e8ff, emissiveIntensity: 1.0, outline: false
+          addToonMesh(wing, makeTaperedPlate(1.02, 0.72, 0.24, 0.08, 0.02), 0xf5c42e, { pos: [side * 0.48, 0.18, -0.06], rot: [0, -side * 0.25, side * 0.28] });
+          addToonMesh(wing, makeTaperedPlate(0.78, 0.54, 0.16, 0.06, 0.015), 0x38e8ff, { pos: [side * 0.38, -0.04, -0.08], rot: [0, -side * 0.25, side * 0.12], emissive: 0x38e8ff, emissiveIntensity: 0.55, isBodyPart: false });
+          addToonMesh(wing, getCachedGeo('jw_noz', () => new THREE.CylinderGeometry(0.10, 0.14, 0.28, 10)), 0x222a38, { pos: [side * 0.04, -0.24, -0.06] });
+          const flame = addToonMesh(wing, getCachedGeo('jw_flm', () => new THREE.ConeGeometry(0.11, 0.46, 8)), 0x4ce8ff, {
+            pos: [side * 0.04, -0.56, -0.06], rot: [Math.PI, 0, 0], emissive: 0x38e8ff, emissiveIntensity: 1.0, outline: false, isBodyPart: false
           });
           anim.jetFlames.push(flame);
           anim.wingGroups.push({ group: wing, side });
@@ -3224,8 +3580,9 @@
 
       anim.headGroup.rotation.y = Math.sin(t * 1.4) * 0.05;
       anim.bandanaRibbons.forEach((rib, idx) => {
-        rib.rotation.z = Math.sin(t * (isMoving ? 14 : 5) + idx * 1.1) * 0.22 + (idx === 0 ? 0.18 : -0.15);
-        rib.rotation.y = Math.cos(t * 4 + idx) * 0.16 - 0.35;
+        const baseZ = rib.userData.baseRotZ !== undefined ? rib.userData.baseRotZ : (idx === 0 ? 0.16 : -0.22);
+        rib.rotation.z = baseZ + Math.sin(t * (isMoving ? 14 : 4.6) + idx * 1.1) * 0.16;
+        rib.rotation.y = Math.cos(t * 3.8 + idx) * 0.14 - 0.24;
       });
 
       if (isMoving && !isFlying) {
@@ -3264,7 +3621,10 @@
       if (anim.muzzleR) { anim.muzzleTimerR = Math.max(0, anim.muzzleTimerR - dt); anim.muzzleR.visible = anim.muzzleTimerR > 0; }
 
       anim.tailSegments.forEach((seg, idx) => {
-        seg.rotation.y = Math.sin(t * (isMoving ? 8 : 4.2) - idx * 0.45) * 0.24;
+        const baseY = seg.userData.baseYaw || 0;
+        const baseX = seg.userData.basePitch || 0;
+        seg.rotation.y = baseY + Math.sin(t * (isMoving ? 8 : 3.8) - idx * 0.42) * (isMoving ? 0.22 : 0.11);
+        if (idx > 0) seg.rotation.x = baseX + Math.cos(t * 3.2 - idx * 0.35) * 0.03;
       });
 
       if (firingL || anim.spinL > 0.02) {
@@ -3308,11 +3668,14 @@
         if (anim.healRing.visible) anim.healRing.scale.setScalar(1 + Math.sin(t * 10) * 0.09);
       }
 
-      if (anim._lastStealth !== stealthOn) {
+      if (anim._lastStealth !== stealthOn || anim._lastHitFlash !== hitFlash) {
         anim._lastStealth = stealthOn;
+        anim._lastHitFlash = hitFlash;
         anim.bodyMeshes.forEach(m => {
           if (!m.userData._origMat) m.userData._origMat = m.material;
-          if (stealthOn) {
+          if (hitFlash && window.HIT_FLASH_MAT) {
+            m.material = window.HIT_FLASH_MAT;
+          } else if (stealthOn) {
             if (!m.userData._stealthMat) {
               m.userData._stealthMat = m.userData._origMat.clone();
               m.userData._stealthMat.transparent = true;
@@ -3321,16 +3684,6 @@
             m.material = m.userData._stealthMat;
           } else {
             m.material = m.userData._origMat;
-          }
-        });
-      }
-
-      if (anim._lastHitFlash !== hitFlash) {
-        anim._lastHitFlash = hitFlash;
-        anim.bodyMeshes.forEach(m => {
-          if (m.material && m.material.emissive) {
-            m.material.emissive.setHex(hitFlash ? 0xffffff : 0x000000);
-            m.material.emissiveIntensity = hitFlash ? 0.72 : 0;
           }
         });
       }
@@ -3966,11 +4319,11 @@
       arenaScene.fog = new THREE.Fog(0x1b74cc, 72, 158);
 
       arenaCamera = new THREE.PerspectiveCamera(50, VIEW_W / VIEW_H, 0.5, 190);
-      arenaScene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e3a5f, 0.96));
-      const aKey = new THREE.DirectionalLight(0xfff5e4, 0.98);
+      arenaScene.add(new THREE.HemisphereLight(0xf0f7ff, 0x2c4260, 0.66));
+      const aKey = new THREE.DirectionalLight(0xfff8ec, 0.84);
       aKey.position.set(14, 28, 18);
       arenaScene.add(aKey);
-      const aRim = new THREE.DirectionalLight(0x38e8ff, 0.78);
+      const aRim = new THREE.DirectionalLight(0x7dd3fc, 0.44);
       aRim.position.set(-14, 16, -20);
       arenaScene.add(aRim);
 
