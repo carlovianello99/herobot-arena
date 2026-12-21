@@ -397,7 +397,7 @@
       box-shadow: 0 1.5px 0 var(--outline);
     }
 
-    /* Arena Full 3D verticale 480x800 + HUD Canvas in sovrimpressione */
+    /* Arena Full 3D verticale 480x800 su PC + Tutto schermo su Mobile */
     .arena-viewport-frame {
       position: relative;
       height: min(100%, calc(96vw * 800 / 480));
@@ -411,6 +411,25 @@
       box-shadow: 0 6px 0 var(--outline);
       background: #0f172a;
       overflow: hidden;
+    }
+
+    @media (max-width: 767px), (hover: none) and (pointer: coarse) {
+      #view-battle {
+        padding: 0 !important;
+      }
+
+      .arena-viewport-frame {
+        width: 100%;
+        height: 100%;
+        aspect-ratio: auto;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+      }
+
+      #mobileControlsOverlay {
+        border-radius: 0 !important;
+      }
     }
 
     #arena3dHost {
@@ -1795,7 +1814,7 @@
     };
 
     const CHALLENGES = [
-      { id: 'win_3', title: 'Velocista dell\'Arena', getDesc: (s) => s.unlockChar ? `Vinci ${s.target} scontri per sbloccare Herobot Speedster.` : `Vinci ${s.target} scontri in arena.`, getVal: (st) => st.wins, steps: [{ target: 3, rewardCoins: 150, unlockChar: 'speedster' }, { target: 15, rewardCoins: 300 }, { target: 40, rewardCoins: 550 }, { target: 80, rewardCoins: 900 }] },
+      { id: 'win_3', title: 'Velocista dell\'Arena', getDesc: (s) => s.unlockChar ? `Vinci ${s.target} scontri entro 30 secondi per sbloccare Herobot Speedster.` : `Vinci ${s.target} scontri entro 30 secondi.`, getVal: (st) => st.fastWins || 0, steps: [{ target: 3, rewardCoins: 150, unlockChar: 'speedster' }, { target: 15, rewardCoins: 300 }, { target: 40, rewardCoins: 550 }, { target: 80, rewardCoins: 900 }] },
       { id: 'high_hp_win', title: 'Corazza Impenetrabile', getDesc: (s) => s.unlockChar ? `Vinci ${s.target} scontro restando sopra il 50% di vita per sbloccare Herobot Tank.` : `Vinci ${s.target} scontri restando sopra il 50% di vita.`, getVal: (st) => st.highHpWins, steps: [{ target: 1, rewardCoins: 150, unlockChar: 'tank' }, { target: 5, rewardCoins: 300 }, { target: 15, rewardCoins: 550 }, { target: 35, rewardCoins: 900 }] },
       { id: 'open_3_packs', title: 'Collezionista Gacha', getDesc: (s) => `Apri ${s.target} pacchetti nel negozio.`, getVal: (st) => st.packsOpened, steps: [{ target: 5, rewardCoins: 150 }, { target: 25, rewardCoins: 350 }, { target: 50, rewardCoins: 600 }, { target: 75, rewardCoins: 900 }, { target: 100, rewardCoins: 1300 }] },
       { id: 'win_10', title: 'Campione Herobot', getDesc: (s) => `Raggiungi ${s.target} vittorie totali in arena.`, getVal: (st) => st.wins, steps: [{ target: 5, rewardCoins: 150 }, { target: 25, rewardCoins: 400 }, { target: 50, rewardCoins: 700 }, { target: 75, rewardCoins: 1050 }, { target: 100, rewardCoins: 1500 }] },
@@ -1976,7 +1995,7 @@
         if (item.isDefault) inventory[item.id] = item.slot === 'arm' ? 2 : 1;
       }
       return {
-        coins: 150, wins: 0, highHpWins: 0, packsOpened: 0,
+        coins: 150, wins: 0, fastWins: 0, highHpWins: 0, packsOpened: 0,
         killsByChar: createInitialKillsByChar(),
         selectedChar: 'brawler', unlockedChars: ['brawler'], claimedChallenges: [],
         inventory, charProgress: createInitialCharProgress(), charOverrides: createInitialCharOverrides(),
@@ -2047,6 +2066,7 @@
       return {
         coins: typeof saved.coins === 'number' ? saved.coins : base.coins,
         wins: typeof saved.wins === 'number' ? saved.wins : base.wins,
+        fastWins: typeof saved.fastWins === 'number' ? saved.fastWins : base.fastWins,
         highHpWins: typeof saved.highHpWins === 'number' ? saved.highHpWins : base.highHpWins,
         packsOpened: typeof saved.packsOpened === 'number' ? saved.packsOpened : base.packsOpened,
         killsByChar: mergedKillsByChar, selectedChar, unlockedChars,
@@ -2075,6 +2095,8 @@
     // 4. MOTORE 3D HD CONDIVISO (THREE.JS + TEXTURE PROCEDURALI + POMELLI)
     // =========================================================================
     const VIEW_W = 480, VIEW_H = 800, CAM_ZOOM = 0.82, ARENA_W = 960, ARENA_H = 1600;
+    let arenaHudW = VIEW_W, arenaHudH = VIEW_H, arenaHudScale = 1;
+    let battleMobileScaleFactor = 1;
     const WORLD_SCALE = 0.04; // 25 px logici = 1.0 unità 3D
 
     function toWorldX(px) { return (px - ARENA_W / 2) * WORLD_SCALE; }
@@ -2984,7 +3006,31 @@
       const h = Math.max(1, host.clientHeight);
       sharedRenderer.setSize(w, h, false);
       if (currentView === 'battle') {
-        if (arenaCamera) { arenaCamera.aspect = w / h; arenaCamera.updateProjectionMatrix(); }
+        const aspect = w / h;
+        if (arenaCamera) {
+          arenaCamera.aspect = aspect;
+          // Mantiene invariata l'ampiezza orizzontale anche sugli smartphone molto alti
+          if (aspect < VIEW_W / VIEW_H) {
+            const refHalfTan = Math.tan((54 * Math.PI) / 360) * (VIEW_W / VIEW_H);
+            arenaCamera.fov = clamp((2 * Math.atan(refHalfTan / aspect) * 180) / Math.PI, 54, 64);
+          } else {
+            arenaCamera.fov = 54;
+          }
+          arenaCamera.updateProjectionMatrix();
+        }
+        const baseScale = Math.min(w / VIEW_W, h / VIEW_H) || 1;
+        arenaHudW = w / baseScale;
+        arenaHudH = h / baseScale;
+        const hudCanvas = document.getElementById('arenaHudCanvas');
+        if (hudCanvas) {
+          const dpr = state.quality3d === 'hd' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+          const targetW = Math.max(1, Math.round(w * dpr));
+          const targetH = Math.max(1, Math.round(h * dpr));
+          if (hudCanvas.width !== targetW) hudCanvas.width = targetW;
+          if (hudCanvas.height !== targetH) hudCanvas.height = targetH;
+          arenaHudScale = baseScale * dpr;
+        }
+        if (typeof updateMobileControlsScale === 'function') updateMobileControlsScale();
       } else {
         if (previewCamera) { previewCamera.aspect = w / h; previewCamera.updateProjectionMatrix(); }
       }
@@ -4341,10 +4387,6 @@
       switchView('battle');
 
       mount3DRenderer('arena3dHost');
-      if (arenaCamera) {
-        arenaCamera.fov = 54;
-        arenaCamera.updateProjectionMatrix();
-      }
       clearArena3DDynamic();
 
       arenaBush3dGroups.forEach(bg => {
@@ -4412,7 +4454,7 @@
         projectiles: [], beams: [], particles: [], explosions: [], texts: [],
         cam3x: startX3 * 0.72,
         cam3z: startZ3 + 16.5,
-        shake: 0, countdown: 2.2, pendingEndTimer: 0, pendingVictory: null, ended: false, elapsed: 0
+        shake: 0, countdown: 2.2, pendingEndTimer: 0, pendingVictory: null, ended: false, elapsed: 0, matchTime: 0
       };
 
       if (arenaCamera) {
@@ -4440,18 +4482,35 @@
       mobileMove.y = 0;
     }
 
+    function updateMobileControlsScale() {
+      const frame = document.getElementById('arenaViewportFrame');
+      if (frame && frame.clientWidth > 0 && frame.clientHeight > 0) {
+        battleMobileScaleFactor = Math.min(frame.clientWidth / VIEW_W, frame.clientHeight / VIEW_H);
+      } else {
+        battleMobileScaleFactor = 1;
+      }
+      const overlay = document.getElementById('mobileControlsOverlay');
+      if (overlay && !overlay.classList.contains('hidden')) {
+        overlay.querySelectorAll('.mobile-ctrl-item[data-ctrl-id]').forEach(el => {
+          const cfg = state.mobileLayout[el.dataset.ctrlId];
+          if (cfg) el.style.transform = `translate(-50%, -50%) scale(${cfg.scale * battleMobileScaleFactor})`;
+        });
+      }
+      return battleMobileScaleFactor;
+    }
+
     function setupMobileBattleControls(player) {
       const overlay = document.getElementById('mobileControlsOverlay');
       if (!overlay) return;
       overlay.innerHTML = '';
       if (state.controlMode !== 'mobile') { overlay.classList.add('hidden'); return; }
       overlay.classList.remove('hidden');
-      const frame = document.getElementById('arenaViewportFrame');
-      const f = (frame && frame.clientWidth > 0) ? (frame.clientWidth / VIEW_W) : 1;
+      const f = updateMobileControlsScale();
 
       const joyCfg = state.mobileLayout.joystick;
       const joyWrap = document.createElement('div');
       joyWrap.className = 'mobile-ctrl-item pointer-events-auto';
+      joyWrap.dataset.ctrlId = 'joystick';
       joyWrap.style.left = `${joyCfg.x}%`;
       joyWrap.style.top = `${joyCfg.y}%`;
       joyWrap.style.opacity = String(joyCfg.opacity ?? 0.9);
@@ -4464,8 +4523,8 @@
       let joyPid = null;
       const updateJoy = (cx, cy) => {
         const r = joyBase.getBoundingClientRect();
-        const dx = (cx - (r.left + r.width / 2)) / (joyCfg.scale * f || 1);
-        const dy = (cy - (r.top + r.height / 2)) / (joyCfg.scale * f || 1);
+        const dx = (cx - (r.left + r.width / 2)) / (joyCfg.scale * battleMobileScaleFactor || 1);
+        const dy = (cy - (r.top + r.height / 2)) / (joyCfg.scale * battleMobileScaleFactor || 1);
         const d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx), cd = Math.min(36, d);
         joyKnob.style.transform = `translate(${Math.cos(ang) * cd}px, ${Math.sin(ang) * cd}px)`;
         mobileMove.x = d > 6 ? (Math.cos(ang) * cd) / 36 : 0;
@@ -4480,6 +4539,7 @@
         const cfg = state.mobileLayout[actId];
         const wrap = document.createElement('div');
         wrap.className = 'mobile-ctrl-item pointer-events-auto';
+        wrap.dataset.ctrlId = actId;
         wrap.style.left = `${cfg.x}%`;
         wrap.style.top = `${cfg.y}%`;
         wrap.style.opacity = String(cfg.opacity ?? 0.9);
@@ -5363,6 +5423,7 @@
       let playerLockedTarget = null;
 
       if (bs.pendingVictory === null) {
+        bs.matchTime = (bs.matchTime || 0) + dt;
         for (const f of bs.fighters) {
           f.firingL = false;
           f.firingR = false;
@@ -5875,6 +5936,7 @@
       if (victory) {
         state.wins += 1;
         if (battleState.player.hp >= battleState.player.maxHp * 0.5) state.highHpWins += 1;
+        if ((battleState.matchTime || 0) <= 30) state.fastWins = (state.fastWins || 0) + 1;
       }
       saveState();
       updateHud();
@@ -5895,8 +5957,8 @@
       if (!_projVec || !arenaCamera) return null;
       _projVec.set(wx, wy, wz).project(arenaCamera);
       return {
-        x: (_projVec.x * 0.5 + 0.5) * VIEW_W,
-        y: (-_projVec.y * 0.5 + 0.5) * VIEW_H,
+        x: (_projVec.x * 0.5 + 0.5) * arenaHudW,
+        y: (-_projVec.y * 0.5 + 0.5) * arenaHudH,
         inFront: _projVec.z < 1
       };
     }
@@ -5926,8 +5988,8 @@
       ];
       const boxW = 54, boxH = 44, gap = 7;
       const totalW = slots.length * boxW + (slots.length - 1) * gap;
-      const startX = (VIEW_W - totalW) / 2;
-      const y = VIEW_H - boxH - 10;
+      const startX = (arenaHudW - totalW) / 2;
+      const y = arenaHudH - boxH - 10;
 
       ctx.save();
       slots.forEach((s, idx) => {
@@ -5967,7 +6029,8 @@
 
     function drawArenaHudOverlay(ctx, bs) {
       if (!ctx || !bs) return;
-      ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+      ctx.setTransform(arenaHudScale, 0, 0, arenaHudScale, 0, 0);
+      ctx.clearRect(0, 0, arenaHudW, arenaHudH);
 
       // 1. Barre HP & Badge Cespuglio proiettate sopra ogni Herobot 3D
       for (const f of bs.fighters) {
@@ -6036,13 +6099,13 @@
         const pt = project3DtoHud(toWorldX(wx), 1.5, toWorldZ(wy));
         if (!pt) return;
         let sx = pt.x, sy = pt.y;
-        if (!pt.inFront) { sx = VIEW_W - sx; sy = VIEW_H - sy; }
-        if (pt.inFront && sx >= 16 && sx <= VIEW_W - 16 && sy >= 16 && sy <= VIEW_H - 16) return;
-        const cx = VIEW_W / 2, cy = VIEW_H / 2;
+        if (!pt.inFront) { sx = arenaHudW - sx; sy = arenaHudH - sy; }
+        if (pt.inFront && sx >= 16 && sx <= arenaHudW - 16 && sy >= 16 && sy <= arenaHudH - 16) return;
+        const cx = arenaHudW / 2, cy = arenaHudH / 2;
         const ang = Math.atan2(sy - cy, sx - cx);
         const pad = 22;
-        const ax = clamp(cx + Math.cos(ang) * 900, pad, VIEW_W - pad);
-        const ay = clamp(cy + Math.sin(ang) * 900, pad + (bs.ctf ? 86 : 46), VIEW_H - pad);
+        const ax = clamp(cx + Math.cos(ang) * 900, pad, arenaHudW - pad);
+        const ay = clamp(cy + Math.sin(ang) * 900, pad + (bs.ctf ? 86 : 46), arenaHudH - pad);
         ctx.save();
         ctx.translate(ax, ay);
         ctx.rotate(ang);
@@ -6080,7 +6143,7 @@
         ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
         ctx.strokeStyle = bs.ctf.goldenFlag ? '#facc15' : '#090d1a';
         ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.roundRect(VIEW_W / 2 - 138, 56, 276, 34, 11); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(arenaHudW / 2 - 138, 56, 276, 34, 11); ctx.fill(); ctx.stroke();
 
         ctx.font = '900 14px Nunito, sans-serif';
         ctx.textAlign = 'center';
@@ -6088,11 +6151,11 @@
           ? '⚡ GOLDEN FLAG'
           : `${Math.floor(bs.ctf.timeLeft / 60)}:${String(Math.ceil(bs.ctf.timeLeft % 60)).padStart(2, '0')}`;
         ctx.fillStyle = '#38bdf8';
-        ctx.fillText(`🚩 ${bs.ctf.scores.blue}/${bs.ctf.targetScore}`, VIEW_W / 2 - 86, 78);
+        ctx.fillText(`🚩 ${bs.ctf.scores.blue}/${bs.ctf.targetScore}`, arenaHudW / 2 - 86, 78);
         ctx.fillStyle = bs.ctf.goldenFlag ? '#fde047' : '#ffffff';
-        ctx.fillText(timeStr, VIEW_W / 2, 78);
+        ctx.fillText(timeStr, arenaHudW / 2, 78);
         ctx.fillStyle = '#fb7185';
-        ctx.fillText(`${bs.ctf.scores.red}/${bs.ctf.targetScore} 🚩`, VIEW_W / 2 + 86, 78);
+        ctx.fillText(`${bs.ctf.scores.red}/${bs.ctf.targetScore} 🚩`, arenaHudW / 2 + 86, 78);
         ctx.restore();
       }
 
@@ -6101,11 +6164,11 @@
         ctx.save();
         ctx.fillStyle = 'rgba(9, 13, 26, 0.80)';
         ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.roundRect(VIEW_W / 2 - 125, VIEW_H / 2 - 30, 250, 56, 14); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(arenaHudW / 2 - 125, arenaHudH / 2 - 30, 250, 56, 14); ctx.fill(); ctx.stroke();
         ctx.font = '900 18px Nunito, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#fde047';
-        ctx.fillText(`⏳ RESPAWN TRA ${Math.ceil(bs.player.respawnTimer)}s`, VIEW_W / 2, VIEW_H / 2 + 5);
+        ctx.fillText(`⏳ RESPAWN TRA ${Math.ceil(bs.player.respawnTimer)}s`, arenaHudW / 2, arenaHudH / 2 + 5);
         ctx.restore();
       }
 
