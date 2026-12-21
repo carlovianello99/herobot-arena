@@ -2585,6 +2585,99 @@
         });
       }, 6, 1, 256, 256);
 
+      // Texture procedurale Tettoia Stadio (lato Sud visto dall'alto: lamiere blu-acciaio, lucernari azzurri, nervature e fascia stile Lobby)
+      PROC_TEX.stadiumRoof = makeCanvasTex((ctx, w, h) => {
+        const bg = ctx.createLinearGradient(0, 0, 0, h);
+        bg.addColorStop(0, '#4f7399');
+        bg.addColorStop(0.28, '#365578');
+        bg.addColorStop(0.75, '#253d5c');
+        bg.addColorStop(1, '#1a2d47');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Pannelli metallici della copertura con linee di giunzione cartoon
+        ctx.strokeStyle = '#0b182e';
+        ctx.lineWidth = 5;
+        for (let px = 0; px <= w; px += 128) {
+          ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
+        }
+        [44, 152, 224].forEach(py => {
+          ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(w, py); ctx.stroke();
+        });
+
+        // Riflessi chiari sul bordo superiore dei pannelli
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.16)';
+        for (let px = 6; px < w; px += 128) {
+          ctx.fillRect(px, 49, 116, 10);
+          ctx.fillRect(px, 157, 116, 10);
+        }
+
+        // Fascia anteriore stile Lobby vicino al bordo interno (verso il campo, in alto nella UV)
+        ctx.fillStyle = '#1d7fd4';
+        ctx.fillRect(0, 0, w, 40);
+        ctx.fillStyle = '#56c8fa';
+        ctx.fillRect(0, 0, w, 10);
+        // Dettagli diagonali giallo/arancio stile Lobby sul cornicione della tettoia
+        for (let bx = 28; bx < w; bx += 256) {
+          ctx.fillStyle = '#f6c338';
+          ctx.beginPath(); ctx.moveTo(bx, 12); ctx.lineTo(bx + 24, 12); ctx.lineTo(bx + 12, 38); ctx.lineTo(bx - 12, 38); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#e45735';
+          ctx.beginPath(); ctx.moveTo(bx + 32, 12); ctx.lineTo(bx + 96, 12); ctx.lineTo(bx + 84, 38); ctx.lineTo(bx + 20, 38); ctx.closePath(); ctx.fill();
+        }
+        ctx.fillStyle = '#0b182e';
+        ctx.fillRect(0, 39, w, 5);
+
+        // Lucernari vetrati ciano-azzurri incassati nella tettoia
+        for (let i = 0; i < 4; i++) {
+          const sx = i * 128 + 18;
+          const sy = 62;
+          const sw = 92;
+          const sh = 76;
+          ctx.fillStyle = '#0b182e';
+          ctx.fillRect(sx - 4, sy - 4, sw + 8, sh + 8);
+          const gg = ctx.createLinearGradient(sx, sy, sx + sw, sy + sh);
+          gg.addColorStop(0, '#38bdf8');
+          gg.addColorStop(0.45, '#1d7fd4');
+          gg.addColorStop(1, '#124682');
+          ctx.fillStyle = gg;
+          ctx.fillRect(sx, sy, sw, sh);
+          // Riflesso diagonale sul vetro
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.32)';
+          ctx.beginPath();
+          ctx.moveTo(sx + 10, sy);
+          ctx.lineTo(sx + 34, sy);
+          ctx.lineTo(sx + 14, sy + sh);
+          ctx.lineTo(sx, sy + sh);
+          ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(sx + 44, sy);
+          ctx.lineTo(sx + 54, sy);
+          ctx.lineTo(sx + 34, sy + sh);
+          ctx.lineTo(sx + 24, sy + sh);
+          ctx.closePath();
+          ctx.fill();
+          // Traverse metalliche sopra il lucernario
+          ctx.fillStyle = '#1a2d47';
+          ctx.fillRect(sx, sy + sh * 0.48, sw, 4);
+        }
+
+        // Griglie di aerazione / pannelli tecnici sulla parte posteriore della tettoia
+        for (let i = 0; i < 4; i++) {
+          const vx = i * 128 + 22;
+          const vy = 172;
+          ctx.fillStyle = '#15243a';
+          ctx.fillRect(vx, vy, 84, 38);
+          ctx.strokeStyle = '#0b182e';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(vx, vy, 84, 38);
+          ctx.fillStyle = '#38577a';
+          for (let ly = vy + 6; ly < vy + 34; ly += 8) {
+            ctx.fillRect(vx + 6, ly, 72, 3);
+          }
+        }
+      }, 1, 1, 512, 256);
+
       // --- Preview Scene (Lobby & Garage) ---
       previewScene = new THREE.Scene();
       previewCamera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
@@ -3507,6 +3600,7 @@
 
       const makeWallMat  = (repX) => new THREE.MeshBasicMaterial({ map: cloneCanvasTex(PROC_TEX.stadiumWall, repX, 1), side: THREE.DoubleSide });
       const makeCrowdMat = (repX) => new THREE.MeshBasicMaterial({ map: cloneCanvasTex(PROC_TEX.stadiumCrowd, repX, 1), side: THREE.DoubleSide });
+      const makeRoofMat  = (repX) => new THREE.MeshBasicMaterial({ map: cloneCanvasTex(PROC_TEX.stadiumRoof, repX, 1), side: THREE.DoubleSide });
       const makeLedMat   = (repX) => {
         const tex = cloneCanvasTex(PROC_TEX.stadiumLed, repX, 1);
         tex.wrapT = THREE.ClampToEdgeWrapping;
@@ -3594,18 +3688,112 @@
         g.add(wallTop);
 
         if (opts.lowSouth) {
-          // Lato Sud: tribuna bassa e inclinata dolcemente per non coprire mai l'Herobot vicino alla base blu
-          const d0 = 1.25, y0 = 1.55, d1 = 15.0, y1 = 4.2;
+          // Lato Sud (prospettiva da sopra la tribuna alleata): Tettoia dello stadio vista dall'alto
+          // Lascia sempre visibile l'intero campo fino al bordo sud (z = +32) senza coprire gli Herobot.
+          const roofSpanW = length + 35.0; // Copre per intero il lato Sud e raccorda gli angoli SW/SE
+          const d0 = 2.1, y0 = 3.9;        // Bordo anteriore aggettante della tettoia
+          const d1 = 18.8, y1 = 10.6;      // Bordo posteriore più alto (inclinato verso la camera)
           const slopeLen = Math.hypot(d1 - d0, y1 - y0);
-          const slopeAng = Math.atan2(d1 - d0, y1 - y0);
-          const crowdLow = new THREE.Mesh(new THREE.PlaneGeometry(length, slopeLen), makeCrowdMat(repCrowd));
-          crowdLow.position.set(0, (y0 + y1) / 2, -(d0 + d1) / 2);
-          crowdLow.rotation.x = -slopeAng;
-          g.add(crowdLow);
+          const slopePitch = Math.atan2(y1 - y0, d1 - d0);
 
-          const backCap = new THREE.Mesh(new THREE.BoxGeometry(length, 0.7, 1.4), steelLightMat);
-          backCap.position.set(0, y1 + 0.25, -d1 - 0.5);
-          g.add(backCap);
+          // Ombra profonda sotto la tettoia tra il muretto sud e il bordo aggettante
+          const underShadow = new THREE.Mesh(
+            new THREE.PlaneGeometry(roofSpanW, 4.6),
+            new THREE.MeshBasicMaterial({ color: 0x091426 })
+          );
+          underShadow.rotation.x = -Math.PI / 2;
+          underShadow.position.set(0, 0.08, -3.5);
+          g.add(underShadow);
+
+          // Superficie principale della tettoia (pannelli metallici, lucernari azzurri e strisce Lobby)
+          const roofGroup = new THREE.Group();
+          roofGroup.position.set(0, (y0 + y1) / 2, -(d0 + d1) / 2);
+          roofGroup.rotation.x = slopePitch; // Fronte (+Z locale) più basso, retro (-Z locale) più alto
+          g.add(roofGroup);
+
+          const roofTop = new THREE.Mesh(
+            new THREE.PlaneGeometry(roofSpanW, slopeLen),
+            makeRoofMat(Math.max(4, Math.round(roofSpanW / 14)))
+          );
+          roofTop.rotation.x = -Math.PI / 2;
+          roofGroup.add(roofTop);
+
+          // Spessore scuro sotto la lastra della tettoia (effetto solido 3D)
+          const roofSlab = new THREE.Mesh(
+            new THREE.BoxGeometry(roofSpanW, 0.55, slopeLen),
+            steelDarkMat
+          );
+          roofSlab.position.set(0, -0.30, 0);
+          roofGroup.add(roofSlab);
+
+          // Cornicione anteriore con bordino ciano luminoso
+          const frontFascia = new THREE.Mesh(
+            new THREE.BoxGeometry(roofSpanW + 0.2, 0.85, 0.72),
+            steelMidMat
+          );
+          frontFascia.position.set(0, -0.10, slopeLen / 2 - 0.22);
+          roofGroup.add(frontFascia);
+
+          const frontGlow = new THREE.Mesh(
+            new THREE.BoxGeometry(roofSpanW + 0.24, 0.16, 0.26),
+            railCyanMat
+          );
+          frontGlow.position.set(0, 0.28, slopeLen / 2 + 0.06);
+          roofGroup.add(frontGlow);
+
+          // Costolature / travi strutturali 3D rialzate lungo la tettoia
+          const ribPositions = [-30.0, -21.0, -13.0, -5.0, 5.0, 13.0, 21.0, 30.0];
+          ribPositions.forEach(rx => {
+            const rib = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.44, slopeLen + 0.1), steelLightMat);
+            rib.position.set(rx, 0.22, 0);
+            roofGroup.add(rib);
+
+            const ribTrim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.10, slopeLen * 0.82), railCyanMat);
+            ribTrim.position.set(rx, 0.46, 0.35);
+            roofGroup.add(ribTrim);
+          });
+
+          // Trave trasversale posteriore della copertura
+          const rearBeam = new THREE.Mesh(new THREE.BoxGeometry(roofSpanW, 0.85, 1.35), steelLightMat);
+          rearBeam.position.set(0, 0.38, -slopeLen / 2 + 0.65);
+          roofGroup.add(rearBeam);
+
+          // Retro dei fari dello stadio montati sul bordo della tettoia (puntati verso il campo)
+          [-14.5, -5.0, 5.0, 14.5].forEach(lx => {
+            const pod = new THREE.Group();
+            pod.position.set(lx, 0.48, slopeLen / 2 - 1.55);
+
+            // Staffe di supporto sulla tettoia
+            [-0.95, 0.95].forEach(sx => {
+              const leg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.72, 0.28), steelDarkMat);
+              leg.position.set(sx, 0.28, 0);
+              pod.add(leg);
+            });
+
+            // Corpo posteriore del faro inclinato verso l'arena
+            const housing = new THREE.Group();
+            housing.position.set(0, 0.78, 0.12);
+            housing.rotation.x = 0.24;
+            const backBox = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.86, 0.82), steelDarkMat);
+            housing.add(backBox);
+            const topCap = new THREE.Mesh(new THREE.BoxGeometry(3.32, 0.16, 0.90), steelLightMat);
+            topCap.position.y = 0.42;
+            housing.add(topCap);
+            // Alette di raffreddamento posteriori
+            [-0.85, 0, 0.85].forEach(fx => {
+              const fin = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.46, 0.14), steelMidMat);
+              fin.position.set(fx, 0, -0.44);
+              housing.add(fin);
+            });
+            // Striscia luminosa del fascio sul bordo anteriore (verso il campo)
+            const lensRim = new THREE.Mesh(new THREE.BoxGeometry(2.95, 0.18, 0.18), trimMat);
+            lensRim.position.set(0, -0.28, 0.42);
+            housing.add(lensRim);
+
+            pod.add(housing);
+            roofGroup.add(pod);
+          });
+
           return g;
         }
 
@@ -3748,9 +3936,14 @@
           cTower.rotation.y = sx < 0 ? Math.PI / 4 : -Math.PI / 4;
           stadiumGroup.add(cTower);
         } else {
-          // Angoli Sud-Ovest e Sud-Est: chiusura elegante bassa per proteggere la visuale della telecamera
-          addQuad(stadiumGroup, pz(1.25, 1.55), px(1.25, 1.55), px(15.0, 4.2), pz(15.0, 4.2), cornerCrowdMat);
-          addQuad(stadiumGroup, px(1.25, 0), px(16.2, 0), px(16.2, 14.8), px(1.25, 2.15), steelDarkMat);
+          // Angoli Sud-Ovest e Sud-Est: testata strutturale pulita che chiude le tribune laterali sotto la tettoia Sud
+          addQuad(stadiumGroup, px(1.25, 0), px(16.8, 0), px(16.8, 14.8), px(1.25, 2.15), steelDarkMat);
+          const endPillar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 15.2, 1.6), steelMidMat);
+          endPillar.position.set(sx * (halfW + 16.5), 7.6, sz * (halfH + 0.5));
+          stadiumGroup.add(endPillar);
+          const innerSupport = new THREE.Mesh(new THREE.BoxGeometry(1.1, 4.4, 1.4), steelLightMat);
+          innerSupport.position.set(sx * (halfW + 1.6), 2.2, sz * (halfH + 1.6));
+          stadiumGroup.add(innerSupport);
         }
       });
 
