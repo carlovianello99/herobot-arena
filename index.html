@@ -982,9 +982,9 @@
             </div>
           </button>
 
-          <button onclick="startMatch()" class="combat-btn flex flex-col items-center justify-center px-3.5 py-1 shrink-0">
+          <button id="lobbyCombatBtn" onclick="startMatch()" class="combat-btn flex flex-col items-center justify-center px-3.5 py-1 shrink-0">
             <span class="font-brawl text-sm sm:text-base leading-none">COMBATTI</span>
-            <span class="text-xs leading-none mt-0.5">⚔️</span>
+            <span id="lobbyCombatSub" class="text-xs leading-none mt-0.5">⚔️</span>
           </button>
         </div>
       </div>
@@ -1034,6 +1034,7 @@
 
         <!-- 2. Blocchetto stato avanzamento livello -->
         <div id="garageCharLevelBox" class="w-full"></div>
+        <div id="garageReadyBanner" class="hidden"></div>
 
         <!-- 3. Corsia Sinistra | Anteprima 3D Herobot | Corsia Destra -->
         <div class="flex items-stretch gap-1.5 sm:gap-2 w-full">
@@ -1353,6 +1354,30 @@
         <p id="garageModModalSubtitle" class="text-[10px] text-slate-300 mt-0.5 leading-tight"></p>
       </div>
       <div id="garageItemList" class="space-y-1.5 overflow-y-auto pr-0.5 flex-1 min-h-0"></div>
+    </div>
+  </div>
+
+  <!-- Modal Conferma Spostamento MOD -->
+  <div id="modTransferModal" onclick="if(event.target===this) closeModTransferModal()" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4">
+    <div class="brawl-card p-4 w-full max-w-sm text-center animate-pop-in space-y-3">
+      <div id="modTransferIcon" class="text-4xl leading-none">⚠️</div>
+      <h2 class="font-brawl text-2xl text-yellow-300 leading-none">MOD GIÀ EQUIPAGGIATA</h2>
+      <p id="modTransferMessage" class="text-xs text-slate-200 leading-relaxed"></p>
+      <div id="modTransferActions" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- Modal Avviso MOD Mancanti Prima della Partita -->
+  <div id="missingModsModal" onclick="if(event.target===this) closeMissingModsModal()" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4">
+    <div class="brawl-card p-4 w-full max-w-sm text-center animate-pop-in space-y-3">
+      <div class="text-4xl leading-none">🛠️</div>
+      <h2 class="font-brawl text-2xl text-yellow-300 leading-none">HEROBOT INCOMPLETO</h2>
+      <p id="missingModsMessage" class="text-xs text-slate-200 leading-relaxed"></p>
+      <div id="missingModsSlots" class="flex flex-wrap items-center justify-center gap-1.5"></div>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button onclick="closeMissingModsModal()" class="brawl-btn py-1.5 text-xs bg-slate-600">CHIUDI</button>
+        <button onclick="goToGarageFromMissingModal()" class="brawl-btn py-1.5 text-xs bg-emerald-500">🛠️ APRI GARAGE</button>
+      </div>
     </div>
   </div>
 
@@ -1868,7 +1893,8 @@
       if (ctrlId === 'joystick') {
         return `<div class="joystick-base ${selRing}">${JOYSTICK_RING_SVG}<div class="joystick-knob"${isBattle ? ' id="battleJoyKnob"' : ''}></div></div>`;
       }
-      const iconHtml = ITEMS[itemId]?.icon || '⚡';
+      const fallbackIcons = { leftArm: '🔫', rightArm: '🔫', legs: '👟', core: '🛡️', override: '⚡' };
+      const iconHtml = (itemId && ITEMS[itemId]?.icon) || fallbackIcons[ctrlId] || '⚡';
       const labelTxt = isBattle && ctrlId === 'override' ? '0%' : meta.short;
       const idAttr = isBattle ? ` id="mbtn-${ctrlId}"` : '';
       const cdHtml = isBattle ? `<div id="mcd-${ctrlId}" class="mobile-btn-cd" style="height:${ctrlId === 'override' ? '100%' : '0%'}"></div>` : '';
@@ -1910,6 +1936,55 @@
       const o = {};
       for (const id of Object.keys(CHARACTERS)) o[id] = null;
       return o;
+    }
+    const REQUIRED_MOD_SLOTS = ['leftArm', 'rightArm', 'legs', 'core'];
+    const SLOT_NAMES_IT = {
+      leftArm: 'Braccio SX',
+      rightArm: 'Braccio DX',
+      legs: 'Gambe',
+      core: 'Nucleo',
+      override: 'Override'
+    };
+    const SLOT_ICONS_IT = {
+      leftArm: '🔫',
+      rightArm: '🔫',
+      legs: '👟',
+      core: '🛡️',
+      override: '⚡'
+    };
+    function createEmptyLoadout() {
+      return { leftArm: null, rightArm: null, legs: null, core: null };
+    }
+    function createInitialCharLoadouts() {
+      const out = {};
+      for (const id of Object.keys(CHARACTERS)) out[id] = createEmptyLoadout();
+      return out;
+    }
+    function getCharLoadout(charId) {
+      const id = CHARACTERS[charId] ? charId : 'brawler';
+      if (!state.charLoadouts) state.charLoadouts = createInitialCharLoadouts();
+      if (!state.charLoadouts[id]) state.charLoadouts[id] = createEmptyLoadout();
+      return state.charLoadouts[id];
+    }
+    function getMissingModSlots(charId) {
+      const l = getCharLoadout(charId);
+      return REQUIRED_MOD_SLOTS.filter(k => !l[k] || !ITEMS[l[k]]);
+    }
+    function isHerobotReadyForBattle(charId) {
+      return getMissingModSlots(charId).length === 0;
+    }
+    function getItemEquipLocations(itemId) {
+      const locs = [];
+      for (const charId of Object.keys(CHARACTERS)) {
+        const l = getCharLoadout(charId);
+        for (const slotKey of REQUIRED_MOD_SLOTS) {
+          if (l[slotKey] === itemId) locs.push({ charId, slotKey });
+        }
+        if (state.charOverrides && state.charOverrides[charId] === itemId) {
+          locs.push({ charId, slotKey: 'override' });
+        }
+      }
+      return locs;
     }
     function createInitialKillsByChar() {
       const k = {};
@@ -1999,7 +2074,7 @@
         killsByChar: createInitialKillsByChar(),
         selectedChar: 'brawler', unlockedChars: ['brawler'], claimedChallenges: [],
         inventory, charProgress: createInitialCharProgress(), charOverrides: createInitialCharOverrides(),
-        loadout: { leftArm: 'blaster', rightArm: 'blaster', legs: 'dash', core: 'shield', override: 'superlaser' },
+        charLoadouts: createInitialCharLoadouts(),
         keybinds: { ...DEFAULT_KEYBINDS }, controlMode: detectDeviceControlMode(),
         mobileLayout: cloneDefaultMobileLayout(),
         quality3d: 'hd'
@@ -2026,11 +2101,35 @@
           }
         }
       }
+      const usedModCounts = {};
+      const canClaimMod = (itemId) => {
+        const owned = mergedInventory[itemId] || 0;
+        const used = usedModCounts[itemId] || 0;
+        if (used < owned) {
+          usedModCounts[itemId] = used + 1;
+          return true;
+        }
+        return false;
+      };
       const mergedCharOverrides = createInitialCharOverrides();
       if (saved.charOverrides && typeof saved.charOverrides === 'object') {
         for (const id of Object.keys(CHARACTERS)) {
           const ov = saved.charOverrides[id];
-          if (ov && ITEMS[ov]?.slot === 'override' && (mergedInventory[ov] || 0) > 0) mergedCharOverrides[id] = ov;
+          if (ov && ITEMS[ov]?.slot === 'override' && canClaimMod(ov)) mergedCharOverrides[id] = ov;
+        }
+      }
+      const mergedCharLoadouts = createInitialCharLoadouts();
+      if (saved.charLoadouts && typeof saved.charLoadouts === 'object') {
+        for (const id of Object.keys(CHARACTERS)) {
+          const cl = saved.charLoadouts[id];
+          if (!cl || typeof cl !== 'object') continue;
+          for (const slotKey of REQUIRED_MOD_SLOTS) {
+            const expectedSlot = (slotKey === 'leftArm' || slotKey === 'rightArm') ? 'arm' : slotKey;
+            const itemId = cl[slotKey];
+            if (itemId && ITEMS[itemId]?.slot === expectedSlot && canClaimMod(itemId)) {
+              mergedCharLoadouts[id][slotKey] = itemId;
+            }
+          }
         }
       }
       const mergedKillsByChar = createInitialKillsByChar();
@@ -2039,15 +2138,6 @@
           const k = Number(saved.killsByChar[id]);
           if (!Number.isNaN(k) && k > 0) mergedKillsByChar[id] = Math.floor(k);
         }
-      }
-      const mergedLoadout = { ...base.loadout };
-      if (saved.loadout && typeof saved.loadout === 'object') {
-        if (ITEMS[saved.loadout.leftArm]?.slot === 'arm' && (mergedInventory[saved.loadout.leftArm] || 0) > 0) mergedLoadout.leftArm = saved.loadout.leftArm;
-        if (ITEMS[saved.loadout.rightArm]?.slot === 'arm' && (mergedInventory[saved.loadout.rightArm] || 0) > 0) {
-          if (saved.loadout.rightArm !== mergedLoadout.leftArm || (mergedInventory[saved.loadout.rightArm] || 0) >= 2) mergedLoadout.rightArm = saved.loadout.rightArm;
-        }
-        if (ITEMS[saved.loadout.legs]?.slot === 'legs' && (mergedInventory[saved.loadout.legs] || 0) > 0) mergedLoadout.legs = saved.loadout.legs;
-        if (ITEMS[saved.loadout.core]?.slot === 'core' && (mergedInventory[saved.loadout.core] || 0) > 0) mergedLoadout.core = saved.loadout.core;
       }
       const mergedMobileLayout = cloneDefaultMobileLayout();
       if (saved.mobileLayout && typeof saved.mobileLayout === 'object') {
@@ -2072,7 +2162,7 @@
         killsByChar: mergedKillsByChar, selectedChar, unlockedChars,
         claimedChallenges: Array.isArray(saved.claimedChallenges) ? saved.claimedChallenges.filter(id => id !== 'win_3' && !String(id).startsWith('win_3_s')) : [],
         inventory: mergedInventory, charProgress: mergedCharProgress, charOverrides: mergedCharOverrides,
-        loadout: mergedLoadout, keybinds: { ...DEFAULT_KEYBINDS, ...(saved.keybinds || {}) },
+        charLoadouts: mergedCharLoadouts, keybinds: { ...DEFAULT_KEYBINDS, ...(saved.keybinds || {}) },
         controlMode: (manualControlModeOverride && typeof state !== 'undefined') ? state.controlMode : detectDeviceControlMode(),
         mobileLayout: mergedMobileLayout,
         quality3d: saved.quality3d === 'mobile' ? 'mobile' : 'hd'
@@ -4215,24 +4305,30 @@
       init3DResources();
       if (!previewScene) return;
       if (previewHeroAnim) previewScene.remove(previewHeroAnim.root);
-      previewHeroAnim = createHerobotModel(state.selectedChar, state.loadout);
+      previewHeroAnim = createHerobotModel(state.selectedChar, getCharLoadout(state.selectedChar));
       previewScene.add(previewHeroAnim.root);
       if (previewPedestal) previewPedestal.visible = (currentView === 'garage');
     }
 
     function triggerPreviewArmShot(side) {
       if (!previewHeroAnim) return;
+      const loadout = getCharLoadout(state.selectedChar);
+      const slotKey = side === 'L' ? 'leftArm' : 'rightArm';
+      const itemId = loadout[slotKey];
+      if (!itemId || !ITEMS[itemId]) {
+        showToast(`⚠️ Nessuna MOD equipaggiata su <b>${SLOT_NAMES_IT[slotKey]}</b>!`);
+        playSound('lose');
+        return;
+      }
+      const it = ITEMS[itemId];
       if (side === 'L') {
         previewHeroAnim.aimL = 1.0; previewHeroAnim.recoilL = 1.0;
         previewHeroAnim.muzzleTimerL = 0.11; previewHeroAnim.spinL = 1.0;
-        const it = ITEMS[state.loadout.leftArm];
-        playSound(it && it.damage >= 110 ? 'heavy' : 'shoot');
       } else {
         previewHeroAnim.aimR = 1.0; previewHeroAnim.recoilR = 1.0;
         previewHeroAnim.muzzleTimerR = 0.11; previewHeroAnim.spinR = 1.0;
-        const it = ITEMS[state.loadout.rightArm];
-        playSound(it && it.damage >= 110 ? 'heavy' : 'shoot');
       }
+      playSound(it.damage >= 110 ? 'heavy' : 'shoot');
     }
 
     function setupPreviewInteractions() {
@@ -4929,6 +5025,18 @@
       }
       if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
       if (e.code === 'Escape') {
+        const mModal = document.getElementById('missingModsModal');
+        if (mModal && !mModal.classList.contains('hidden')) {
+          e.preventDefault();
+          closeMissingModsModal();
+          return;
+        }
+        const tModal = document.getElementById('modTransferModal');
+        if (tModal && !tModal.classList.contains('hidden')) {
+          e.preventDefault();
+          closeModTransferModal();
+          return;
+        }
         const gModal = document.getElementById('garageModModal');
         if (gModal && !gModal.classList.contains('hidden')) {
           e.preventDefault();
@@ -5107,6 +5215,8 @@
       if (lobbyChBadge) { lobbyChBadge.textContent = claimable; lobbyChBadge.classList.toggle('hidden', claimable <= 0); }
       const lobbyPacksBadge = document.getElementById('lobbyPacksBadge');
       if (lobbyPacksBadge) lobbyPacksBadge.classList.toggle('hidden', state.coins < 100);
+      const lobbyGarageBadge = document.getElementById('lobbyGarageBadge');
+      if (lobbyGarageBadge) lobbyGarageBadge.classList.toggle('hidden', isHerobotReadyForBattle(state.selectedChar));
     }
 
     function mountSettingsInto(targetId) {
@@ -5124,6 +5234,7 @@
       }
       if (view !== 'lobby' && view !== 'garage') stopPreviewLoop();
       if (currentView === 'garage' && view !== 'garage') closeGarageModModal();
+      closeMissingModsModal();
       if (currentView === 'gacha' && view !== 'gacha') finishAllGachaSpins(true);
 
       listeningAction = null;
@@ -5231,6 +5342,20 @@
       if (fmt) fmt.textContent = selectedBattleMode === '3v3' ? '3 vs 3' : '1 vs 1';
       if (diffEl) diffEl.textContent = diffCfg.label;
 
+      const ready = isHerobotReadyForBattle(ch.id);
+      const combatBtn = document.getElementById('lobbyCombatBtn');
+      const combatSub = document.getElementById('lobbyCombatSub');
+      if (combatBtn) {
+        combatBtn.classList.toggle('opacity-65', !ready);
+        combatBtn.classList.toggle('grayscale-[35%]', !ready);
+      }
+      if (combatSub) {
+        combatSub.textContent = ready ? '⚔️' : '⚠️ MOD MANCANTI';
+        combatSub.className = ready
+          ? 'text-xs leading-none mt-0.5'
+          : 'font-sans text-[8px] font-black text-rose-100 leading-none mt-0.5';
+      }
+
       syncLobbyHeroPosition();
       mount3DRenderer('lobby3dHost');
       rebuildPreviewHero3D();
@@ -5262,7 +5387,7 @@
 
     function selectChar(charId) {
       if (!state.unlockedChars.includes(charId)) { showToast('🔒 Completa la sfida corrispondente per sbloccare questo Herobot!'); return; }
-      state.selectedChar = charId; saveState(); playSound('click'); renderGarage();
+      state.selectedChar = charId; saveState(); playSound('click'); renderGarage(); updateHud();
     }
 
     function openGarageModModal(slotKey) {
@@ -5275,27 +5400,164 @@
 
     function closeGarageModModal() {
       document.getElementById('garageModModal')?.classList.add('hidden');
+      closeModTransferModal();
+    }
+
+    function closeModTransferModal() {
+      document.getElementById('modTransferModal')?.classList.add('hidden');
+    }
+
+    function openMissingModsModal(charId, missingSlots) {
+      const modal = document.getElementById('missingModsModal');
+      const msgEl = document.getElementById('missingModsMessage');
+      const slotsEl = document.getElementById('missingModsSlots');
+      if (!modal || !msgEl || !slotsEl) return;
+
+      const ch = CHARACTERS[charId] || CHARACTERS.brawler;
+      msgEl.innerHTML = `Per entrare in partita con <b>${ch.name}</b> devi prima equipaggiare una MOD in tutti gli slot:`;
+      slotsEl.innerHTML = missingSlots.map(k =>
+        `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-400/80 text-[11px] font-black text-rose-100">${SLOT_ICONS_IT[k] || '🔧'} ${SLOT_NAMES_IT[k]}</span>`
+      ).join('');
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeMissingModsModal() {
+      document.getElementById('missingModsModal')?.classList.add('hidden');
+    }
+
+    function goToGarageFromMissingModal() {
+      closeMissingModsModal();
+      playSound('click');
+      switchView('garage');
+    }
+
+    function openModTransferModal(targetSlotKey, itemId, locs) {
+      const modal = document.getElementById('modTransferModal');
+      const iconEl = document.getElementById('modTransferIcon');
+      const msgEl = document.getElementById('modTransferMessage');
+      const actionsEl = document.getElementById('modTransferActions');
+      if (!modal || !msgEl || !actionsEl) return;
+
+      const targetCharId = state.selectedChar;
+      const targetChar = CHARACTERS[targetCharId];
+      const item = ITEMS[itemId];
+      const owned = state.inventory[itemId] || 0;
+
+      if (iconEl) iconEl.innerHTML = item ? item.icon : '⚠️';
+
+      if (locs.length === 1) {
+        const src = locs[0];
+        const srcChar = CHARACTERS[src.charId];
+        const sameHero = src.charId === targetCharId;
+        msgEl.innerHTML = sameHero
+          ? `Hai solo <b>x${owned} ${item.name}</b> ed è già equipaggiata su <b>${SLOT_NAMES_IT[src.slotKey]}</b> di <b>${srcChar.name}</b>.<br>Vuoi rimuoverla da <b>${SLOT_NAMES_IT[src.slotKey]}</b> per equipaggiarla su <b>${SLOT_NAMES_IT[targetSlotKey]}</b>?`
+          : `Hai solo <b>x${owned} ${item.name}</b> ed è già equipaggiata su <b>${srcChar.name}</b> (${SLOT_NAMES_IT[src.slotKey]}).<br>Vuoi rimuoverla da <b>${srcChar.name}</b> per equipaggiarla su <b>${targetChar.name}</b>?`;
+
+        actionsEl.innerHTML = `
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="closeModTransferModal()" class="brawl-btn py-1.5 text-xs bg-slate-600">ANNULLA</button>
+            <button onclick="confirmModTransfer('${src.charId}', '${src.slotKey}', '${targetCharId}', '${targetSlotKey}', '${itemId}')" class="brawl-btn py-1.5 text-xs bg-amber-500">🔄 SPOSTA MOD</button>
+          </div>
+        `;
+      } else {
+        msgEl.innerHTML = `Tutte le <b>x${owned}</b> copie di <b>${item.name}</b> sono già equipaggiate.<br>Scegli da quale Herobot rimuoverla per equipaggiarla su <b>${targetChar.name}</b> (${SLOT_NAMES_IT[targetSlotKey]}):`;
+        const moveBtns = locs.map(src => {
+          const srcName = CHARACTERS[src.charId]?.name || src.charId;
+          return `<button onclick="confirmModTransfer('${src.charId}', '${src.slotKey}', '${targetCharId}', '${targetSlotKey}', '${itemId}')" class="brawl-btn w-full py-1.5 px-2 text-xs bg-amber-500">🔄 Rimuovi da ${srcName} (${SLOT_NAMES_IT[src.slotKey]})</button>`;
+        }).join('');
+        actionsEl.innerHTML = `${moveBtns}<button onclick="closeModTransferModal()" class="brawl-btn w-full py-1.5 text-xs bg-slate-600">ANNULLA</button>`;
+      }
+
+      playSound('click');
+      modal.classList.remove('hidden');
+    }
+
+    function confirmModTransfer(fromCharId, fromSlotKey, toCharId, toSlotKey, itemId) {
+      if (fromSlotKey === 'override') {
+        state.charOverrides[fromCharId] = null;
+      } else {
+        getCharLoadout(fromCharId)[fromSlotKey] = null;
+      }
+
+      if (toSlotKey === 'override') {
+        state.charOverrides[toCharId] = itemId;
+      } else {
+        getCharLoadout(toCharId)[toSlotKey] = itemId;
+      }
+
+      saveState();
+      playSound('click');
+      closeModTransferModal();
+      closeGarageModModal();
+      renderGarage();
+      updateHud();
+
+      const itemName = ITEMS[itemId]?.name || itemId;
+      const fromName = CHARACTERS[fromCharId]?.name || fromCharId;
+      const toName = CHARACTERS[toCharId]?.name || toCharId;
+      showToast(fromCharId === toCharId
+        ? `🔄 <b>${itemName}</b> spostata su <b>${SLOT_NAMES_IT[toSlotKey]}</b>!`
+        : `🔄 <b>${itemName}</b> spostata da <b>${fromName}</b> a <b>${toName}</b>!`);
     }
 
     function selectGarageSlot(slotKey) { openGarageModModal(slotKey); }
 
     function equipItem(slotKey, itemId) {
+      const charId = state.selectedChar;
+
       if (slotKey === 'override') {
-        const prog = getCharProgress(state.selectedChar);
-        if (prog.level < MAX_CHAR_LEVEL) { showToast(`🔒 Porta questo Herobot al <b>Livello ${MAX_CHAR_LEVEL}</b> per sbloccare il Chip Override!`); playSound('lose'); return; }
-        if (itemId === null) { state.charOverrides[state.selectedChar] = null; saveState(); playSound('click'); closeGarageModModal(); renderGarage(); showToast('⚡ Ripristinata la Super Personale!'); return; }
-        if ((state.inventory[itemId] || 0) <= 0) return;
-        state.charOverrides[state.selectedChar] = itemId; saveState(); playSound('click'); closeGarageModModal(); renderGarage(); return;
+        const prog = getCharProgress(charId);
+        if (prog.level < MAX_CHAR_LEVEL) {
+          showToast(`🔒 Porta questo Herobot al <b>Livello ${MAX_CHAR_LEVEL}</b> per sbloccare il Chip Override!`);
+          playSound('lose');
+          return;
+        }
+        if (itemId === null) {
+          state.charOverrides[charId] = null;
+          saveState(); playSound('click'); closeGarageModModal(); renderGarage(); updateHud();
+          showToast('⚡ Ripristinata la Super Personale!');
+          return;
+        }
+        const owned = state.inventory[itemId] || 0;
+        if (owned <= 0) return;
+        if (state.charOverrides[charId] === itemId) return;
+
+        const locs = getItemEquipLocations(itemId);
+        if (owned - locs.length <= 0) {
+          openModTransferModal('override', itemId, locs);
+          return;
+        }
+        state.charOverrides[charId] = itemId;
+        saveState(); playSound('click'); closeGarageModModal(); renderGarage(); updateHud();
+        return;
       }
-      const qty = state.inventory[itemId] || 0;
-      if (qty <= 0) return;
-      if (slotKey === 'leftArm' && state.loadout.rightArm === itemId && qty < 2) { showToast(`⚠️ Hai solo <b>x1 ${ITEMS[itemId].name}</b> ed è già sul Braccio DX!`); playSound('lose'); return; }
-      if (slotKey === 'rightArm' && state.loadout.leftArm === itemId && qty < 2) { showToast(`⚠️ Hai solo <b>x1 ${ITEMS[itemId].name}</b> ed è già sul Braccio SX!`); playSound('lose'); return; }
-      state.loadout[slotKey] = itemId; saveState(); playSound('click'); closeGarageModModal(); renderGarage();
+
+      const loadout = getCharLoadout(charId);
+      if (itemId === null) {
+        loadout[slotKey] = null;
+        saveState(); playSound('click'); closeGarageModModal(); renderGarage(); updateHud();
+        showToast(`🔧 MOD rimossa da <b>${SLOT_NAMES_IT[slotKey]}</b>.`);
+        return;
+      }
+
+      const owned = state.inventory[itemId] || 0;
+      if (owned <= 0) return;
+      if (loadout[slotKey] === itemId) return;
+
+      const locs = getItemEquipLocations(itemId);
+      if (owned - locs.length <= 0) {
+        openModTransferModal(slotKey, itemId, locs);
+        return;
+      }
+
+      loadout[slotKey] = itemId;
+      saveState(); playSound('click'); closeGarageModModal(); renderGarage(); updateHud();
     }
 
     function renderGarageModModal() {
       const activeChar = CHARACTERS[state.selectedChar] || CHARACTERS.brawler;
+      const activeLoadout = getCharLoadout(activeChar.id);
       const activeProg = getCharProgress(activeChar.id);
       const overrideUnlocked = activeProg.level >= MAX_CHAR_LEVEL;
       const meta = GARAGE_SLOT_META[selectedGarageSlot] || GARAGE_SLOT_META.leftArm;
@@ -5315,38 +5577,66 @@
           const ownedOverrides = Object.values(ITEMS).filter(it => it.slot === 'override' && (state.inventory[it.id] || 0) > 0);
           const defaultCard = `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2" style="border-left: 4px solid #38bdf8;"><div class="flex items-start gap-2 min-w-0 flex-1"><span class="text-lg leading-none shrink-0 mt-0.5">${defaultSuperItem.icon}</span><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-brawl text-sm text-white leading-none">${defaultSuperItem.name}</span><span class="px-1 py-0.5 rounded text-[8px] font-black leading-none bg-sky-600 text-sky-100">PERSONALE</span></div><p class="text-[10px] text-slate-300 leading-snug mt-0.5">${defaultSuperItem.desc}</p></div></div><div class="shrink-0">${!customEquipped ? `<span class="inline-block px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400 font-brawl text-[10px] text-sky-300 whitespace-nowrap">✅ ATTIVA</span>` : `<button onclick="equipItem('override', null)" class="brawl-btn px-2 py-1 text-[10px] bg-sky-500 whitespace-nowrap">USA</button>`}</div></div>`;
           const ownedCards = ownedOverrides.map(it => {
+            const qty = state.inventory[it.id] || 0;
+            const locs = getItemEquipLocations(it.id);
+            const freeCount = Math.max(0, qty - locs.length);
             const isEquipped = customEquipped === it.id;
-            return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2" style="border-left: 4px solid #f59e0b;"><div class="flex items-start gap-2 min-w-0 flex-1"><span class="text-lg leading-none shrink-0 mt-0.5">${it.icon}</span><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-brawl text-sm text-white leading-none">${it.name}</span><span class="px-1 py-0.5 rounded text-[8px] font-black leading-none bg-amber-500 text-[#090d1a]">LEGGENDARIO</span><span class="text-[10px] font-black text-yellow-300 leading-none">x${state.inventory[it.id]}</span></div><p class="text-[10px] text-slate-300 leading-snug mt-0.5">${it.desc}</p></div></div><div class="shrink-0">${isEquipped ? `<span class="inline-block px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400 font-brawl text-[10px] text-amber-300 whitespace-nowrap">✅ ATTIVA</span>` : `<button onclick="equipItem('override', '${it.id}')" class="brawl-btn px-2 py-1 text-[10px] bg-emerald-500 whitespace-nowrap">EQUIPAGGIA</button>`}</div></div>`;
+            const needsTransfer = !isEquipped && freeCount <= 0;
+            const usedBadge = needsTransfer && locs[0]
+              ? `<span class="px-1 py-0.5 rounded text-[8px] font-black leading-none bg-amber-500/20 border border-amber-400/70 text-amber-200">SU ${(CHARACTERS[locs[0].charId]?.name || '').replace('Herobot ', '').toUpperCase()}</span>`
+              : '';
+            const actionHtml = isEquipped
+              ? `<span class="inline-block px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400 font-brawl text-[10px] text-amber-300 whitespace-nowrap">✅ ATTIVA</span>`
+              : `<button onclick="equipItem('override', '${it.id}')" class="brawl-btn px-2 py-1 text-[10px] ${needsTransfer ? 'bg-amber-500' : 'bg-emerald-500'} whitespace-nowrap">${needsTransfer ? 'SPOSTA' : 'EQUIPAGGIA'}</button>`;
+            return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2" style="border-left: 4px solid #f59e0b;"><div class="flex items-start gap-2 min-w-0 flex-1"><span class="text-lg leading-none shrink-0 mt-0.5">${it.icon}</span><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-brawl text-sm text-white leading-none">${it.name}</span><span class="px-1 py-0.5 rounded text-[8px] font-black leading-none bg-amber-500 text-[#090d1a]">LEGGENDARIO</span><span class="text-[10px] font-black text-yellow-300 leading-none">Disp. ${freeCount}/${qty}</span>${usedBadge}</div><p class="text-[10px] text-slate-300 leading-snug mt-0.5">${it.desc}</p></div></div><div class="shrink-0">${actionHtml}</div></div>`;
           }).join('');
           itemListEl.innerHTML = defaultCard + ownedCards;
         }
       } else {
         const items = Object.values(ITEMS).filter(it => it.slot === meta.itemSlot && (state.inventory[it.id] || 0) > 0);
-        itemListEl.innerHTML = items.map(it => {
-          const qty = state.inventory[it.id] || 0;
-          const rar = RARITY_STYLES[it.rarity] || RARITY_STYLES.common;
-          const isEquipped = state.loadout[selectedGarageSlot] === it.id;
-          const usedOnOtherArm = (selectedGarageSlot === 'leftArm' && state.loadout.rightArm === it.id && qty < 2)
-            || (selectedGarageSlot === 'rightArm' && state.loadout.leftArm === it.id && qty < 2);
-          const actionHtml = isEquipped
-            ? `<span class="inline-block px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400 font-brawl text-[10px] text-sky-300 whitespace-nowrap">✅ ATTIVA</span>`
-            : `<button onclick="equipItem('${selectedGarageSlot}', '${it.id}')" class="brawl-btn px-2 py-1 text-[10px] ${usedOnOtherArm ? 'bg-slate-600' : 'bg-emerald-500'} whitespace-nowrap">${usedOnOtherArm ? (selectedGarageSlot === 'leftArm' ? 'SU DX' : 'SU SX') : 'EQUIPAGGIA'}</button>`;
-          return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2" style="border-left: 4px solid ${rar.border};"><div class="flex items-start gap-2 min-w-0 flex-1"><span class="text-lg leading-none shrink-0 mt-0.5">${it.icon}</span><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-brawl text-sm text-white leading-none">${it.name}</span><span class="px-1 py-0.5 rounded text-[8px] font-black leading-none ${rar.bg} ${rar.text}">${rar.label}</span><span class="text-[10px] font-black text-yellow-300 leading-none">x${qty}</span></div><p class="text-[10px] text-slate-300 leading-snug mt-0.5">${it.desc}</p></div></div><div class="shrink-0">${actionHtml}</div></div>`;
-        }).join('');
+        if (items.length === 0) {
+          itemListEl.innerHTML = `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-4 text-center text-xs text-slate-300">Nessuna MOD disponibile in inventario per questo slot. Apri pacchetti nel Negozio!</div>`;
+        } else {
+          itemListEl.innerHTML = items.map(it => {
+            const qty = state.inventory[it.id] || 0;
+            const rar = RARITY_STYLES[it.rarity] || RARITY_STYLES.common;
+            const isEquipped = activeLoadout[selectedGarageSlot] === it.id;
+            const locs = getItemEquipLocations(it.id);
+            const freeCount = Math.max(0, qty - locs.length);
+            const needsTransfer = !isEquipped && freeCount <= 0;
+
+            let usedBadge = '';
+            if (needsTransfer && locs.length > 0) {
+              const first = locs[0];
+              const label = first.charId === activeChar.id
+                ? (first.slotKey === 'leftArm' ? 'SU BR. SX' : 'SU BR. DX')
+                : `SU ${(CHARACTERS[first.charId]?.name || '').replace('Herobot ', '').toUpperCase()}`;
+              usedBadge = `<span class="px-1 py-0.5 rounded text-[8px] font-black leading-none bg-amber-500/20 border border-amber-400/70 text-amber-200">${label}</span>`;
+            }
+
+            const actionHtml = isEquipped
+              ? `<div class="flex flex-col items-end gap-1"><span class="inline-block px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-400 font-brawl text-[10px] text-sky-300 whitespace-nowrap">✅ ATTIVA</span><button onclick="equipItem('${selectedGarageSlot}', null)" class="brawl-btn px-2 py-0.5 text-[9px] bg-rose-600 whitespace-nowrap">RIMUOVI</button></div>`
+              : `<button onclick="equipItem('${selectedGarageSlot}', '${it.id}')" class="brawl-btn px-2 py-1 text-[10px] ${needsTransfer ? 'bg-amber-500' : 'bg-emerald-500'} whitespace-nowrap">${needsTransfer ? 'SPOSTA' : 'EQUIPAGGIA'}</button>`;
+
+            return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2" style="border-left: 4px solid ${rar.border};"><div class="flex items-start gap-2 min-w-0 flex-1"><span class="text-lg leading-none shrink-0 mt-0.5">${it.icon}</span><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-brawl text-sm text-white leading-none">${it.name}</span><span class="px-1 py-0.5 rounded text-[8px] font-black leading-none ${rar.bg} ${rar.text}">${rar.label}</span><span class="text-[10px] font-black ${freeCount > 0 ? 'text-yellow-300' : 'text-amber-300'} leading-none">Disp. ${freeCount}/${qty}</span>${usedBadge}</div><p class="text-[10px] text-slate-300 leading-snug mt-0.5">${it.desc}</p></div></div><div class="shrink-0">${actionHtml}</div></div>`;
+          }).join('');
+        }
       }
       itemListEl.scrollTop = 0;
     }
 
     function renderGarage() {
       const activeChar = CHARACTERS[state.selectedChar] || CHARACTERS.brawler;
+      const activeLoadout = getCharLoadout(activeChar.id);
       const activeProg = getCharProgress(activeChar.id);
       const overrideUnlocked = activeProg.level >= MAX_CHAR_LEVEL;
 
-      // 1. Selezione Herobot (icona, nome, livello, vita, velocità)
+      // 1. Selezione Herobot (icona, nome, livello, stato MOD, vita, velocità)
       document.getElementById('garageCharList').innerHTML = Object.values(CHARACTERS).map(ch => {
         const unlocked = state.unlockedChars.includes(ch.id);
         const selected = state.selectedChar === ch.id;
         const cp = getCharProgress(ch.id);
+        const ready = isHerobotReadyForBattle(ch.id);
         const shortName = ch.name.replace('Herobot ', '').toUpperCase();
         return `
           <button onclick="selectChar('${ch.id}')" class="brawl-btn p-1.5 sm:p-2 text-left flex flex-col justify-between gap-1.5 min-w-0 ${selected ? 'bg-[#243056] ring-2 ring-white' : (unlocked ? 'bg-[#151c33]' : 'bg-slate-800/80 opacity-65')}">
@@ -5356,7 +5646,7 @@
               </div>
               <div class="min-w-0 flex-1 leading-tight">
                 <div class="font-brawl text-[10px] sm:text-xs ${selected ? 'text-yellow-300' : 'text-white'} truncate leading-none">${shortName}</div>
-                <div class="text-[8px] sm:text-[10px] font-sans font-black ${unlocked ? 'text-sky-300' : 'text-slate-400'} mt-0.5 leading-none whitespace-nowrap" style="text-shadow:none;">${unlocked ? `LIV. ${cp.level}` : '🔒 BLOCCATO'}</div>
+                <div class="text-[8px] sm:text-[10px] font-sans font-black ${unlocked ? (ready ? 'text-sky-300' : 'text-amber-300') : 'text-slate-400'} mt-0.5 leading-none whitespace-nowrap" style="text-shadow:none;">${unlocked ? `LIV. ${cp.level}${ready ? '' : ' ⚠️'}` : '🔒 BLOCCATO'}</div>
               </div>
             </div>
             <div class="w-full space-y-1 font-sans" style="text-shadow:none;">
@@ -5373,24 +5663,44 @@
         `;
       }).join('');
 
-      // 2. Blocchetto stato avanzamento livello
+      // 2. Blocchetto stato avanzamento livello + avviso slot mancanti
       document.getElementById('garageCharLevelBox').innerHTML = renderCharLevelHtml(activeChar.id);
+      const missingSlots = getMissingModSlots(activeChar.id);
+      const readyBanner = document.getElementById('garageReadyBanner');
+      if (readyBanner) {
+        if (missingSlots.length > 0) {
+          readyBanner.className = 'w-full bg-rose-500/20 border-2 border-rose-400/80 rounded-xl px-2.5 py-1.5 text-[10px] sm:text-xs font-extrabold text-rose-100 text-center';
+          readyBanner.innerHTML = `⚠️ Equipaggia tutti gli slot per combattere — Mancano: <b>${missingSlots.map(k => SLOT_NAMES_IT[k]).join(', ')}</b>`;
+        } else {
+          readyBanner.className = 'hidden';
+          readyBanner.innerHTML = '';
+        }
+      }
 
-      // 3. Pulsanti MOD nelle due corsie laterali
+      // 3. Pulsanti MOD nelle due corsie laterali (supportano lo stato VUOTO)
       const laneSlots = [
-        { key: 'leftArm', label: 'BRACCIO SX', item: ITEMS[state.loadout.leftArm] || ITEMS.blaster },
-        { key: 'legs',    label: 'GAMBE',      item: ITEMS[state.loadout.legs] || ITEMS.dash },
-        { key: 'rightArm', label: 'BRACCIO DX', item: ITEMS[state.loadout.rightArm] || ITEMS.blaster },
-        { key: 'core',    label: 'NUCLEO',     item: ITEMS[state.loadout.core] || ITEMS.shield }
+        { key: 'leftArm', label: 'BRACCIO SX' },
+        { key: 'legs',    label: 'GAMBE' },
+        { key: 'rightArm', label: 'BRACCIO DX' },
+        { key: 'core',    label: 'NUCLEO' }
       ];
       laneSlots.forEach(s => {
         const btn = document.getElementById(`garageBtn-${s.key}`);
         if (!btn) return;
-        btn.innerHTML = `
-          <span class="text-sm sm:text-lg leading-none">${s.item.icon}</span>
-          <span class="text-[8.5px] sm:text-[10px] text-white leading-[1.08] whitespace-normal break-words mt-0.5">${s.label}</span>
-          <span class="font-sans text-[7.5px] sm:text-[9px] font-extrabold text-sky-300 leading-[1.1] whitespace-normal break-words w-full" style="text-shadow:none;">${s.item.name}</span>
-        `;
+        const item = activeLoadout[s.key] ? ITEMS[activeLoadout[s.key]] : null;
+        btn.classList.toggle('ring-1', !item);
+        btn.classList.toggle('ring-rose-400/90', !item);
+        btn.innerHTML = item
+          ? `
+            <span class="text-sm sm:text-lg leading-none">${item.icon}</span>
+            <span class="text-[8.5px] sm:text-[10px] text-white leading-[1.08] whitespace-normal break-words mt-0.5">${s.label}</span>
+            <span class="font-sans text-[7.5px] sm:text-[9px] font-extrabold text-sky-300 leading-[1.1] whitespace-normal break-words w-full" style="text-shadow:none;">${item.name}</span>
+          `
+          : `
+            <span class="text-sm sm:text-lg leading-none opacity-85">➕</span>
+            <span class="text-[8.5px] sm:text-[10px] text-white leading-[1.08] whitespace-normal break-words mt-0.5">${s.label}</span>
+            <span class="font-sans text-[7.5px] sm:text-[9px] font-black text-rose-300 leading-[1.1] whitespace-normal break-words w-full" style="text-shadow:none;">VUOTO</span>
+          `;
       });
 
       // 4. Pulsante Override sotto tutto
@@ -5699,7 +6009,8 @@
       Object.entries(state.mobileLayout).forEach(([ctrlId, cfg]) => {
         const meta = MOBILE_CONTROL_META[ctrlId];
         if (!meta) return;
-        const itemId = ctrlId === 'override' ? getEffectiveOverride(state.selectedChar) : state.loadout[ctrlId];
+        const activeLoadout = getCharLoadout(state.selectedChar);
+        const itemId = ctrlId === 'override' ? getEffectiveOverride(state.selectedChar) : activeLoadout[ctrlId];
         const wrap = document.createElement('div');
         wrap.className = 'mobile-ctrl-item cursor-grab';
         wrap.style.left = `${cfg.x}%`; wrap.style.top = `${cfg.y}%`; wrap.style.opacity = String(cfg.opacity ?? 0.9);
@@ -5934,9 +6245,17 @@
     }
 
     function startMatch() {
+      const missingSlots = getMissingModSlots(state.selectedChar);
+      if (missingSlots.length > 0) {
+        playSound('lose');
+        openMissingModsModal(state.selectedChar, missingSlots);
+        return;
+      }
+
       initAudio();
       battlePaused = false;
       closeModePickerModal();
+      closeMissingModsModal();
       stopPreviewLoop();
       switchView('battle');
 
@@ -5954,7 +6273,7 @@
 
       const player = createFighter({
         id: 'player', team: 'blue', isPlayer: true, charId: state.selectedChar,
-        loadout: { ...state.loadout, override: getEffectiveOverride(state.selectedChar) },
+        loadout: { ...getCharLoadout(state.selectedChar), override: getEffectiveOverride(state.selectedChar) },
         x: ARENA_W / 2, y: ARENA_H - 145, diff, isCtf
       });
       const fighters = [player];
