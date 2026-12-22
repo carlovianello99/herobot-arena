@@ -1,0 +1,1128 @@
+// =========================================================================
+// 5. INPUT & ACCOUNT
+// =========================================================================
+const activeInputs = new Set();
+const mobileActions = new Set();
+const mobileMove = { x: 0, y: 0 };
+let listeningAction = null;
+let selectedMobileCtrl = 'joystick';
+let authModalTab = 'login';
+
+function formatKeyCode(code) {
+  if (!code) return '-';
+  if (code === 'Space') return 'SPAZIO';
+  if (code === 'ArrowUp') return '↑';
+  if (code === 'ArrowDown') return '↓';
+  if (code === 'ArrowLeft') return '←';
+  if (code === 'ArrowRight') return '→';
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  if (code === 'Mouse0') return 'MOUSE SX';
+  if (code === 'Mouse1') return 'MOUSE CENTRO';
+  if (code === 'Mouse2') return 'MOUSE DX';
+  if (code.startsWith('Mouse')) return 'MOUSE ' + code.slice(5);
+  return code.toUpperCase();
+}
+
+function startListeningKeybind(actionKey) { listeningAction = actionKey; renderSettings(); }
+function assignKeybind(code) {
+  if (!listeningAction) return;
+  state.keybinds[listeningAction] = code;
+  listeningAction = null;
+  saveState(); playSound('click'); renderSettings();
+  showToast(`✅ Comando assegnato: <b>${formatKeyCode(code)}</b>`);
+}
+function resetKeybinds() {
+  state.keybinds = { ...DEFAULT_KEYBINDS };
+  listeningAction = null;
+  saveState(); playSound('click'); renderSettings();
+  showToast('↺ Comandi PC ripristinati!');
+}
+function isActionActive(action) {
+  return activeInputs.has(state.keybinds[action]) || mobileActions.has(action);
+}
+
+window.addEventListener('keydown', (e) => {
+  if (listeningAction) {
+    e.preventDefault();
+    if (e.code === 'Escape') { listeningAction = null; renderSettings(); return; }
+    assignKeybind(e.code); return;
+  }
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  if (e.code === 'Escape') {
+    const mModal = document.getElementById('missingModsModal');
+    if (mModal && !mModal.classList.contains('hidden')) {
+      e.preventDefault();
+      closeMissingModsModal();
+      return;
+    }
+    const tModal = document.getElementById('modTransferModal');
+    if (tModal && !tModal.classList.contains('hidden')) {
+      e.preventDefault();
+      closeModTransferModal();
+      return;
+    }
+    const gModal = document.getElementById('garageModModal');
+    if (gModal && !gModal.classList.contains('hidden')) {
+      e.preventDefault();
+      closeGarageModModal();
+      return;
+    }
+  }
+  if (currentView === 'battle') {
+    if (e.code === 'Escape' && battleState && !battleState.ended) {
+      e.preventDefault();
+      if (battlePaused) resumeBattleFromPause(); else openBattlePauseModal();
+      return;
+    }
+    if (battlePaused) return;
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+    const firstPress = !activeInputs.has(e.code);
+    activeInputs.add(e.code);
+    if (firstPress && battleState && !battleState.ended && battleState.countdown <= 0 && battleState.player.hp > 0) {
+      if (e.code === state.keybinds.legs) activateLegs(battleState.player);
+      if (e.code === state.keybinds.core) activateCore(battleState.player);
+      if (e.code === state.keybinds.override) activateOverride(battleState.player);
+    }
+  }
+});
+window.addEventListener('keyup', (e) => activeInputs.delete(e.code));
+window.addEventListener('mousedown', (e) => {
+  if (listeningAction) { e.preventDefault(); assignKeybind(`Mouse${e.button}`); return; }
+  if (currentView === 'battle' && !battlePaused && state.controlMode === 'pc') {
+    if (e.target && e.target.closest('button')) return;
+    const code = `Mouse${e.button}`;
+    const firstPress = !activeInputs.has(code);
+    activeInputs.add(code);
+    if (firstPress && battleState && !battleState.ended && battleState.countdown <= 0 && battleState.player.hp > 0) {
+      if (code === state.keybinds.legs) activateLegs(battleState.player);
+      if (code === state.keybinds.core) activateCore(battleState.player);
+      if (code === state.keybinds.override) activateOverride(battleState.player);
+    }
+  }
+});
+window.addEventListener('mouseup', (e) => activeInputs.delete(`Mouse${e.button}`));
+window.addEventListener('contextmenu', (e) => { if (currentView === 'battle' || listeningAction) e.preventDefault(); });
+window.addEventListener('blur', () => { activeInputs.clear(); mobileActions.clear(); mobileMove.x = 0; mobileMove.y = 0; });
+
+function updateAccountUI() {
+  const nameEl = document.getElementById('accountNameLabel');
+  const subEl = document.getElementById('accountSubLabel');
+  const info = window.CloudStorage ? window.CloudStorage.getAccountInfo() : null;
+  if (nameEl && subEl) {
+    if (info) {
+      nameEl.textContent = info.username.toUpperCase();
+      subEl.textContent = 'ONLINE';
+      subEl.classList.remove('text-slate-300');
+      subEl.classList.add('text-emerald-300');
+    } else {
+      nameEl.textContent = 'OSPITE';
+      subEl.textContent = 'ACCEDI';
+      subEl.classList.remove('text-emerald-300');
+      subEl.classList.add('text-slate-300');
+    }
+  }
+}
+
+function handleProfileCardClick() {
+  const info = window.CloudStorage ? window.CloudStorage.getAccountInfo() : null;
+  if (info) {
+    const modal = document.getElementById('logoutConfirmModal');
+    const userEl = document.getElementById('logoutConfirmUser');
+    if (userEl) userEl.textContent = info.username;
+    if (modal) modal.classList.remove('hidden');
+  } else {
+    openAuthModal();
+  }
+}
+function closeLogoutConfirmModal() { document.getElementById('logoutConfirmModal')?.classList.add('hidden'); }
+
+function openAuthModal() {
+  const modal = document.getElementById('authModal');
+  const loggedBox = document.getElementById('authLoggedInBox');
+  const formBox = document.getElementById('authFormBox');
+  const errBox = document.getElementById('authErrorMsg');
+  if (!modal) return;
+  if (errBox) errBox.classList.add('hidden');
+  const info = window.CloudStorage ? window.CloudStorage.getAccountInfo() : null;
+  if (info) {
+    loggedBox.classList.remove('hidden');
+    formBox.classList.add('hidden');
+    document.getElementById('authUserLabel').textContent = info.username;
+    document.getElementById('authProviderLabel').textContent = info.type === 'google'
+      ? `Account Google (${info.email || 'Connesso'}) • Salvataggio attivo`
+      : 'Account Herobot • Salvataggio online attivo';
+  } else {
+    loggedBox.classList.add('hidden');
+    formBox.classList.remove('hidden');
+    setAuthTab(authModalTab);
+  }
+  modal.classList.remove('hidden');
+}
+function closeAuthModal() { document.getElementById('authModal')?.classList.add('hidden'); }
+
+function setAuthTab(tab) {
+  authModalTab = tab;
+  const loginBtn = document.getElementById('authTab-login');
+  const regBtn = document.getElementById('authTab-register');
+  const submitBtn = document.getElementById('authSubmitBtn');
+  document.getElementById('authErrorMsg')?.classList.add('hidden');
+  if (loginBtn && regBtn) {
+    loginBtn.className = `brawl-btn py-1 text-xs ${tab === 'login' ? 'bg-sky-500 ring-2 ring-white' : 'bg-slate-600'}`;
+    regBtn.className = `brawl-btn py-1 text-xs ${tab === 'register' ? 'bg-sky-500 ring-2 ring-white' : 'bg-slate-600'}`;
+  }
+  if (submitBtn) submitBtn.textContent = tab === 'login' ? '🔑 ACCEDI' : '✨ CREA ACCOUNT';
+}
+
+function showAuthError(msg) {
+  const errBox = document.getElementById('authErrorMsg');
+  if (!errBox) return;
+  errBox.textContent = msg;
+  errBox.classList.remove('hidden');
+}
+
+function refreshActiveView() {
+  updateHud(); updateAccountUI(); applyQuality3DSetting();
+  if (currentView === 'lobby') renderLobby();
+  if (currentView === 'garage') renderGarage();
+  if (currentView === 'gacha') renderGacha();
+  if (currentView === 'challenges') renderChallenges();
+  if (currentView === 'settings') renderSettings();
+}
+
+async function handleAuthSubmit() {
+  const username = (document.getElementById('authUsername')?.value || '').trim();
+  const password = document.getElementById('authPassword')?.value || '';
+  const submitBtn = document.getElementById('authSubmitBtn');
+  if (!window.CloudStorage) { showAuthError('Servizio di login non pronto.'); return; }
+  if (submitBtn) submitBtn.disabled = true;
+  const res = authModalTab === 'register'
+    ? await window.CloudStorage.registerAccount(username, password, state)
+    : await window.CloudStorage.loginAccount(username, password);
+  if (submitBtn) submitBtn.disabled = false;
+  if (!res.ok) { showAuthError(res.error); return; }
+  if (res.data) state = mergeSavedState(res.data);
+  saveState(); refreshActiveView(); closeAuthModal(); playSound('win');
+  showToast(authModalTab === 'register' ? `🎉 Account <b>${res.account.username}</b> creato!` : `👋 Bentornato, <b>${res.account.username}</b>!`);
+}
+
+async function handleGoogleLogin() {
+  const gBtn = document.getElementById('googleLoginBtn');
+  if (!window.CloudStorage) return;
+  if (gBtn) gBtn.disabled = true;
+  const res = await window.CloudStorage.loginWithGoogle();
+  if (gBtn) gBtn.disabled = false;
+  if (!res.ok) { showAuthError(res.error); return; }
+  if (res.data) state = mergeSavedState(res.data);
+  saveState(); refreshActiveView(); closeAuthModal(); playSound('win');
+  showToast(`👋 Accesso Google riuscito: <b>${res.account.username}</b>!`);
+}
+
+async function handleLogout() {
+  if (window.CloudStorage) await window.CloudStorage.logoutAccount();
+  updateAccountUI(); closeLogoutConfirmModal(); closeAuthModal();
+  showToast('🚪 Sei uscito dal tuo account.');
+}
+
+// =========================================================================
+// 6. NAVIGAZIONE, POPUP MODALITÀ & RENDER VISTE
+// =========================================================================
+function updateHud() {
+  const coinsEl = document.getElementById('hudCoins');
+  const winsEl = document.getElementById('hudWins');
+  if (coinsEl) coinsEl.textContent = state.coins;
+  if (winsEl) winsEl.textContent = state.wins;
+
+  const claimable = CHALLENGES.filter(c => getChallengeStatus(c).canClaim).length;
+  const badge = document.getElementById('challengesBadge');
+  const lobbyChBadge = document.getElementById('lobbyChallengesBadge');
+  if (badge) { badge.textContent = claimable; badge.classList.toggle('hidden', claimable <= 0); }
+  if (lobbyChBadge) { lobbyChBadge.textContent = claimable; lobbyChBadge.classList.toggle('hidden', claimable <= 0); }
+  const lobbyPacksBadge = document.getElementById('lobbyPacksBadge');
+  if (lobbyPacksBadge) lobbyPacksBadge.classList.toggle('hidden', state.coins < 100);
+  const lobbyGarageBadge = document.getElementById('lobbyGarageBadge');
+  if (lobbyGarageBadge) lobbyGarageBadge.classList.toggle('hidden', isHerobotReadyForBattle(state.selectedChar));
+}
+
+function mountSettingsInto(targetId) {
+  const shared = document.getElementById('settingsSharedContent');
+  const target = document.getElementById(targetId);
+  if (shared && target && shared.parentElement !== target) target.appendChild(shared);
+}
+
+function switchView(view) {
+  if (currentView === 'battle' && view !== 'battle') {
+    stopBattleLoop();
+    battlePaused = false;
+    document.getElementById('battlePauseModal')?.classList.add('hidden');
+    mountSettingsInto('settingsPageMount');
+  }
+  if (view !== 'lobby' && view !== 'garage') stopPreviewLoop();
+  if (currentView === 'garage' && view !== 'garage') closeGarageModModal();
+  closeMissingModsModal();
+  if (currentView === 'gacha' && view !== 'gacha') finishAllGachaSpins(true);
+
+  listeningAction = null;
+  currentView = view;
+
+  const isBattle = view === 'battle';
+  const appShell = document.getElementById('appShell');
+  const header = document.getElementById('mainHeader');
+  const secondaryNav = document.getElementById('secondaryNav');
+  const mainContainer = document.getElementById('mainContainer');
+  if (header) header.classList.toggle('hidden', isBattle);
+  if (secondaryNav) {
+    const showNav = view !== 'lobby' && !isBattle;
+    secondaryNav.classList.toggle('hidden', !showNav);
+    secondaryNav.classList.toggle('flex', showNav);
+  }
+  const isFixedFitView = (view === 'lobby' || view === 'battle');
+  if (appShell) {
+    appShell.classList.toggle('flex', isFixedFitView);
+    appShell.classList.toggle('flex-col', isFixedFitView);
+    appShell.classList.toggle('overflow-hidden', isFixedFitView);
+    appShell.classList.toggle('block', !isFixedFitView);
+    appShell.classList.toggle('app-scrollable', !isFixedFitView);
+    appShell.scrollTop = 0;
+  }
+  if (mainContainer) {
+    mainContainer.classList.toggle('flex-1', isFixedFitView);
+    mainContainer.classList.toggle('min-h-0', isFixedFitView);
+    mainContainer.classList.toggle('overflow-hidden', isFixedFitView);
+    mainContainer.classList.toggle('max-w-5xl', !isBattle);
+    mainContainer.classList.toggle('p-1.5', !isBattle);
+    mainContainer.classList.toggle('sm:p-2.5', !isBattle);
+    mainContainer.classList.toggle('pb-6', !isFixedFitView);
+    mainContainer.classList.toggle('p-0', isBattle);
+  }
+
+  ['lobby', 'battle', 'garage', 'gacha', 'challenges', 'settings'].forEach(v => {
+    const el = document.getElementById(`view-${v}`);
+    if (el) el.classList.toggle('hidden', v !== view);
+    const nav = document.getElementById(`nav-${v}`);
+    if (nav) {
+      nav.classList.toggle('ring-2', v === view);
+      nav.classList.toggle('ring-white', v === view);
+    }
+  });
+
+  if (view === 'lobby') renderLobby();
+  if (view === 'garage') renderGarage();
+  if (view === 'gacha') renderGacha();
+  if (view === 'challenges') renderChallenges();
+  if (view === 'settings') { mountSettingsInto('settingsPageMount'); renderSettings(); }
+  updateHud();
+}
+
+function openModePickerModal() {
+  playSound('click');
+  syncModePickerButtons();
+  document.getElementById('modePickerModal')?.classList.remove('hidden');
+}
+function closeModePickerModal() {
+  document.getElementById('modePickerModal')?.classList.add('hidden');
+  renderLobby();
+}
+function syncModePickerButtons() {
+  ['elimination', 'ctf'].forEach(t => {
+    const btn = document.getElementById(`gtype-${t}`);
+    if (btn) { btn.classList.toggle('ring-2', t === selectedGameType); btn.classList.toggle('ring-white', t === selectedGameType); }
+  });
+  ['1v1', '3v3'].forEach(m => {
+    const btn = document.getElementById(`mode-${m}`);
+    if (btn) { btn.classList.toggle('ring-2', m === selectedBattleMode); btn.classList.toggle('ring-white', m === selectedBattleMode); }
+  });
+  ['easy', 'normal', 'hard'].forEach(d => {
+    const btn = document.getElementById(`diff-${d}`);
+    if (btn) { btn.classList.toggle('ring-2', d === selectedDifficulty); btn.classList.toggle('ring-white', d === selectedDifficulty); }
+  });
+}
+function setGameType(type) { selectedGameType = type; playSound('click'); syncModePickerButtons(); renderLobby(); }
+function setBattleMode(mode) { selectedBattleMode = mode; playSound('click'); syncModePickerButtons(); renderLobby(); }
+function setDifficulty(diff) { selectedDifficulty = diff; playSound('click'); syncModePickerButtons(); renderLobby(); }
+
+function renderLobby() {
+  const lobbyBg = document.getElementById('lobbyBgImg');
+  if (lobbyBg && lobbyBg.complete && lobbyBg.naturalWidth > 0) {
+    lobbyBg.classList.remove('hidden');
+    document.querySelector('.lobby-pedestal-glow')?.classList.add('hidden');
+  }
+  const ch = CHARACTERS[state.selectedChar] || CHARACTERS.brawler;
+  const prog = getCharProgress(ch.id);
+  document.getElementById('lobbyCharName').textContent = ch.name.toUpperCase();
+  document.getElementById('lobbyLevelVal').textContent = prog.level;
+
+  const isCtf = selectedGameType === 'ctf';
+  const thumb = document.getElementById('lobbyModeThumb');
+  const title = document.getElementById('lobbyModeTitle');
+  const fmt = document.getElementById('lobbyModeFormat');
+  const diffEl = document.getElementById('lobbyModeDiff');
+  const diffCfg = DIFFICULTIES[selectedDifficulty] || DIFFICULTIES.normal;
+
+  if (thumb) {
+    thumb.textContent = isCtf ? '🚩' : '⚔️';
+    thumb.className = `w-8 h-8 rounded-lg ${isCtf ? 'bg-rose-600' : 'bg-emerald-600'} border-2 border-[#090d1a] flex items-center justify-center text-base shrink-0`;
+  }
+  if (title) title.textContent = isCtf ? 'CATTURA LA BANDIERA' : 'ELIMINAZIONE';
+  if (fmt) fmt.textContent = selectedBattleMode === '3v3' ? '3 vs 3' : '1 vs 1';
+  if (diffEl) diffEl.textContent = diffCfg.label;
+
+  const ready = isHerobotReadyForBattle(ch.id);
+  const combatBtn = document.getElementById('lobbyCombatBtn');
+  const combatSub = document.getElementById('lobbyCombatSub');
+  if (combatBtn) {
+    combatBtn.classList.toggle('opacity-65', !ready);
+    combatBtn.classList.toggle('grayscale-[35%]', !ready);
+  }
+  if (combatSub) {
+    combatSub.textContent = ready ? '⚔️' : '⚠️ MOD MANCANTI';
+    combatSub.className = ready
+      ? 'text-xs leading-none mt-0.5'
+      : 'font-sans text-[8px] font-black text-rose-100 leading-none mt-0.5';
+  }
+
+  syncLobbyHeroPosition();
+  mount3DRenderer('lobby3dHost');
+  rebuildPreviewHero3D();
+  startPreviewLoop();
+  requestAnimationFrame(() => { syncLobbyHeroPosition(); resizeShared3D(); });
+}
+
+// =========================================================================
+// 7. GARAGE, PACCHETTI, SFIDE & IMPOSTAZIONI
+// =========================================================================
+const GARAGE_SLOT_META = {
+  leftArm:  { label: 'BRACCIO SX', title: '🔫 BRACCIO SX', subtitle: "Scegli la MOD da equipaggiare sul braccio sinistro.", itemSlot: 'arm' },
+  rightArm: { label: 'BRACCIO DX', title: '🔫 BRACCIO DX', subtitle: "Scegli la MOD da equipaggiare sul braccio destro.", itemSlot: 'arm' },
+  legs:     { label: 'GAMBE',      title: '👟 GAMBE',      subtitle: "Scegli la MOD per velocità e scatto.", itemSlot: 'legs' },
+  core:     { label: 'NUCLEO',     title: '🛡️ NUCLEO',     subtitle: "Scegli il modulo tattico sul petto.", itemSlot: 'core' },
+  override: { label: 'OVERRIDE',   title: '⚡ OVERRIDE',   subtitle: "Personalizza la mossa speciale del tuo Herobot.", itemSlot: 'override' }
+};
+
+function renderMiniStatBlocks(val, activeColor) {
+  const filled = clamp(Math.round(val), 1, 5);
+  let html = '<div class="flex items-center gap-0.5 w-full">';
+  for (let i = 1; i <= 5; i++) {
+    const bg = i <= filled ? activeColor : '#0f172a';
+    html += `<span class="flex-1 h-1.5 sm:h-2 rounded-[2px] border border-[#090d1a]" style="background:${bg};"></span>`;
+  }
+  html += '</div>';
+  return html;
+}
+
+function selectChar(charId) {
+  if (!state.unlockedChars.includes(charId)) { showToast('🔒 Completa la sfida corrispondente per sbloccare questo Herobot!'); return; }
+  state.selectedChar = charId; saveState(); playSound('click'); renderGarage(); updateHud();
+}
+
+function openGarageModModal(slotKey) {
+  if (!GARAGE_SLOT_META[slotKey]) return;
+  selectedGarageSlot = slotKey;
+  playSound('click');
+  renderGarageModModal();
+  document.getElementById('garageModModal')?.classList.remove('hidden');
+}
+
+function closeGarageModModal() {
+  document.getElementById('garageModModal')?.classList.add('hidden');
+  closeModTransferModal();
+}
+
+function closeModTransferModal() {
+  document.getElementById('modTransferModal')?.classList.add('hidden');
+}
+
+function openMissingModsModal(charId, missingSlots) {
+  const modal = document.getElementById('missingModsModal');
+  const msgEl = document.getElementById('missingModsMessage');
+  const slotsEl = document.getElementById('missingModsSlots');
+  if (!modal || !msgEl || !slotsEl) return;
+
+  const ch = CHARACTERS[charId] || CHARACTERS.brawler;
+  msgEl.innerHTML = `Per entrare in partita con <b>${ch.name}</b> devi prima equipaggiare una MOD in tutti gli slot:`;
+  slotsEl.innerHTML = missingSlots.map(k =>
+    `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-400/80 text-[11px] font-black text-rose-100">${SLOT_ICONS_IT[k] || '🔧'} ${SLOT_NAMES_IT[k]}</span>`
+  ).join('');
+
+  modal.classList.remove('hidden');
+}
+
+function closeMissingModsModal() {
+  document.getElementById('missingModsModal')?.classList.add('hidden');
+}
+
+function goToGarageFromMissingModal() {
+  closeMissingModsModal();
+  playSound('click');
+  switchView('garage');
+}
+
+function openModTransferModal(targetSlotKey, itemId, locs) {
+  const modal = document.getElementById('modTransferModal');
+  const iconEl = document.getElementById('modTransferIcon');
+  const msgEl = document.getElementById('modTransferMessage');
+  const actionsEl = document.getElementById('modTransferActions');
+  if (!modal || !msgEl || !actionsEl) return;
+
+  const targetCharId = state.selectedChar;
+  const targetChar = CHARACTERS[targetCharId];
+  const item = ITEMS[itemId];
+  const owned = state.inventory[itemId] || 0;
+
+  if (iconEl) iconEl.innerHTML = item ? item.icon : '⚠️';
+
+  if (locs.length === 1) {
+    const src = locs[0];
+    const srcChar = CHARACTERS[src.charId];
+    const sameHero = src.charId === targetCharId;
+    msgEl.innerHTML = sameHero
+      ? `Hai solo <b>x${owned} ${item.name}</b> ed è già equipaggiata su <b>${SLOT_NAMES_IT[src.slotKey]}</b> di <b>${srcChar.name}</b>.<br>Vuoi rimuoverla da <b>${SLOT_NAMES_IT[src.slotKey]}</b> per equipaggiarla su <b>${SLOT_NAMES_IT[targetSlotKey]}</b>?`
+      : `Hai solo <b>x${owned} ${item.name}</b> ed è già equipaggiata su <b>${srcChar.name}</b> (${SLOT_NAMES_IT[src.slotKey]}).<br>Vuoi rimuoverla da <b>${srcChar.name}</b> per equipaggiarla su <b>${targetChar.name}</b>?`;
+
+    actionsEl.innerHTML = `
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="closeModTransferModal()" class="brawl-btn py-1.5 text-xs bg-slate-600">ANNULLA</button>
+        <button onclick="confirmModTransfer('${src.charId}', '${src.slotKey}', '${targetCharId}', '${targetSlotKey}', '${itemId}')" class="brawl-btn py-1.5 text-xs bg-amber-500">🔄 SPOSTA MOD</button>
+      </div>
+    `;
+  } else {
+    msgEl.innerHTML = `Tutte le <b>x${owned}</b> copie di <b>${item.name}</b> sono già equipaggiate.<br>Scegli da quale Herobot rimuoverla per equipaggiarla su <b>${targetChar.name}</b> (${SLOT_NAMES_IT[targetSlotKey]}):`;
+    const moveBtns = locs.map(src => {
+      const srcName = CHARACTERS[src.charId]?.name || src.charId;
+      return `<button onclick="confirmModTransfer('${src.charId}', '${src.slotKey}', '${targetCharId}', '${targetSlotKey}', '${itemId}')" class="brawl-btn w-full py-1.5 px-2 text-xs bg-amber-500">🔄 Rimuovi da ${srcName} (${SLOT_NAMES_IT[src.slotKey]})</button>`;
+    }).join('');
+    actionsEl.innerHTML = `${moveBtns}<button onclick="closeModTransferModal()" class="brawl-btn w-full py-1.5 text-xs bg-slate-600">ANNULLA</button>`;
+  }
+
+  playSound('click');
+  modal.classList.remove('hidden');
+}
+
+function confirmModTransfer(fromCharId, fromSlotKey, toCharId, toSlotKey, itemId) {
+  if (fromSlotKey === 'override') {
+    state.charOverrides[fromCharId] = null;
+  } else {
+    getCharLoadout(fromCharId)[fromSlotKey] = null;
+  }
+
+  if (toSlotKey === 'override') {
+    state.charOverrides[toCharId] = itemId;
+  } else {
+    getCharLoadout(toCharId)[toSlotKey] = itemId;
+  }
+
+  saveState();
+  playSound('click');
+  closeModTransferModal();
+  closeGarageModModal();
+  renderGarage();
+  updateHud();
+
+  const itemName = ITEMS[itemId]?.name || itemId;
+  const fromName = CHARACTERS[fromCharId]?.name || fromCharId;
+  const toName = CHARACTERS[toCharId]?.name || toCharId;
+  showToast(fromCharId === toCharId
+    ? `🔄 <b>${itemName}</b> spostata su <b>${SLOT_NAMES_IT[toSlotKey]}</b>!`
+    : `🔄 <b>${itemName}</b> spostata da <b>${fromName}</b> a <b>${toName}</b>!`);
+}
+
+function selectGarageSlot(slotKey) { openGarageModModal(slotKey); }
+
+function equipItem(slotKey, itemId) {
+  const charId = state.selectedChar;
+
+  if (slotKey === 'override') {
+    const prog = getCharProgress(charId);
+    if (prog.level < MAX_CHAR_LEVEL) {
+      showToast(`🔒 Porta questo Herobot al <b>Livello ${MAX_CHAR_LEVEL}</b> per sbloccare il Chip Override!`);
+      playSound('lose');
+      return;
+    }
+    if (itemId === null) {
+      state.charOverrides[charId] = null;
+      saveState(); playSound('click'); closeGarageModModal(); renderGarage(); updateHud();
+      showToast('⚡ Ripristinata la Super Personale!');
+      return;
+    }
+    const owned = state.inventory[itemId] || 0;
+    if (owned <= 0) return;
+    if (state.charOverrides[charId] === itemId) return;
+
+    const locs = getItemEquipLocations(itemId);
+    if (owned - locs.length <= 0) {
+      openModTransferModal('override', itemId, locs);
+      return;
+    }
+    state.charOverrides[charId] = itemId;
+    saveState(); playSound('click'); closeGarageModModal(); renderGarage(); updateHud();
+    return;
+  }
+
+  const loadout = getCharLoadout(charId);
+  if (itemId === null) {
+    loadout[slotKey] = null;
+    saveState(); playSound('click'); closeGarageModModal(); renderGarage(); updateHud();
+    showToast(`🔧 MOD rimossa da <b>${SLOT_NAMES_IT[slotKey]}</b>.`);
+    return;
+  }
+
+  const owned = state.inventory[itemId] || 0;
+  if (owned <= 0) return;
+  if (loadout[slotKey] === itemId) return;
+
+  const locs = getItemEquipLocations(itemId);
+  if (owned - locs.length <= 0) {
+    openModTransferModal(slotKey, itemId, locs);
+    return;
+  }
+
+  loadout[slotKey] = itemId;
+  saveState(); playSound('click'); closeGarageModModal(); renderGarage(); updateHud();
+}
+
+function renderGarageModModal() {
+  const activeChar = CHARACTERS[state.selectedChar] || CHARACTERS.brawler;
+  const activeLoadout = getCharLoadout(activeChar.id);
+  const activeProg = getCharProgress(activeChar.id);
+  const overrideUnlocked = activeProg.level >= MAX_CHAR_LEVEL;
+  const meta = GARAGE_SLOT_META[selectedGarageSlot] || GARAGE_SLOT_META.leftArm;
+  const titleEl = document.getElementById('garageModModalTitle');
+  const subEl = document.getElementById('garageModModalSubtitle');
+  const itemListEl = document.getElementById('garageItemList');
+  if (titleEl) titleEl.textContent = selectedGarageSlot === 'override' && !overrideUnlocked ? '🔒 OVERRIDE' : meta.title;
+  if (subEl) subEl.textContent = meta.subtitle;
+  if (!itemListEl) return;
+
+  if (selectedGarageSlot === 'override') {
+    const defaultSuperItem = ITEMS[activeChar.defaultSuper] || ITEMS.superlaser;
+    if (!overrideUnlocked) {
+      itemListEl.innerHTML = `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-3 text-center space-y-2"><div class="text-2xl leading-none">🔒</div><div class="font-brawl text-lg text-amber-300 leading-none">OVERRIDE BLOCCATO</div><p class="text-[11px] text-slate-300 leading-snug">Porta <b>${activeChar.name}</b> al <b>Livello ${MAX_CHAR_LEVEL}</b> per sbloccarlo. Super attiva: <b>${defaultSuperItem.icon} ${defaultSuperItem.name}</b>.</p>${renderCharLevelHtml(activeChar.id)}</div>`;
+    } else {
+      const customEquipped = isCustomOverrideActive(activeChar.id) ? state.charOverrides[activeChar.id] : null;
+      const ownedOverrides = Object.values(ITEMS).filter(it => it.slot === 'override' && (state.inventory[it.id] || 0) > 0);
+      const defaultCard = `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2" style="border-left: 4px solid #38bdf8;"><div class="flex items-start gap-2 min-w-0 flex-1"><span class="text-lg leading-none shrink-0 mt-0.5">${defaultSuperItem.icon}</span><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-brawl text-sm text-white leading-none">${defaultSuperItem.name}</span><span class="px-1 py-0.5 rounded text-[8px] font-black leading-none bg-sky-600 text-sky-100">PERSONALE</span></div><p class="text-[10px] text-slate-300 leading-snug mt-0.5">${defaultSuperItem.desc}</p></div></div><div class="shrink-0">${!customEquipped ? `<span class="inline-block px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400 font-brawl text-[10px] text-sky-300 whitespace-nowrap">✅ ATTIVA</span>` : `<button onclick="equipItem('override', null)" class="brawl-btn px-2 py-1 text-[10px] bg-sky-500 whitespace-nowrap">USA</button>`}</div></div>`;
+      const ownedCards = ownedOverrides.map(it => {
+        const qty = state.inventory[it.id] || 0;
+        const locs = getItemEquipLocations(it.id);
+        const freeCount = Math.max(0, qty - locs.length);
+        const isEquipped = customEquipped === it.id;
+        const needsTransfer = !isEquipped && freeCount <= 0;
+        const usedBadge = needsTransfer && locs[0]
+          ? `<span class="px-1 py-0.5 rounded text-[8px] font-black leading-none bg-amber-500/20 border border-amber-400/70 text-amber-200">SU ${(CHARACTERS[locs[0].charId]?.name || '').replace('Herobot ', '').toUpperCase()}</span>`
+          : '';
+        const actionHtml = isEquipped
+          ? `<span class="inline-block px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400 font-brawl text-[10px] text-amber-300 whitespace-nowrap">✅ ATTIVA</span>`
+          : `<button onclick="equipItem('override', '${it.id}')" class="brawl-btn px-2 py-1 text-[10px] ${needsTransfer ? 'bg-amber-500' : 'bg-emerald-500'} whitespace-nowrap">${needsTransfer ? 'SPOSTA' : 'EQUIPAGGIA'}</button>`;
+        return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2" style="border-left: 4px solid #f59e0b;"><div class="flex items-start gap-2 min-w-0 flex-1"><span class="text-lg leading-none shrink-0 mt-0.5">${it.icon}</span><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-brawl text-sm text-white leading-none">${it.name}</span><span class="px-1 py-0.5 rounded text-[8px] font-black leading-none bg-amber-500 text-[#090d1a]">LEGGENDARIO</span><span class="text-[10px] font-black text-yellow-300 leading-none">Disp. ${freeCount}/${qty}</span>${usedBadge}</div><p class="text-[10px] text-slate-300 leading-snug mt-0.5">${it.desc}</p></div></div><div class="shrink-0">${actionHtml}</div></div>`;
+      }).join('');
+      itemListEl.innerHTML = defaultCard + ownedCards;
+    }
+  } else {
+    const items = Object.values(ITEMS).filter(it => it.slot === meta.itemSlot && (state.inventory[it.id] || 0) > 0);
+    if (items.length === 0) {
+      itemListEl.innerHTML = `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-4 text-center text-xs text-slate-300">Nessuna MOD disponibile in inventario per questo slot. Apri pacchetti nel Negozio!</div>`;
+    } else {
+      itemListEl.innerHTML = items.map(it => {
+        const qty = state.inventory[it.id] || 0;
+        const rar = RARITY_STYLES[it.rarity] || RARITY_STYLES.common;
+        const isEquipped = activeLoadout[selectedGarageSlot] === it.id;
+        const locs = getItemEquipLocations(it.id);
+        const freeCount = Math.max(0, qty - locs.length);
+        const needsTransfer = !isEquipped && freeCount <= 0;
+
+        let usedBadge = '';
+        if (needsTransfer && locs.length > 0) {
+          const first = locs[0];
+          const label = first.charId === activeChar.id
+            ? (first.slotKey === 'leftArm' ? 'SU BR. SX' : 'SU BR. DX')
+            : `SU ${(CHARACTERS[first.charId]?.name || '').replace('Herobot ', '').toUpperCase()}`;
+          usedBadge = `<span class="px-1 py-0.5 rounded text-[8px] font-black leading-none bg-amber-500/20 border border-amber-400/70 text-amber-200">${label}</span>`;
+        }
+
+        const actionHtml = isEquipped
+          ? `<div class="flex flex-col items-end gap-1"><span class="inline-block px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-400 font-brawl text-[10px] text-sky-300 whitespace-nowrap">✅ ATTIVA</span><button onclick="equipItem('${selectedGarageSlot}', null)" class="brawl-btn px-2 py-0.5 text-[9px] bg-rose-600 whitespace-nowrap">RIMUOVI</button></div>`
+          : `<button onclick="equipItem('${selectedGarageSlot}', '${it.id}')" class="brawl-btn px-2 py-1 text-[10px] ${needsTransfer ? 'bg-amber-500' : 'bg-emerald-500'} whitespace-nowrap">${needsTransfer ? 'SPOSTA' : 'EQUIPAGGIA'}</button>`;
+
+        return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2" style="border-left: 4px solid ${rar.border};"><div class="flex items-start gap-2 min-w-0 flex-1"><span class="text-lg leading-none shrink-0 mt-0.5">${it.icon}</span><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-brawl text-sm text-white leading-none">${it.name}</span><span class="px-1 py-0.5 rounded text-[8px] font-black leading-none ${rar.bg} ${rar.text}">${rar.label}</span><span class="text-[10px] font-black ${freeCount > 0 ? 'text-yellow-300' : 'text-amber-300'} leading-none">Disp. ${freeCount}/${qty}</span>${usedBadge}</div><p class="text-[10px] text-slate-300 leading-snug mt-0.5">${it.desc}</p></div></div><div class="shrink-0">${actionHtml}</div></div>`;
+      }).join('');
+    }
+  }
+  itemListEl.scrollTop = 0;
+}
+
+function renderGarage() {
+  const activeChar = CHARACTERS[state.selectedChar] || CHARACTERS.brawler;
+  const activeLoadout = getCharLoadout(activeChar.id);
+  const activeProg = getCharProgress(activeChar.id);
+  const overrideUnlocked = activeProg.level >= MAX_CHAR_LEVEL;
+
+  // 1. Selezione Herobot (icona, nome, livello, stato MOD, vita, velocità)
+  document.getElementById('garageCharList').innerHTML = Object.values(CHARACTERS).map(ch => {
+    const unlocked = state.unlockedChars.includes(ch.id);
+    const selected = state.selectedChar === ch.id;
+    const cp = getCharProgress(ch.id);
+    const ready = isHerobotReadyForBattle(ch.id);
+    const shortName = ch.name.replace('Herobot ', '').toUpperCase();
+    return `
+      <button onclick="selectChar('${ch.id}')" class="brawl-btn p-1.5 sm:p-2 text-left flex flex-col justify-between gap-1.5 min-w-0 ${selected ? 'bg-[#243056] ring-2 ring-white' : (unlocked ? 'bg-[#151c33]' : 'bg-slate-800/80 opacity-65')}">
+        <div class="flex items-center gap-1 sm:gap-1.5 min-w-0 w-full">
+          <div class="w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#0f172a]/85 border border-[#090d1a] flex items-center justify-center shrink-0 text-base sm:text-xl leading-none">
+            ${HEROBOT_HEAD_SVG[ch.id] || '🤖'}
+          </div>
+          <div class="min-w-0 flex-1 leading-tight">
+            <div class="font-brawl text-[10px] sm:text-xs ${selected ? 'text-yellow-300' : 'text-white'} truncate leading-none">${shortName}</div>
+            <div class="text-[8px] sm:text-[10px] font-sans font-black ${unlocked ? (ready ? 'text-sky-300' : 'text-amber-300') : 'text-slate-400'} mt-0.5 leading-none whitespace-nowrap" style="text-shadow:none;">${unlocked ? `LIV. ${cp.level}${ready ? '' : ' ⚠️'}` : '🔒 BLOCCATO'}</div>
+          </div>
+        </div>
+        <div class="w-full space-y-1 font-sans" style="text-shadow:none;">
+          <div>
+            <div class="text-[7.5px] sm:text-[9px] font-black text-emerald-300 leading-none mb-0.5">VITA</div>
+            ${renderMiniStatBlocks(ch.hpRating, '#22c55e')}
+          </div>
+          <div>
+            <div class="text-[7.5px] sm:text-[9px] font-black text-sky-300 leading-none mb-0.5">VELOCITÀ</div>
+            ${renderMiniStatBlocks(ch.speedRating, '#38bdf8')}
+          </div>
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  // 2. Blocchetto stato avanzamento livello + avviso slot mancanti
+  document.getElementById('garageCharLevelBox').innerHTML = renderCharLevelHtml(activeChar.id);
+  const missingSlots = getMissingModSlots(activeChar.id);
+  const readyBanner = document.getElementById('garageReadyBanner');
+  if (readyBanner) {
+    if (missingSlots.length > 0) {
+      readyBanner.className = 'w-full bg-rose-500/20 border-2 border-rose-400/80 rounded-xl px-2.5 py-1.5 text-[10px] sm:text-xs font-extrabold text-rose-100 text-center';
+      readyBanner.innerHTML = `⚠️ Equipaggia tutti gli slot per combattere — Mancano: <b>${missingSlots.map(k => SLOT_NAMES_IT[k]).join(', ')}</b>`;
+    } else {
+      readyBanner.className = 'hidden';
+      readyBanner.innerHTML = '';
+    }
+  }
+
+  // 3. Pulsanti MOD nelle due corsie laterali (supportano lo stato VUOTO)
+  const laneSlots = [
+    { key: 'leftArm', label: 'BRACCIO SX' },
+    { key: 'legs',    label: 'GAMBE' },
+    { key: 'rightArm', label: 'BRACCIO DX' },
+    { key: 'core',    label: 'NUCLEO' }
+  ];
+  laneSlots.forEach(s => {
+    const btn = document.getElementById(`garageBtn-${s.key}`);
+    if (!btn) return;
+    const item = activeLoadout[s.key] ? ITEMS[activeLoadout[s.key]] : null;
+    btn.classList.toggle('ring-1', !item);
+    btn.classList.toggle('ring-rose-400/90', !item);
+    btn.innerHTML = item
+      ? `
+        <span class="text-sm sm:text-lg leading-none">${item.icon}</span>
+        <span class="text-[8.5px] sm:text-[10px] text-white leading-[1.08] whitespace-normal break-words mt-0.5">${s.label}</span>
+        <span class="font-sans text-[7.5px] sm:text-[9px] font-extrabold text-sky-300 leading-[1.1] whitespace-normal break-words w-full" style="text-shadow:none;">${item.name}</span>
+      `
+      : `
+        <span class="text-sm sm:text-lg leading-none opacity-85">➕</span>
+        <span class="text-[8.5px] sm:text-[10px] text-white leading-[1.08] whitespace-normal break-words mt-0.5">${s.label}</span>
+        <span class="font-sans text-[7.5px] sm:text-[9px] font-black text-rose-300 leading-[1.1] whitespace-normal break-words w-full" style="text-shadow:none;">VUOTO</span>
+      `;
+  });
+
+  // 4. Pulsante Override sotto tutto
+  const ovBtn = document.getElementById('garageBtn-override');
+  if (ovBtn) {
+    const effOv = ITEMS[getEffectiveOverride(activeChar.id)] || ITEMS.superlaser;
+    const isCustomOv = isCustomOverrideActive(activeChar.id);
+    ovBtn.className = `brawl-btn w-full py-2 px-3 flex items-center justify-between gap-2 text-left ${overrideUnlocked ? 'bg-[#151c33] ring-1 ring-amber-400/70' : 'bg-slate-800/85 opacity-85'}`;
+    ovBtn.innerHTML = `
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-lg sm:text-xl leading-none shrink-0">${overrideUnlocked ? effOv.icon : '🔒'}</span>
+        <div class="min-w-0 leading-tight">
+          <div class="font-brawl text-xs sm:text-sm ${overrideUnlocked ? 'text-amber-300' : 'text-slate-200'} leading-none">${overrideUnlocked ? 'OVERRIDE' : '🔒 OVERRIDE'}</div>
+          <div class="font-sans text-[10px] sm:text-xs font-extrabold text-slate-300 truncate mt-0.5" style="text-shadow:none;">${effOv.name}${overrideUnlocked ? (isCustomOv ? ' • Chip attivo' : ' • Super personale') : ` • Sblocca al Liv. ${MAX_CHAR_LEVEL}`}</div>
+        </div>
+      </div>
+      <span class="shrink-0 px-2 py-0.5 rounded-lg bg-[#243056] border border-[#090d1a] font-sans text-[9px] sm:text-[10px] font-black text-yellow-300" style="text-shadow:none;">${overrideUnlocked ? 'CAMBIA ▾' : 'DETTAGLI'}</span>
+    `;
+  }
+
+  const gModal = document.getElementById('garageModModal');
+  if (gModal && !gModal.classList.contains('hidden')) {
+    renderGarageModModal();
+  }
+
+  mount3DRenderer('garage3dHost');
+  rebuildPreviewHero3D();
+  startPreviewLoop();
+  requestAnimationFrame(resizeShared3D);
+}
+
+const gachaSpinState = { base: null, super: null };
+
+function finishAllGachaSpins(silent = true) {
+  ['base', 'super'].forEach(pt => {
+    if (gachaSpinState[pt] && typeof gachaSpinState[pt].finish === 'function') {
+      gachaSpinState[pt].finish(silent);
+    }
+  });
+}
+
+function openPack(packType) {
+  if (gachaSpinState[packType]) return;
+  const cost = packType === 'super' ? 250 : 100;
+  if (state.coins < cost) { showToast('❌ Monete insufficienti!'); playSound('lose'); return; }
+
+  state.coins -= cost;
+  state.packsOpened += 1;
+  const roll = Math.random();
+  let rarity = 'common';
+  if (packType === 'super') rarity = roll < 0.10 ? 'legendary' : (roll < 0.35 ? 'epic' : (roll < 0.80 ? 'rare' : 'common'));
+  else rarity = roll < 0.02 ? 'legendary' : (roll < 0.08 ? 'epic' : (roll < 0.32 ? 'rare' : 'common'));
+
+  const allNonDefault = Object.values(ITEMS).filter(it => !it.isDefault);
+  let pool = allNonDefault.filter(it => it.rarity === rarity);
+  if (pool.length === 0) pool = allNonDefault;
+  const found = pool[Math.floor(Math.random() * pool.length)];
+  const prevQty = state.inventory[found.id] || 0;
+  const newQty = prevQty + 1;
+  state.inventory[found.id] = newQty;
+  saveState();
+
+  // Aggiorna subito il contatore monete speso, senza spoilerare la MOD nell'inventario
+  const coinsEl = document.getElementById('hudCoins');
+  if (coinsEl) coinsEl.textContent = state.coins;
+  playSound('click');
+
+  const resBox = document.getElementById(`gachaResult-${packType}`);
+  const btn = document.getElementById(`packBtn-${packType}`);
+  const rar = RARITY_STYLES[found.rarity] || RARITY_STYLES.common;
+
+  const renderFinalReveal = (silent) => {
+    if (btn) {
+      btn.disabled = false;
+      if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
+    }
+    if (resBox) {
+      resBox.style.borderColor = rar.border || '#090d1a';
+      resBox.style.boxShadow = `0 0 12px ${rar.border || '#facc15'}66`;
+      resBox.innerHTML = `<div class="gacha-reveal-flash" style="background:radial-gradient(circle, rgba(255,255,255,0.9) 0%, ${rar.border || '#facc15'} 55%, transparent 100%);"></div><div class="animate-pop-in p-2 flex flex-col items-center justify-center w-full min-w-0 relative z-10"><div class="text-2xl leading-none">${found.icon}</div><span class="mt-1 px-1.5 py-0.5 rounded text-[8px] font-black leading-none whitespace-nowrap ${rar.bg} ${rar.text}">${rar.label}</span><div class="font-brawl text-xs sm:text-sm text-yellow-300 leading-tight mt-1 w-full truncate">${found.name}</div><div class="text-[9px] text-sky-300 font-black mt-0.5 whitespace-nowrap">x${newQty} • ${prevQty > 0 ? 'Doppione' : 'Nuovo!'}</div></div>`;
+    }
+    updateHud();
+    renderGacha();
+    if (!silent) playSound(rarity === 'legendary' || rarity === 'epic' ? 'super' : 'win');
+  };
+
+  if (!resBox) {
+    renderFinalReveal(false);
+    return;
+  }
+
+  if (btn) {
+    if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = '🎰 GIRANDO...';
+  }
+
+  // Costruisce la striscia verticale della slot machine (21 slot, vincitore all'indice 18)
+  const CELL_H = 54;
+  const TARGET_IDX = 18;
+  const TOTAL_SLOTS = 21;
+  const highTierPool = allNonDefault.filter(it => it.rarity === 'epic' || it.rarity === 'legendary');
+  const reelItems = [];
+  for (let i = 0; i < TOTAL_SLOTS; i++) {
+    if (i === TARGET_IDX) {
+      reelItems.push(found);
+      continue;
+    }
+    const prevId = i > 0 ? reelItems[i - 1].id : null;
+    const avoidFound = (i === TARGET_IDX - 1 || i === TARGET_IDX + 1) ? found.id : null;
+    const useTease = (i === TARGET_IDX - 1 || i === TARGET_IDX + 1) && highTierPool.length > 1 && Math.random() < 0.55;
+    const srcPool = useTease ? highTierPool : allNonDefault;
+    let candidates = srcPool.filter(it => it.id !== prevId && it.id !== avoidFound);
+    if (candidates.length === 0) candidates = allNonDefault;
+    reelItems.push(candidates[Math.floor(Math.random() * candidates.length)]);
+  }
+
+  const trackHtml = reelItems.map(it => {
+    const itRar = RARITY_STYLES[it.rarity] || RARITY_STYLES.common;
+    return `<div class="gacha-slot-item"><div class="text-xl leading-none">${it.icon}</div><div class="flex items-center justify-center gap-1 max-w-full min-w-0"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${itRar.border};"></span><span class="text-[9px] font-extrabold text-white truncate leading-tight">${it.name}</span></div></div>`;
+  }).join('');
+
+  resBox.style.borderColor = '#facc15';
+  resBox.style.boxShadow = '0 0 10px rgba(250, 204, 21, 0.35)';
+  resBox.innerHTML = `<div class="gacha-slot-viewport"><div class="gacha-slot-track">${trackHtml}</div><div class="gacha-slot-fade-top"></div><div class="gacha-slot-fade-bot"></div><div class="gacha-slot-payline"><span>▸</span><span>◂</span></div></div>`;
+
+  const trackEl = resBox.querySelector('.gacha-slot-track');
+  const viewH = resBox.clientHeight || 104;
+  const startY = (viewH - CELL_H) / 2;
+  const targetY = startY - TARGET_IDX * CELL_H;
+  const totalDist = startY - targetY;
+  const DURATION = 1750;
+  const startTime = performance.now();
+  let lastStepIdx = 0;
+  let lastTickTime = 0;
+  let done = false;
+  let rafId = null;
+
+  const finish = (silent = false) => {
+    if (done) return;
+    done = true;
+    if (rafId) cancelAnimationFrame(rafId);
+    gachaSpinState[packType] = null;
+    renderFinalReveal(silent);
+  };
+
+  const step = (now) => {
+    if (done) return;
+    const p = clamp((now - startTime) / DURATION, 0, 1);
+    // Decelerazione fluida da slot machine con micro-assestamento finale
+    const eased = 1 - Math.pow(1 - p, 4);
+    const curY = startY - totalDist * eased;
+    if (trackEl) trackEl.style.transform = `translate3d(0, ${curY.toFixed(1)}px, 0)`;
+
+    const stepIdx = Math.floor((startY - curY + CELL_H * 0.5) / CELL_H);
+    if (stepIdx > lastStepIdx) {
+      lastStepIdx = stepIdx;
+      if (now - lastTickTime >= 42) {
+        lastTickTime = now;
+        playSound('slotTick');
+      }
+    }
+
+    if (p < 1) {
+      rafId = requestAnimationFrame(step);
+    } else {
+      finish(false);
+    }
+  };
+
+  gachaSpinState[packType] = { finish };
+  if (trackEl) trackEl.style.transform = `translate3d(0, ${startY.toFixed(1)}px, 0)`;
+  rafId = requestAnimationFrame(step);
+}
+
+function renderGacha() {
+  const sum = document.getElementById('gachaInventorySummary');
+  if (!sum) return;
+  const categories = [
+    { slot: 'arm', title: '🔫 BRACCIA', color: 'text-sky-300' },
+    { slot: 'legs', title: '👟 GAMBE', color: 'text-emerald-300' },
+    { slot: 'core', title: '🛡️ NUCLEO', color: 'text-purple-300' },
+    { slot: 'override', title: '⚡ CHIP OVERRIDE', color: 'text-amber-300' }
+  ];
+  sum.innerHTML = categories.map(cat => {
+    const list = Object.values(ITEMS).filter(it => it.slot === cat.slot);
+    const ownedCount = list.filter(it => (state.inventory[it.id] || 0) > 0).length;
+    return `<div><div class="flex items-center justify-between mb-1"><h4 class="font-brawl text-sm sm:text-base ${cat.color} leading-none whitespace-nowrap">${cat.title}</h4><span class="text-[10px] font-black text-slate-400 whitespace-nowrap">${ownedCount}/${list.length}</span></div><div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5">${list.map(it => {
+      const qty = state.inventory[it.id] || 0;
+      const rar = RARITY_STYLES[it.rarity] || RARITY_STYLES.common;
+      return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2 py-1.5 flex flex-col gap-1 min-w-0 ${qty === 0 ? 'opacity-55' : ''}" style="border-left: 4px solid ${rar.border};"><div class="flex items-center justify-between gap-1 min-w-0"><span class="text-[11px] sm:text-xs font-extrabold text-white whitespace-nowrap truncate leading-tight">${it.icon} ${it.name}</span><span class="text-[11px] sm:text-xs font-black ${qty > 0 ? 'text-yellow-300' : 'text-slate-400'} shrink-0 whitespace-nowrap leading-tight">x${qty}</span></div><div class="flex items-center justify-between gap-1"><span class="px-1.5 py-0.5 rounded text-[8px] font-black leading-none whitespace-nowrap ${rar.bg} ${rar.text}">${rar.label}</span>${qty === 0 ? '<span class="text-[9px] leading-none text-slate-400 shrink-0" title="Non ancora trovata">🔒</span>' : ''}</div></div>`;
+    }).join('')}</div></div>`;
+  }).join('');
+}
+
+function claimChallenge(id) {
+  const ch = CHALLENGES.find(c => c.id === id);
+  if (!ch) return;
+  const st = getChallengeStatus(ch);
+  if (st.allClaimed || !st.canClaim) return;
+  state.claimedChallenges.push(`${ch.id}_s${st.stepIdx}`);
+  state.coins += st.step.rewardCoins;
+  const newlyUnlockedChar = !!(st.step.unlockChar && !state.unlockedChars.includes(st.step.unlockChar));
+  if (newlyUnlockedChar) state.unlockedChars.push(st.step.unlockChar);
+  saveState(); updateHud(); playSound('win'); renderChallenges();
+  const unlockChar = newlyUnlockedChar ? CHARACTERS[st.step.unlockChar] : null;
+  const unlockHead = newlyUnlockedChar && HEROBOT_HEAD_SVG[st.step.unlockChar] ? ` + ${HEROBOT_HEAD_SVG[st.step.unlockChar]} <b>${unlockChar ? unlockChar.name : ''}</b>` : '';
+  showToast(`🎉 Sfida riscattata! +${st.step.rewardCoins} ${COIN_SVG}${unlockHead}`);
+}
+
+function renderChallenges() {
+  const list = document.getElementById('challengesList');
+  if (!list) return;
+  list.innerHTML = CHALLENGES.map(c => {
+    const st = getChallengeStatus(c);
+    const pct = Math.round((st.val / st.step.target) * 100);
+    const unlockStepIdx = c.steps.findIndex(s => s.unlockChar);
+    const unlockId = unlockStepIdx >= 0 ? c.steps[unlockStepIdx].unlockChar : null;
+    const unlockChar = unlockId ? CHARACTERS[unlockId] : null;
+    const isCharObtained = !!unlockId && (state.unlockedChars.includes(unlockId) || isChallengeStepClaimed(c.id, unlockStepIdx));
+    const headBadge = unlockId && HEROBOT_HEAD_SVG[unlockId]
+      ? `<div class="flex items-center justify-center bg-[#1b2442] border-2 border-[#090d1a] rounded-lg p-0.5 shadow-[0_2px_0_#090d1a] ${isCharObtained ? 'opacity-50' : ''}" title="${isCharObtained ? `${unlockChar ? unlockChar.name : unlockId} già sbloccato` : `Sblocca ${unlockChar ? unlockChar.name : unlockId}`}">${HEROBOT_HEAD_SVG[unlockId]}</div>`
+      : '';
+    const rewardsHtml = `
+      <div class="flex items-center gap-1 shrink-0">
+        <div class="flex items-center gap-1 bg-[#1b2442] border-2 border-[#090d1a] rounded-lg px-1.5 py-0.5 shadow-[0_2px_0_#090d1a] ${st.allClaimed ? 'opacity-50' : ''}">
+          <span class="font-brawl text-yellow-300 text-xs leading-none">+${st.step.rewardCoins}</span>
+          <span class="text-xs leading-none">${COIN_SVG}</span>
+        </div>
+        ${headBadge}
+      </div>
+    `;
+    const statusHtml = st.allClaimed
+      ? '<div class="px-2 py-0.5 rounded-lg bg-slate-700 border-2 border-[#090d1a] font-brawl text-[11px] text-white whitespace-nowrap text-center">✅ FATTO</div>'
+      : (st.canClaim
+          ? `<button onclick="claimChallenge('${c.id}')" class="brawl-btn px-2.5 py-0.5 text-[11px] bg-emerald-500 whitespace-nowrap">RISCUOTI!</button>`
+          : '<div class="px-2 py-0.5 rounded-lg bg-slate-800 border-2 border-[#090d1a] font-brawl text-[11px] text-slate-400 whitespace-nowrap text-center">IN CORSO</div>');
+    return `
+      <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-3 py-2.5 space-y-2">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <h3 class="font-brawl text-base sm:text-lg text-yellow-300 leading-tight">${c.title}</h3>
+            <p class="text-[11px] sm:text-xs text-slate-300 leading-snug mt-0.5">${c.getDesc(st.step)}</p>
+          </div>
+          ${rewardsHtml}
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="relative flex-1 min-w-0 h-4 bg-slate-800 rounded-full border-2 border-[#090d1a] overflow-hidden">
+            <div class="h-full bg-emerald-400 transition-all" style="width:${pct}%"></div>
+            <div class="absolute inset-0 flex items-center justify-center text-[10px] font-black text-white leading-none" style="text-shadow: 0 1px 0 #090d1a, 1px 0 0 #090d1a, -1px 0 0 #090d1a, 0 -1px 0 #090d1a;">${st.val} / ${st.step.target}</div>
+          </div>
+          <div class="shrink-0">${statusHtml}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function openBattlePauseModal() {
+  if (currentView !== 'battle' || !battleState || battleState.ended) return;
+  battlePaused = true; activeInputs.clear(); mobileActions.clear(); mobileMove.x = 0; mobileMove.y = 0;
+  mountSettingsInto('pauseSettingsMount');
+  document.getElementById('battlePauseModal')?.classList.remove('hidden');
+  const card = document.getElementById('battlePauseCard');
+  if (card) card.scrollTop = 0;
+  updateMuteUI();
+  applyQuality3DSetting();
+  renderSettings();
+}
+function resumeBattleFromPause() {
+  battlePaused = false; listeningAction = null;
+  document.getElementById('battlePauseModal')?.classList.add('hidden');
+  mountSettingsInto('settingsPageMount');
+  if (battleState) setupMobileBattleControls(battleState.player);
+  resizeShared3D();
+  lastFrameTime = performance.now();
+}
+function setControlMode(mode) {
+  if (mode !== 'pc' && mode !== 'mobile') return;
+  manualControlModeOverride = true; state.controlMode = mode; listeningAction = null;
+  saveState(); playSound('click'); renderSettings();
+  if (currentView === 'battle' && battleState) setupMobileBattleControls(battleState.player);
+}
+function setMobileControlScale(val) { state.mobileLayout[selectedMobileCtrl].scale = clamp(Math.round(val * 20) / 20, 0.6, 1.6); saveState(); renderMobileLayoutEditor(); }
+function stepMobileScale(d) { setMobileControlScale(state.mobileLayout[selectedMobileCtrl].scale + d); }
+function setMobileControlOpacity(val) { state.mobileLayout[selectedMobileCtrl].opacity = clamp(Math.round(val * 20) / 20, 0.2, 1.0); saveState(); renderMobileLayoutEditor(); }
+function stepMobileOpacity(d) { setMobileControlOpacity((state.mobileLayout[selectedMobileCtrl].opacity ?? 0.9) + d); }
+function resetMobileLayout() { state.mobileLayout = cloneDefaultMobileLayout(); saveState(); playSound('click'); renderMobileLayoutEditor(); }
+
+function renderMobileLayoutEditor() {
+  const editor = document.getElementById('mobileLayoutEditor');
+  const controlsLayer = document.getElementById('mobileEditorControlsLayer') || editor;
+  const bgCanvas = document.getElementById('mobileEditorBgCanvas');
+  if (!editor || !controlsLayer) return;
+  if (bgCanvas) drawMobileEditorBg(bgCanvas.getContext('2d'));
+  const selCfg = state.mobileLayout[selectedMobileCtrl] || state.mobileLayout.joystick;
+  const selMeta = MOBILE_CONTROL_META[selectedMobileCtrl] || MOBILE_CONTROL_META.joystick;
+  document.getElementById('mobileSelectedLabel').textContent = selMeta.label;
+  document.getElementById('mobileScaleSlider').value = selCfg.scale;
+  document.getElementById('mobileScaleValue').textContent = `${Math.round(selCfg.scale * 100)}%`;
+  document.getElementById('mobileOpacitySlider').value = selCfg.opacity ?? 0.9;
+  document.getElementById('mobileOpacityValue').textContent = `${Math.round((selCfg.opacity ?? 0.9) * 100)}%`;
+  controlsLayer.querySelectorAll('.mobile-ctrl-item').forEach(el => el.remove());
+  const editorW = editor.clientWidth || editor.getBoundingClientRect().width || 292;
+  const f = editorW / VIEW_W;
+  Object.entries(state.mobileLayout).forEach(([ctrlId, cfg]) => {
+    const meta = MOBILE_CONTROL_META[ctrlId];
+    if (!meta) return;
+    const activeLoadout = getCharLoadout(state.selectedChar);
+    const itemId = ctrlId === 'override' ? getEffectiveOverride(state.selectedChar) : activeLoadout[ctrlId];
+    const wrap = document.createElement('div');
+    wrap.className = 'mobile-ctrl-item cursor-grab';
+    wrap.style.left = `${cfg.x}%`; wrap.style.top = `${cfg.y}%`; wrap.style.opacity = String(cfg.opacity ?? 0.9);
+    wrap.style.transform = `translate(-50%, -50%) scale(${cfg.scale * f})`;
+    wrap.innerHTML = buildMobileCtrlMarkup(ctrlId, itemId, ctrlId === selectedMobileCtrl, false);
+    wrap.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation(); selectedMobileCtrl = ctrlId;
+      try { wrap.setPointerCapture(e.pointerId); } catch (_) {}
+      const rect = editor.getBoundingClientRect();
+      const onMove = (ev) => {
+        ev.preventDefault();
+        if (!rect.width || !rect.height) return;
+        state.mobileLayout[ctrlId].x = Math.round(clamp(((ev.clientX - rect.left) / rect.width) * 100, 8, 92) * 10) / 10;
+        state.mobileLayout[ctrlId].y = Math.round(clamp(((ev.clientY - rect.top) / rect.height) * 100, 10, 92) * 10) / 10;
+        wrap.style.left = `${state.mobileLayout[ctrlId].x}%`; wrap.style.top = `${state.mobileLayout[ctrlId].y}%`;
+      };
+      const onUp = () => {
+        wrap.removeEventListener('pointermove', onMove);
+        wrap.removeEventListener('pointerup', onUp);
+        wrap.removeEventListener('pointercancel', onUp);
+        saveState(); renderMobileLayoutEditor();
+      };
+      wrap.addEventListener('pointermove', onMove);
+      wrap.addEventListener('pointerup', onUp);
+      wrap.addEventListener('pointercancel', onUp);
+    });
+    controlsLayer.appendChild(wrap);
+  });
+}
+
+function renderSettings() {
+  applyQuality3DSetting();
+  const isMobile = state.controlMode === 'mobile';
+  const bPc = document.getElementById('ctrlMode-pc');
+  const bCtrlMob = document.getElementById('ctrlMode-mobile');
+  if (bPc && bCtrlMob) {
+    bPc.classList.toggle('ring-2', !isMobile); bPc.classList.toggle('ring-white', !isMobile);
+    bCtrlMob.classList.toggle('ring-2', isMobile); bCtrlMob.classList.toggle('ring-white', isMobile);
+  }
+  document.getElementById('settings-pc-panel').classList.toggle('hidden', isMobile);
+  document.getElementById('settings-mobile-panel').classList.toggle('hidden', !isMobile);
+  if (isMobile) {
+    renderMobileLayoutEditor();
+    requestAnimationFrame(() => renderMobileLayoutEditor());
+    return;
+  }
+  const status = document.getElementById('keybindStatusMsg');
+  if (listeningAction) {
+    const act = ACTION_LABELS.find(a => a.key === listeningAction);
+    status.innerHTML = `⏳ Premi un tasto per: <b>${act ? act.label : listeningAction}</b> (ESC per annullare)`;
+    status.classList.remove('hidden');
+  } else status.classList.add('hidden');
+  document.getElementById('settingsKeybindList').innerHTML = ACTION_LABELS.map(a => `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-3 py-1.5 flex items-center justify-between gap-2"><span class="font-extrabold text-xs">${a.icon} ${a.label}</span><button onclick="startListeningKeybind('${a.key}')" class="brawl-btn px-2.5 py-1 text-xs min-w-[78px] ${listeningAction === a.key ? 'bg-yellow-400 !text-[#090d1a]' : 'bg-sky-500'}">${listeningAction === a.key ? 'PREMI...' : formatKeyCode(state.keybinds[a.key])}</button></div>`).join('');
+}
+
+function drawMobileEditorBg(ctx) {
+  if (!ctx) return;
+  ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+  ctx.fillStyle = '#6f7f91';
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+  ctx.lineWidth = 2;
+  for (let gx = 0; gx <= VIEW_W; gx += 48) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, VIEW_H); ctx.stroke(); }
+  for (let gy = 0; gy <= VIEW_H; gy += 48) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(VIEW_W, gy); ctx.stroke(); }
+
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([12, 8]);
+  ctx.beginPath(); ctx.moveTo(0, VIEW_H * 0.48); ctx.lineTo(VIEW_W, VIEW_H * 0.48); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Casse stilizzate in anteprima editor mobile
+  [
+    [56, 180, 92, 42], [332, 180, 92, 42],
+    [182, 340, 116, 46], [56, 510, 92, 42], [332, 510, 92, 42]
+  ].forEach(([x, y, w, h]) => {
+    ctx.fillStyle = '#475569'; ctx.strokeStyle = '#090d1a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, 8); ctx.fill(); ctx.stroke();
+  });
+
+  // Cespugli blu in anteprima editor mobile
+  [[34, 290, 56, 92], [390, 290, 56, 92]].forEach(([x, y, w, h]) => {
+    ctx.fillStyle = 'rgba(14, 165, 233, 0.72)'; ctx.strokeStyle = '#090d1a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill(); ctx.stroke();
+  });
+
+  // Sagoma Herobot al centro
+  ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#090d1a'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(VIEW_W / 2, VIEW_H * 0.62, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+}
