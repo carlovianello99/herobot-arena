@@ -738,7 +738,56 @@ function renderGarage() {
       `;
   });
 
-  // 4. Pulsante Override sotto tutto
+  // 4. Slot Ulti predefinita del personaggio (tra Anteprima 3D e Override)
+  const defaultUltiBox = document.getElementById('garageDefaultUltiBox');
+  if (defaultUltiBox) {
+    const defaultSuperItem = ITEMS[activeChar.defaultSuper] || ITEMS.superlaser;
+    const customOverrideId = isCustomOverrideActive(activeChar.id) ? state.charOverrides[activeChar.id] : null;
+    const overrideItem = customOverrideId ? ITEMS[customOverrideId] : null;
+    const isOverridden = Boolean(overrideItem);
+
+    const dmgValue = defaultSuperItem.damage
+      ? `${defaultSuperItem.damage}${defaultSuperItem.count > 1 ? `×${defaultSuperItem.count}` : ''}`
+      : (defaultSuperItem.type === 'overclock'
+          ? `+25% (${defaultSuperItem.duration}s)`
+          : (defaultSuperItem.duration ? `${defaultSuperItem.duration}s` : '—'));
+
+    defaultUltiBox.className = `relative w-full rounded-xl border-2 border-[#090d1a] px-2.5 py-2 overflow-hidden transition-all ${
+      isOverridden ? 'bg-[#0c1121]' : 'bg-[#151c33]'
+    }`;
+    defaultUltiBox.style.borderLeft = `4px solid ${isOverridden ? '#475569' : (defaultSuperItem.color || '#38bdf8')}`;
+
+    defaultUltiBox.innerHTML = `
+      <div class="flex items-start justify-between gap-2 transition-all ${isOverridden ? 'opacity-25 grayscale select-none' : ''}">
+        <div class="flex items-start gap-2 min-w-0 flex-1">
+          <div class="w-8 h-8 rounded-lg bg-[#0f172a] border border-[#090d1a] flex items-center justify-center text-lg leading-none shrink-0 mt-0.5">
+            ${defaultSuperItem.icon}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-[8px] font-black tracking-wide px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/50 text-sky-300 leading-none">ULTI PREDEFINITA</span>
+              <span class="font-brawl text-sm sm:text-base text-white leading-none">${defaultSuperItem.name}</span>
+            </div>
+            <p class="text-[10px] sm:text-[11px] text-slate-300 leading-snug mt-1">${defaultSuperItem.desc}</p>
+          </div>
+        </div>
+        <div class="shrink-0 bg-[#0f172a]/90 border border-[#090d1a] rounded-lg px-2 py-1 text-center leading-tight">
+          <div class="text-[7.5px] font-black text-rose-300 tracking-wide">DANNO</div>
+          <div class="text-[11px] sm:text-xs font-extrabold text-white whitespace-nowrap">${dmgValue}</div>
+        </div>
+      </div>
+      ${isOverridden ? `
+        <div class="absolute inset-0 flex items-center justify-center bg-[#090d1a]/60 backdrop-blur-[1px] px-2 pointer-events-none">
+          <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 border-2 border-amber-400 shadow-[0_2px_0_#090d1a] max-w-full">
+            <span class="text-sm leading-none shrink-0">⚡</span>
+            <span class="font-brawl text-xs sm:text-sm text-amber-300 tracking-wide leading-none truncate">OVERRIDE ATTIVO: ${overrideItem.name.toUpperCase()}</span>
+          </div>
+        </div>
+      ` : ''}
+    `;
+  }
+
+  // 5. Pulsante Override sotto tutto
   const ovBtn = document.getElementById('garageBtn-override');
   if (ovBtn) {
     const effOv = ITEMS[getEffectiveOverride(activeChar.id)] || ITEMS.superlaser;
