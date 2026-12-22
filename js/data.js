@@ -54,12 +54,12 @@ const CHARACTERS = {
 };
 
 const ITEMS = {
-  blaster: { id: 'blaster', name: 'Blaster Base', slot: 'arm', rarity: 'common', isDefault: true, icon: '🔫', color: '#38bdf8', desc: 'Colpi precisi e bilanciati. Arma iniziale standard.', damage: 70, cooldown: 0.42, projSpeed: 470, projRadius: 6, count: 1, spread: 0 },
-  pulse_rifle: { id: 'pulse_rifle', name: 'Fucile a Impulsi', slot: 'arm', rarity: 'common', isDefault: false, icon: '⚡', color: '#2dd4bf', desc: 'Spara una doppia raffica ravvicinata ad alta velocità.', damage: 48, cooldown: 0.46, projSpeed: 540, projRadius: 5, count: 2, spread: 0.14 },
-  minigun: { id: 'minigun', name: 'Mitragliatore', slot: 'arm', rarity: 'rare', isDefault: false, icon: '🔥', color: '#f59e0b', desc: 'Cadenza di fuoco elevatissima per mettere sotto pressione.', damage: 34, cooldown: 0.18, projSpeed: 510, projRadius: 4.5, count: 1, spread: 0.12 },
-  triple: { id: 'triple', name: 'Triplo Raggio', slot: 'arm', rarity: 'rare', isDefault: false, icon: '🔱', color: '#a855f7', desc: 'Scaglia 3 raggi a ventaglio ideali a media distanza.', damage: 54, cooldown: 0.62, projSpeed: 460, projRadius: 5.5, count: 3, spread: 0.36 },
-  cannon: { id: 'cannon', name: 'Cannone Pesante', slot: 'arm', rarity: 'epic', isDefault: false, icon: '💥', color: '#ef4444', desc: 'Colpo massiccio ad alto danno con leggera esplosione.', damage: 145, cooldown: 0.92, projSpeed: 390, projRadius: 10, count: 1, spread: 0, splash: 42 },
-  bomber: { id: 'bomber', name: 'Lancia-Bomba', slot: 'arm', rarity: 'epic', isDefault: false, icon: '💣', color: '#f97316', desc: 'Lancia bombe ad arco che superano i muri ed esplodono ad area.', damage: 115, cooldown: 0.95, projSpeed: 340, projRadius: 9, count: 1, spread: 0, lob: true, splash: 68 },
+  blaster: { id: 'blaster', name: 'Blaster Base', slot: 'arm', rarity: 'common', isDefault: true, icon: '🔫', color: '#38bdf8', desc: 'Colpi precisi e bilanciati. Arma iniziale standard.', damage: 70, range: 620, cooldown: 0.42, magSize: 8, reloadTime: 1.4, projSpeed: 470, projRadius: 6, count: 1, spread: 0 },
+  pulse_rifle: { id: 'pulse_rifle', name: 'Fucile a Impulsi', slot: 'arm', rarity: 'common', isDefault: false, icon: '⚡', color: '#2dd4bf', desc: 'Spara una doppia raffica ravvicinata ad alta velocità.', damage: 48, range: 720, cooldown: 0.46, magSize: 6, reloadTime: 1.5, projSpeed: 540, projRadius: 5, count: 2, spread: 0.14 },
+  minigun: { id: 'minigun', name: 'Mitragliatore', slot: 'arm', rarity: 'rare', isDefault: false, icon: '🔥', color: '#f59e0b', desc: 'Cadenza di fuoco elevatissima per mettere sotto pressione.', damage: 34, range: 520, cooldown: 0.18, magSize: 20, reloadTime: 2.0, projSpeed: 510, projRadius: 4.5, count: 1, spread: 0.12 },
+  triple: { id: 'triple', name: 'Triplo Raggio', slot: 'arm', rarity: 'rare', isDefault: false, icon: '🔱', color: '#a855f7', desc: 'Scaglia 3 raggi a ventaglio ideali a corta/media distanza.', damage: 54, range: 430, cooldown: 0.62, magSize: 4, reloadTime: 1.7, projSpeed: 460, projRadius: 5.5, count: 3, spread: 0.36 },
+  cannon: { id: 'cannon', name: 'Cannone Pesante', slot: 'arm', rarity: 'epic', isDefault: false, icon: '💥', color: '#ef4444', desc: 'Colpo massiccio ad alto danno con leggera esplosione.', damage: 145, range: 780, cooldown: 0.92, magSize: 4, reloadTime: 1.8, projSpeed: 390, projRadius: 10, count: 1, spread: 0, splash: 42 },
+  bomber: { id: 'bomber', name: 'Lancia-Bomba', slot: 'arm', rarity: 'epic', isDefault: false, icon: '💣', color: '#f97316', desc: 'Lancia bombe ad arco che superano i muri ed esplodono ad area.', damage: 115, range: 560, cooldown: 0.95, magSize: 3, reloadTime: 2.0, projSpeed: 340, projRadius: 9, count: 1, spread: 0, lob: true, splash: 68 },
   dash: { id: 'dash', name: 'Dash Standard', slot: 'legs', rarity: 'common', isDefault: true, icon: '👟', color: '#38bdf8', desc: 'Scatto rapido direzionale per evitare i colpi.', cooldown: 2.2, speedBonus: 1.0, dashSpeed: 430, dashDur: 0.18, invuln: false },
   agile_boots: { id: 'agile_boots', name: 'Stivali Agili', slot: 'legs', rarity: 'common', isDefault: false, icon: '🥾', color: '#4ade80', desc: '+10% velocità base e scatto con ricarica più rapida.', cooldown: 1.6, speedBonus: 1.1, dashSpeed: 460, dashDur: 0.17, invuln: false },
   turbo: { id: 'turbo', name: 'Gambe Turbo', slot: 'legs', rarity: 'rare', isDefault: false, icon: '🚀', color: '#f97316', desc: '+12% velocità base e attiva uno sprint turbo per 2.2s.', cooldown: 4.5, speedBonus: 1.12, turboDur: 2.2, turboMult: 1.65 },
@@ -71,7 +71,7 @@ const ITEMS = {
   superlaser: { id: 'superlaser', name: 'Super Laser', slot: 'override', rarity: 'legendary', isDefault: false, icon: '⚡', color: '#38bdf8', desc: 'Raggio energetico perforante ad altissimo danno.', type: 'laser', damage: 280 },
   shockwave: { id: 'shockwave', name: 'Onda d\'Urto', slot: 'override', rarity: 'legendary', isDefault: false, icon: '🌀', color: '#2dd4bf', desc: 'Impulso circolare che danneggia e respinge i nemici vicini.', type: 'shockwave', damage: 240, radius: 210 },
   missiles: { id: 'missiles', name: 'Pioggia di Missili', slot: 'override', rarity: 'legendary', isDefault: false, icon: '🎯', color: '#f97316', desc: 'Lancia 6 missili a ricerca che superano i ripari.', type: 'missiles', damage: 85, count: 6 },
-  overclock: { id: 'overclock', name: 'Overclock', slot: 'override', rarity: 'legendary', isDefault: false, icon: '🌟', color: '#facc15', desc: 'Raddoppia il rateo di fuoco e aumenta i danni del 25% per 4.5s.', type: 'overclock', duration: 4.5 }
+  overclock: { id: 'overclock', name: 'Overclock', slot: 'override', rarity: 'legendary', isDefault: false, icon: '🌟', color: '#facc15', desc: 'Raddoppia rateo di fuoco e velocità di ricarica e aumenta i danni del 25% per 4.5s.', type: 'overclock', duration: 4.5 }
 };
 
 const RARITY_STYLES = {
@@ -138,7 +138,15 @@ function buildMobileCtrlMarkup(ctrlId, itemId, isSelected = false, isBattle = fa
   }
   const fallbackIcons = { leftArm: '🔫', rightArm: '🔫', legs: '👟', core: '🛡️', override: '⚡' };
   const iconHtml = (itemId && ITEMS[itemId]?.icon) || fallbackIcons[ctrlId] || '⚡';
-  const labelTxt = isBattle && ctrlId === 'override' ? '0%' : meta.short;
+  let labelTxt = meta.short;
+  if (isBattle) {
+    if (ctrlId === 'override') {
+      labelTxt = '0%';
+    } else if (ctrlId === 'leftArm' || ctrlId === 'rightArm') {
+      const mag = (itemId && ITEMS[itemId]?.magSize) || ITEMS.blaster.magSize;
+      labelTxt = `${mag}/${mag}`;
+    }
+  }
   const idAttr = isBattle ? ` id="mbtn-${ctrlId}"` : '';
   const cdHtml = isBattle ? `<div id="mcd-${ctrlId}" class="mobile-btn-cd" style="height:${ctrlId === 'override' ? '100%' : '0%'}"></div>` : '';
   const lblIdAttr = isBattle ? ` id="mlbl-${ctrlId}"` : '';
