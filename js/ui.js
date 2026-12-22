@@ -4,6 +4,44 @@
 const activeInputs = new Set();
 const mobileActions = new Set();
 const mobileMove = { x: 0, y: 0 };
+const mobileAim = {
+  leftArm: { active: false, manual: false, angle: -Math.PI / 2, mag: 0, pointerId: null, seq: 0 },
+  rightArm: { active: false, manual: false, angle: -Math.PI / 2, mag: 0, pointerId: null, seq: 0 }
+};
+let mobileAimSeq = 0;
+
+const pcMouse = {
+  inside: false,
+  ndcX: 0,
+  ndcY: 0,
+  arenaX: ARENA_W / 2,
+  arenaY: ARENA_H / 2,
+  hasAim: false
+};
+
+function updatePcMouseFromClient(clientX, clientY) {
+  const frame = document.getElementById('arenaViewportFrame');
+  if (!frame) return;
+  const rect = frame.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  pcMouse.ndcX = clamp(((clientX - rect.left) / rect.width) * 2 - 1, -1.25, 1.25);
+  pcMouse.ndcY = clamp(-((clientY - rect.top) / rect.height) * 2 + 1, -1.25, 1.25);
+  pcMouse.inside = true;
+  pcMouse.hasAim = true;
+}
+
+function resetAimControls() {
+  ['leftArm', 'rightArm'].forEach(slot => {
+    mobileAim[slot].active = false;
+    mobileAim[slot].manual = false;
+    mobileAim[slot].mag = 0;
+    mobileAim[slot].pointerId = null;
+    const pad = document.getElementById(`mpad-${slot}`);
+    const knob = document.getElementById(`mknob-${slot}`);
+    if (pad) pad.classList.remove('aiming', 'manual');
+    if (knob) knob.style.transform = 'translate(0px, 0px)';
+  });
+}
 let listeningAction = null;
 let selectedMobileCtrl = 'joystick';
 let authModalTab = 'login';
@@ -87,10 +125,15 @@ window.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('keyup', (e) => activeInputs.delete(e.code));
+window.addEventListener('mousemove', (e) => {
+  if (currentView !== 'battle' || battlePaused || state.controlMode !== 'pc') return;
+  updatePcMouseFromClient(e.clientX, e.clientY);
+});
 window.addEventListener('mousedown', (e) => {
   if (listeningAction) { e.preventDefault(); assignKeybind(`Mouse${e.button}`); return; }
   if (currentView === 'battle' && !battlePaused && state.controlMode === 'pc') {
     if (e.target && e.target.closest('button')) return;
+    updatePcMouseFromClient(e.clientX, e.clientY);
     const code = `Mouse${e.button}`;
     const firstPress = !activeInputs.has(code);
     activeInputs.add(code);
@@ -103,7 +146,14 @@ window.addEventListener('mousedown', (e) => {
 });
 window.addEventListener('mouseup', (e) => activeInputs.delete(`Mouse${e.button}`));
 window.addEventListener('contextmenu', (e) => { if (currentView === 'battle' || listeningAction) e.preventDefault(); });
-window.addEventListener('blur', () => { activeInputs.clear(); mobileActions.clear(); mobileMove.x = 0; mobileMove.y = 0; });
+window.addEventListener('blur', () => {
+  activeInputs.clear();
+  mobileActions.clear();
+  mobileMove.x = 0;
+  mobileMove.y = 0;
+  resetAimControls();
+  if (typeof hideArmAimPreviews3D === 'function') hideArmAimPreviews3D();
+});
 
 function updateAccountUI() {
   const nameEl = document.getElementById('accountNameLabel');
@@ -1045,7 +1095,7 @@ function renderChallenges() {
 
 function openBattlePauseModal() {
   if (currentView !== 'battle' || !battleState || battleState.ended) return;
-  battlePaused = true; activeInputs.clear(); mobileActions.clear(); mobileMove.x = 0; mobileMove.y = 0;
+  battlePaused = true; activeInputs.clear(); mobileActions.clear(); mobileMove.x = 0; mobileMove.y = 0; resetAimControls(); if (typeof hideArmAimPreviews3D === 'function') hideArmAimPreviews3D();
   mountSettingsInto('pauseSettingsMount');
   document.getElementById('battlePauseModal')?.classList.remove('hidden');
   const card = document.getElementById('battlePauseCard');

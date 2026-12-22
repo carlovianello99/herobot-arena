@@ -19,6 +19,8 @@ let arenaScene = null, arenaCamera = null;
 let arenaFloorMat = null;
 let arenaBush3dGroups = [];
 let arenaLockReticle = null, arenaLockOuter = null;
+let arenaAimPreviewGroup = null;
+const arenaAimSlots = { leftArm: null, rightArm: null };
 let arenaCtf3d = null;
 let arenaDynamicGroup = null;
 
@@ -2737,6 +2739,13 @@ function initArena3DScene() {
   arenaLockReticle.visible = false;
   arenaScene.add(arenaLockReticle);
 
+  // Anteprima 3D della gittata dei colpi (indipendente per Braccio SX e Braccio DX)
+  arenaAimPreviewGroup = new THREE.Group();
+  arenaScene.add(arenaAimPreviewGroup);
+  arenaAimSlots.leftArm = createArmAimPreview3D();
+  arenaAimSlots.rightArm = createArmAimPreview3D();
+  arenaAimPreviewGroup.add(arenaAimSlots.leftArm.grp, arenaAimSlots.rightArm.grp);
+
   // Gruppo dinamico pulito ad ogni nuova partita (Fighters, Proiettili, CTF, VFX)
   arenaDynamicGroup = new THREE.Group();
   arenaScene.add(arenaDynamicGroup);
@@ -2827,4 +2836,206 @@ function tryLoadExternalArenaFloor() {
     }
   };
   img.src = 'assets/pavimento.png';
+}
+
+// --- Anteprima 3D della gittata dal braccio attivo (linea, ventaglio, splash e arco bomba) ---
+function createArmAimPreview3D() {
+  const grp = new THREE.Group();
+  grp.visible = false;
+
+  // Fino a 3 corsie (1 per armi singole, 2 per Fucile a Impulsi, 3 per Triplo Raggio)
+  // Geometria costruita sul piano XZ estesa da z = 0 fino a z = +1 (allineata con angle2dToYaw3d)
+  const lanes = [];
+  const tipShape = new THREE.Shape();
+  tipShape.moveTo(0, 0.36);
+  tipShape.lineTo(-0.30, -0.14);
+  tipShape.lineTo(0.30, -0.14);
+  tipShape.closePath();
+  const sharedTipGeo = new THREE.ShapeGeometry(tipShape);
+  sharedTipGeo.rotateX(Math.PI / 2); // punta rivolta lungo +Z
+
+  for (let i = 0; i < 3; i++) {
+    const laneGrp = new THREE.Group();
+
+    const fillGeo = new THREE.PlaneGeometry(1, 1);
+    fillGeo.rotateX(-Math.PI / 2);
+    fillGeo.translate(0, 0, 0.5);
+    const fillMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false
+    });
+    const fillMesh = new THREE.Mesh(fillGeo, fillMat);
+
+    const lineGeo = new THREE.PlaneGeometry(1, 1);
+    lineGeo.rotateX(-Math.PI / 2);
+    lineGeo.translate(0, 0, 0.5);
+    const lineMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false
+    });
+    const lineMesh = new THREE.Mesh(lineGeo, lineMat);
+    lineMesh.position.y = 0.015;
+
+    const tipMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false
+    });
+    const tipMesh = new THREE.Mesh(sharedTipGeo, tipMat);
+    tipMesh.position.y = 0.02;
+
+    laneGrp.add(fillMesh, lineMesh, tipMesh);
+    grp.add(laneGrp);
+    lanes.push({ laneGrp, fillMesh, fillMat, lineMesh, lineMat, tipMesh, tipMat });
+  }
+
+  // Cerchio impatto / splash (Cannone Pesante e Lancia-Bomba)
+  const impactGrp = new THREE.Group();
+  const impactFillMat = new THREE.MeshBasicMaterial({
+    color: 0xf97316, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false
+  });
+  const impactFill = new THREE.Mesh(new THREE.CircleGeometry(1, 30), impactFillMat);
+  impactFill.rotation.x = -Math.PI / 2;
+
+  const impactRingMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false
+  });
+  const impactRing = new THREE.Mesh(new THREE.RingGeometry(0.86, 1.0, 30), impactRingMat);
+  impactRing.rotation.x = -Math.PI / 2;
+  impactRing.position.y = 0.015;
+
+  impactGrp.add(impactFill, impactRing);
+  impactGrp.visible = false;
+  grp.add(impactGrp);
+
+  // Sfere arco parabolico per Lancia-Bomba
+  const arcDots = [];
+  const dotGeo = new THREE.SphereGeometry(0.13, 8, 8);
+  for (let i = 0; i < 12; i++) {
+    const dotMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.88 });
+    const dot = new THREE.Mesh(dotGeo, dotMat);
+    dot.visible = false;
+    grp.add(dot);
+    arcDots.push({ mesh: dot, mat: dotMat });
+  }
+
+  return { grp, lanes, impactGrp, impactFillMat, impactRingMat, arcDots };
+}
+
+function hideArmAimPreviews3D() {
+  if (arenaAimSlots.leftArm) arenaAimSlots.leftArm.grp.visible = false;
+  if (arenaAimSlots.rightArm) arenaAimSlots.rightArm.grp.visible = false;
+}
+
+function updateArmAimPreview3D(slotKey, opts) {
+  const slot = arenaAimSlots[slotKey];
+  if (!slot) return;
+  if (!opts || !opts.visible) {
+    slot.grp.visible = false;
+    return;
+  }
+
+  const { ox, oy, angle, item, manual, targetDist, walls, reloading } = opts;
+  const baseColor = item.color || (manual ? '#facc15' : '#38bdf8');
+  const colHex = new THREE.Color(baseColor);
+  const rimHex = new THREE.Color(manual ? '#fef08a' : '#ffffff');
+  const alphaMult = reloading ? 0.45 : 1.0;
+
+  slot.grp.visible = true;
+  slot.lanes.forEach(l => { l.laneGrp.visible = false; });
+  slot.arcDots.forEach(d => { d.mesh.visible = false; });
+  slot.impactGrp.visible = false;
+
+  // Calcola la distanza massima prima del primo muro o del bordo arena
+  const rayWallDist = (ang, maxDist) => {
+    const cosA = Math.cos(ang);
+    const sinA = Math.sin(ang);
+    let bestT = 1.0;
+
+    // Clamping sui 4 bordi dell'arena
+    const x2 = ox + cosA * maxDist;
+    const y2 = oy + sinA * maxDist;
+    if (cosA < -1e-6 && x2 < 0) bestT = Math.min(bestT, (0 - ox) / (cosA * maxDist));
+    else if (cosA > 1e-6 && x2 > ARENA_W) bestT = Math.min(bestT, (ARENA_W - ox) / (cosA * maxDist));
+    if (sinA < -1e-6 && y2 < 0) bestT = Math.min(bestT, (0 - oy) / (sinA * maxDist));
+    else if (sinA > 1e-6 && y2 > ARENA_H) bestT = Math.min(bestT, (ARENA_H - oy) / (sinA * maxDist));
+
+    // Collisione con le casse/muri dell'arena (segmentHitsRectT restituisce -1 se non colpisce)
+    if (walls && typeof segmentHitsRectT === 'function') {
+      const pad = (item.projRadius || 5) * 0.5;
+      for (const w of walls) {
+        const hitT = segmentHitsRectT(ox, oy, x2, y2, w.x - pad, w.y - pad, w.w + pad * 2, w.h + pad * 2);
+        if (hitT >= 0 && hitT < bestT) bestT = hitT;
+      }
+    }
+    return Math.max(18, maxDist * clamp(bestT, 0, 1));
+  };
+
+  if (item.lob) {
+    // Lancia-Bomba: arco parabolico 3D (supera i muri) + area esplosione a terra
+    const d = clamp(targetDist || item.range, 90, item.range);
+    const tx = clamp(ox + Math.cos(angle) * d, 12, ARENA_W - 12);
+    const ty = clamp(oy + Math.sin(angle) * d, 12, ARENA_H - 12);
+
+    for (let i = 0; i < slot.arcDots.length; i++) {
+      const f = (i + 1) / (slot.arcDots.length + 1);
+      const px = ox + (tx - ox) * f;
+      const py = oy + (ty - oy) * f;
+      const y3 = 1.2 + Math.sin(f * Math.PI) * 4.4;
+      const dot = slot.arcDots[i];
+      dot.mesh.visible = true;
+      dot.mesh.position.set(toWorldX(px), y3, toWorldZ(py));
+      dot.mat.color.copy(i % 2 === 0 ? rimHex : colHex);
+      dot.mat.opacity = 0.88 * alphaMult;
+    }
+
+    const r3 = Math.max(0.5, (item.splash || 68) * WORLD_SCALE);
+    slot.impactGrp.visible = true;
+    slot.impactGrp.position.set(toWorldX(tx), 0.09, toWorldZ(ty));
+    slot.impactGrp.scale.setScalar(r3);
+    slot.impactFillMat.color.copy(colHex);
+    slot.impactFillMat.opacity = 0.25 * alphaMult;
+    slot.impactRingMat.color.copy(rimHex);
+    slot.impactRingMat.opacity = 0.92 * alphaMult;
+    return;
+  }
+
+  // Armi a traiettoria dritta o a ventaglio (Blaster, Impulsi, Mitragliatore, Triplo Raggio, Cannone)
+  const count = Math.min(3, item.count || 1);
+  const baseWidth = Math.max(0.34, (item.projRadius || 6) * WORLD_SCALE * 2.2);
+
+  for (let i = 0; i < count; i++) {
+    const offAng = count === 1 ? 0 : ((i / (count - 1)) - 0.5) * (item.spread || 0);
+    const ang = angle + offAng;
+    const hitDist = rayWallDist(ang, item.range);
+    const len3 = hitDist * WORLD_SCALE;
+
+    const lane = slot.lanes[i];
+    lane.laneGrp.visible = true;
+    lane.laneGrp.position.set(toWorldX(ox), 0.09, toWorldZ(oy));
+    lane.laneGrp.rotation.y = angle2dToYaw3d(ang);
+
+    lane.fillMesh.scale.set(baseWidth, 1, len3);
+    lane.fillMat.color.copy(colHex);
+    lane.fillMat.opacity = 0.28 * alphaMult;
+
+    lane.lineMesh.scale.set(0.11, 1, len3);
+    lane.lineMat.color.copy(rimHex);
+    lane.lineMat.opacity = 0.72 * alphaMult;
+
+    lane.tipMesh.position.set(0, 0.02, len3);
+    lane.tipMesh.scale.setScalar(Math.max(0.85, baseWidth * 1.45));
+    lane.tipMat.color.copy(rimHex);
+    lane.tipMat.opacity = 0.9 * alphaMult;
+
+    // Cerchio esplosione alla fine della linea per Cannone Pesante
+    if (item.splash && i === 0) {
+      const ex = ox + Math.cos(ang) * hitDist;
+      const ey = oy + Math.sin(ang) * hitDist;
+      const r3 = Math.max(0.45, item.splash * WORLD_SCALE);
+      slot.impactGrp.visible = true;
+      slot.impactGrp.position.set(toWorldX(ex), 0.09, toWorldZ(ey));
+      slot.impactGrp.scale.setScalar(r3);
+      slot.impactFillMat.color.copy(colHex);
+      slot.impactFillMat.opacity = 0.24 * alphaMult;
+      slot.impactRingMat.color.copy(rimHex);
+      slot.impactRingMat.opacity = 0.9 * alphaMult;
+    }
+  }
 }

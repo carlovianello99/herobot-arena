@@ -11,6 +11,7 @@ function clearArena3DDynamic() {
   }
   arenaCtf3d = null;
   if (arenaLockReticle) arenaLockReticle.visible = false;
+  if (typeof hideArmAimPreviews3D === 'function') hideArmAimPreviews3D();
 }
 
 function isPointInBush(x, y) {
@@ -61,6 +62,8 @@ function createFighter({ id, team, isPlayer, charId, loadout, x, y, diff, isCtf 
     angle: initAngle,
     legYaw: initYaw,
     aimYaw: initYaw,
+    fireFaceTimer: 0,
+    fireFaceAngle: initAngle,
     firingL: false,
     firingR: false,
     minimapFireTimer: 0,
@@ -201,6 +204,8 @@ function stopBattleLoop() {
   mobileActions.clear();
   mobileMove.x = 0;
   mobileMove.y = 0;
+  resetAimControls();
+  if (typeof hideArmAimPreviews3D === 'function') hideArmAimPreviews3D();
 }
 
 function updateMobileControlsScale() {
@@ -265,22 +270,97 @@ function setupMobileBattleControls(player) {
     wrap.style.top = `${cfg.y}%`;
     wrap.style.opacity = String(cfg.opacity ?? 0.9);
     wrap.style.transform = `translate(-50%, -50%) scale(${cfg.scale * f})`;
-    wrap.innerHTML = buildMobileCtrlMarkup(actId, player.loadout[actId], false, true);
+
+    const isArm = actId === 'leftArm' || actId === 'rightArm';
+    const btnMarkup = buildMobileCtrlMarkup(actId, player.loadout[actId], false, true);
+    wrap.innerHTML = isArm
+      ? `<div id="mpad-${actId}" class="mobile-aim-pad"><div class="mobile-aim-ring"></div>${btnMarkup}<div id="mknob-${actId}" class="mobile-aim-knob"></div></div>`
+      : btnMarkup;
     overlay.appendChild(wrap);
     const btn = wrap.querySelector('.mobile-action-btn');
-    btn.addEventListener('pointerdown', e => {
-      if (battlePaused) return;
-      e.preventDefault();
-      btn.classList.add('pressed');
-      mobileActions.add(actId);
-      if (battleState && !battleState.ended && battleState.countdown <= 0 && battleState.player.hp > 0) {
-        if (actId === 'legs') activateLegs(battleState.player);
-        if (actId === 'core') activateCore(battleState.player);
-        if (actId === 'override') activateOverride(battleState.player);
-      }
-    });
-    btn.addEventListener('pointerup', e => { e.preventDefault(); btn.classList.remove('pressed'); mobileActions.delete(actId); });
-    btn.addEventListener('pointercancel', () => { btn.classList.remove('pressed'); mobileActions.delete(actId); });
+
+    if (isArm) {
+      const pad = wrap.querySelector('.mobile-aim-pad');
+      const knob = wrap.querySelector('.mobile-aim-knob');
+      const DEADZONE = 12;
+      const MAX_DRAG = 42;
+      const aimState = mobileAim[actId];
+
+      const updateArmAim = (cx, cy) => {
+        const r = pad.getBoundingClientRect();
+        const scaleNow = (cfg.scale * battleMobileScaleFactor) || 1;
+        const dx = (cx - (r.left + r.width / 2)) / scaleNow;
+        const dy = (cy - (r.top + r.height / 2)) / scaleNow;
+        const d = Math.hypot(dx, dy);
+
+        if (d > DEADZONE) {
+          const ang = Math.atan2(dy, dx);
+          const cd = Math.min(MAX_DRAG, d);
+          aimState.manual = true;
+          aimState.angle = ang;
+          aimState.mag = clamp((d - DEADZONE) / (MAX_DRAG - DEADZONE), 0.25, 1);
+          aimState.seq = ++mobileAimSeq;
+          pad.classList.add('manual');
+          knob.style.transform = `translate(${Math.cos(ang) * cd}px, ${Math.sin(ang) * cd}px)`;
+        } else {
+          // Click/tap senza direzionare o ritorno al centro -> mira automatica sul nemico più vicino
+          aimState.manual = false;
+          aimState.mag = 0;
+          pad.classList.remove('manual');
+          knob.style.transform = 'translate(0px, 0px)';
+        }
+      };
+
+      const releaseArm = (e) => {
+        if (e && e.pointerId !== aimState.pointerId) return;
+        aimState.pointerId = null;
+        aimState.active = false;
+        aimState.manual = false;
+        aimState.mag = 0;
+        btn.classList.remove('pressed');
+        pad.classList.remove('aiming', 'manual');
+        knob.style.transform = 'translate(0px, 0px)';
+        mobileActions.delete(actId);
+      };
+
+      btn.addEventListener('pointerdown', e => {
+        if (battlePaused) return;
+        e.preventDefault();
+        aimState.pointerId = e.pointerId;
+        aimState.active = true;
+        aimState.manual = false;
+        aimState.mag = 0;
+        aimState.seq = ++mobileAimSeq;
+        try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+        btn.classList.add('pressed');
+        pad.classList.add('aiming');
+        // Sparo immediato già al tocco (auto-aim) e passa subito a mira manuale appena si direziona
+        mobileActions.add(actId);
+        updateArmAim(e.clientX, e.clientY);
+      });
+      btn.addEventListener('pointermove', e => {
+        if (e.pointerId === aimState.pointerId) {
+          e.preventDefault();
+          updateArmAim(e.clientX, e.clientY);
+        }
+      });
+      btn.addEventListener('pointerup', e => { e.preventDefault(); releaseArm(e); });
+      btn.addEventListener('pointercancel', e => releaseArm(e));
+    } else {
+      btn.addEventListener('pointerdown', e => {
+        if (battlePaused) return;
+        e.preventDefault();
+        btn.classList.add('pressed');
+        mobileActions.add(actId);
+        if (battleState && !battleState.ended && battleState.countdown <= 0 && battleState.player.hp > 0) {
+          if (actId === 'legs') activateLegs(battleState.player);
+          if (actId === 'core') activateCore(battleState.player);
+          if (actId === 'override') activateOverride(battleState.player);
+        }
+      });
+      btn.addEventListener('pointerup', e => { e.preventDefault(); btn.classList.remove('pressed'); mobileActions.delete(actId); });
+      btn.addEventListener('pointercancel', () => { btn.classList.remove('pressed'); mobileActions.delete(actId); });
+    }
   });
 }
 
@@ -551,11 +631,64 @@ function triggerSplashExplosion(p) {
   }
 }
 
-function fireArm(f, slotKey) {
+const _pcRaycaster = typeof THREE !== 'undefined' ? new THREE.Raycaster() : null;
+const _pcNdcVec = typeof THREE !== 'undefined' ? new THREE.Vector2() : null;
+const _pcGroundPlane = typeof THREE !== 'undefined' ? new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.09) : null;
+const _pcHitVec = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+const _muzzleTmpVec = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+
+function updatePcMouseArenaPos() {
+  if (!pcMouse.hasAim || !_pcRaycaster || !arenaCamera) return;
+  _pcNdcVec.set(pcMouse.ndcX, pcMouse.ndcY);
+  _pcRaycaster.setFromCamera(_pcNdcVec, arenaCamera);
+  if (_pcRaycaster.ray.intersectPlane(_pcGroundPlane, _pcHitVec)) {
+    pcMouse.arenaX = _pcHitVec.x / WORLD_SCALE + ARENA_W / 2;
+    pcMouse.arenaY = _pcHitVec.z / WORLD_SCALE + ARENA_H / 2;
+  }
+}
+
+function getArmMuzzlePos2D(f, slotKey, aimAngle) {
+  const ang = aimAngle !== undefined ? aimAngle : f.angle;
+  const muzzleObj = f.anim3d ? (slotKey === 'leftArm' ? f.anim3d.muzzleL : f.anim3d.muzzleR) : null;
+  if (muzzleObj && _muzzleTmpVec) {
+    // Sincronizza temporaneamente posizione, busto e posa di mira del braccio per avere la bocca arma esatta
+    const rootPos = f.anim3d.root.position;
+    const prevRx = rootPos.x, prevRy = rootPos.y, prevRz = rootPos.z;
+    const prevYaw = f.anim3d.upperBody.rotation.y;
+    const sh = slotKey === 'leftArm' ? f.anim3d.shoulderL : f.anim3d.shoulderR;
+    const prevShX = sh ? sh.rotation.x : 0;
+    const prevShZ = sh ? sh.rotation.z : 0;
+
+    rootPos.set(toWorldX(f.x), 0, toWorldZ(f.y));
+    f.anim3d.upperBody.rotation.y = angle2dToYaw3d(ang);
+    if (sh) { sh.rotation.x = -0.44; sh.rotation.z = 0; }
+    f.anim3d.root.updateMatrixWorld(true);
+    muzzleObj.getWorldPosition(_muzzleTmpVec);
+
+    rootPos.set(prevRx, prevRy, prevRz);
+    f.anim3d.upperBody.rotation.y = prevYaw;
+    if (sh) { sh.rotation.x = prevShX; sh.rotation.z = prevShZ; }
+
+    return {
+      x: _muzzleTmpVec.x / WORLD_SCALE + ARENA_W / 2,
+      y: _muzzleTmpVec.z / WORLD_SCALE + ARENA_H / 2,
+      y3d: Math.max(0.95, _muzzleTmpVec.y)
+    };
+  }
+  const sideSign = slotKey === 'leftArm' ? -1 : 1;
+  return {
+    x: f.x + Math.cos(ang) * (f.radius + 6) + Math.cos(ang + Math.PI / 2) * (sideSign * (f.radius * 0.78)),
+    y: f.y + Math.sin(ang) * (f.radius + 6) + Math.sin(ang + Math.PI / 2) * (sideSign * (f.radius * 0.78)),
+    y3d: 1.45
+  };
+}
+
+function fireArm(f, slotKey, aimOpts = null) {
   if (f.hp <= 0 || f.reload[slotKey] > 0 || f.cd[slotKey] > 0 || f.ammo[slotKey] <= 0) return;
   revealFighterInBush(f);
   f.minimapFireTimer = 0.65;
   const item = ITEMS[f.loadout[slotKey]] || ITEMS.blaster;
+  const shotAngle = (aimOpts && typeof aimOpts.angle === 'number') ? aimOpts.angle : f.angle;
 
   // Animazione 100% indipendente solo sul braccio che ha sparato!
   if (f.anim3d) {
@@ -568,33 +701,34 @@ function fireArm(f, slotKey) {
 
   // Calcolo posizione esatta della bocca dell'arma in 3D
   let ox, oy, y3d = 1.45;
-  const muzzleObj = f.anim3d ? (slotKey === 'leftArm' ? f.anim3d.muzzleL : f.anim3d.muzzleR) : null;
-  if (muzzleObj) {
-    f.anim3d.root.updateMatrixWorld(true);
-    const wp = new THREE.Vector3();
-    muzzleObj.getWorldPosition(wp);
-    ox = wp.x / WORLD_SCALE + ARENA_W / 2;
-    oy = wp.z / WORLD_SCALE + ARENA_H / 2;
-    y3d = Math.max(0.95, wp.y);
+  if (aimOpts && typeof aimOpts.ox === 'number' && typeof aimOpts.oy === 'number') {
+    ox = aimOpts.ox;
+    oy = aimOpts.oy;
+    y3d = aimOpts.y3d || 1.45;
   } else {
-    const sideSign = slotKey === 'leftArm' ? -1 : 1;
-    ox = f.x + Math.cos(f.angle) * (f.radius + 6) + Math.cos(f.angle + Math.PI / 2) * (sideSign * (f.radius * 0.78));
-    oy = f.y + Math.sin(f.angle) * (f.radius + 6) + Math.sin(f.angle + Math.PI / 2) * (sideSign * (f.radius * 0.78));
+    const mPos = getArmMuzzlePos2D(f, slotKey, shotAngle);
+    ox = mPos.x; oy = mPos.y; y3d = mPos.y3d;
   }
 
   spawnParticles(ox, oy, '#fef08a', 3, 65, { life: 0.14, size: 2.2, y3d });
 
   let travelDist = item.range;
   if (item.lob) {
-    const tgt = findNearestEnemy(f);
-    if (tgt) travelDist = clamp(dist(ox, oy, tgt.x, tgt.y), 90, item.range);
+    if (aimOpts && aimOpts.manual && typeof aimOpts.targetDist === 'number') {
+      travelDist = clamp(aimOpts.targetDist, 90, item.range);
+    } else if (aimOpts && aimOpts.target) {
+      travelDist = clamp(dist(ox, oy, aimOpts.target.x, aimOpts.target.y), 90, item.range);
+    } else {
+      const tgt = findNearestEnemy(f);
+      if (tgt) travelDist = clamp(dist(ox, oy, tgt.x, tgt.y), 90, item.range);
+    }
   }
   const lifeDur = item.lob
     ? Math.max(0.28, travelDist / item.projSpeed)
     : (item.range / item.projSpeed) + 0.15;
 
   for (let i = 0; i < item.count; i++) {
-    const ang = f.angle
+    const ang = shotAngle
       + (item.count === 1 ? 0 : ((i / (item.count - 1)) - 0.5) * item.spread)
       + (f.team === 'red' ? (Math.random() - 0.5) * battleState.diff.aimJitter : 0);
 
@@ -696,6 +830,18 @@ function activateOverride(f) {
   if (item.type !== 'overclock') {
     revealFighterInBush(f);
     f.minimapFireTimer = 0.85;
+    if (f.isPlayer && (item.type === 'laser' || item.type === 'missiles')) {
+      if (state.controlMode === 'pc' && pcMouse.hasAim) {
+        updatePcMouseArenaPos();
+        const dx = pcMouse.arenaX - f.x, dy = pcMouse.arenaY - f.y;
+        if (Math.hypot(dx, dy) > 4) f.angle = Math.atan2(dy, dx);
+      } else if (state.controlMode === 'mobile' && !mobileAim.leftArm.manual && !mobileAim.rightArm.manual) {
+        const tgt = findNearestEnemy(f);
+        if (tgt) f.angle = Math.atan2(tgt.y - f.y, tgt.x - f.x);
+      }
+      f.fireFaceAngle = f.angle;
+      f.fireFaceTimer = 0.32;
+    }
   }
   f.overrideCharge = 0;
   playSound('super');
@@ -1175,6 +1321,7 @@ function updateBattle(dt) {
       f.firingR = false;
 
       if (f.hp <= 0) {
+        if (f.isPlayer && typeof hideArmAimPreviews3D === 'function') hideArmAimPreviews3D();
         if (f.anim3d) f.anim3d.root.visible = false;
         if (bs.ctf && f.respawnTimer > 0) {
           f.respawnTimer -= dt;
@@ -1228,20 +1375,117 @@ function updateBattle(dt) {
       const prevX = f.x, prevY = f.y;
 
       if (f.isPlayer) {
+        if (state.controlMode === 'pc') updatePcMouseArenaPos();
+
         let mx = (isActionActive('right') ? 1 : 0) - (isActionActive('left') ? 1 : 0) + mobileMove.x;
         let my = (isActionActive('down') ? 1 : 0) - (isActionActive('up') ? 1 : 0) + mobileMove.y;
         const l = Math.hypot(mx, my);
         f.vx = l > 1 ? mx / l : mx;
         f.vy = l > 1 ? my / l : my;
 
-        const tgt = findNearestEnemy(f);
-        playerLockedTarget = tgt;
-        f.angle = tgt ? Math.atan2(tgt.y - f.y, tgt.x - f.x) : (l > 0.1 ? Math.atan2(f.vy, f.vx) : f.angle);
-
+        const moveAngle = l > 0.1 ? Math.atan2(f.vy, f.vx) : null;
+        const nearestTgt = findNearestEnemy(f);
         const wantL = isActionActive('leftArm');
         const wantR = isActionActive('rightArm');
-        if (wantL && f.reload.leftArm <= 0) { fireArm(f, 'leftArm'); f.firingL = true; }
-        if (wantR && f.reload.rightArm <= 0) { fireArm(f, 'rightArm'); f.firingR = true; }
+
+        // Risoluzione mira per singolo braccio:
+        // - Mobile: tap/centro = mira automatica al centro del nemico più vicino; trascinamento = manuale immediata nella direzione puntata
+        // - PC: segue il cursore del mouse (fallback a mira automatica solo se il mouse non è ancora entrato)
+        const resolveArmAim = (slotKey) => {
+          const item = ITEMS[f.loadout[slotKey]] || ITEMS.blaster;
+          let baseAngle = moveAngle !== null ? moveAngle : f.angle;
+          let manual = false;
+          let target = null;
+          let targetDist = item.range;
+
+          if (state.controlMode === 'mobile') {
+            const ma = mobileAim[slotKey];
+            if (ma.manual) {
+              baseAngle = ma.angle;
+              manual = true;
+              targetDist = item.lob ? clamp(item.range * ma.mag, 90, item.range) : item.range;
+            } else if (nearestTgt) {
+              baseAngle = Math.atan2(nearestTgt.y - f.y, nearestTgt.x - f.x);
+              target = nearestTgt;
+              targetDist = clamp(dist(f.x, f.y, nearestTgt.x, nearestTgt.y), 90, item.range);
+            }
+          } else {
+            if (pcMouse.hasAim) {
+              const dx = pcMouse.arenaX - f.x;
+              const dy = pcMouse.arenaY - f.y;
+              const d = Math.hypot(dx, dy);
+              baseAngle = d > 4 ? Math.atan2(dy, dx) : baseAngle;
+              manual = true;
+              targetDist = clamp(d, 90, item.range);
+            } else if (nearestTgt) {
+              baseAngle = Math.atan2(nearestTgt.y - f.y, nearestTgt.x - f.x);
+              target = nearestTgt;
+              targetDist = clamp(dist(f.x, f.y, nearestTgt.x, nearestTgt.y), 90, item.range);
+            }
+          }
+
+          // Calcola posizione esatta della bocca del braccio e raffina l'angolo dal braccio stesso
+          const mPos = getArmMuzzlePos2D(f, slotKey, baseAngle);
+          let finalAngle = baseAngle;
+          if (!manual && target) {
+            const dFromArm = dist(mPos.x, mPos.y, target.x, target.y);
+            if (dFromArm > 18) finalAngle = Math.atan2(target.y - mPos.y, target.x - mPos.x);
+            targetDist = clamp(dFromArm, 90, item.range);
+          } else if (manual && state.controlMode === 'pc' && pcMouse.hasAim) {
+            const dFromCenter = dist(f.x, f.y, pcMouse.arenaX, pcMouse.arenaY);
+            if (dFromCenter > 48) {
+              finalAngle = Math.atan2(pcMouse.arenaY - mPos.y, pcMouse.arenaX - mPos.x);
+              targetDist = clamp(dist(mPos.x, mPos.y, pcMouse.arenaX, pcMouse.arenaY), 90, item.range);
+            }
+          }
+
+          return {
+            angle: finalAngle,
+            bodyAngle: baseAngle,
+            manual,
+            target,
+            targetDist,
+            ox: mPos.x,
+            oy: mPos.y,
+            y3d: mPos.y3d
+          };
+        };
+
+        const aimL = wantL ? resolveArmAim('leftArm') : null;
+        const aimR = wantR ? resolveArmAim('rightArm') : null;
+
+        // Orientamento del personaggio:
+        // guarda verso la direzione di movimento, tranne quando spara (guarda verso la direzione di sparo)
+        f.fireFaceTimer = Math.max(0, (f.fireFaceTimer || 0) - dt);
+        let primaryAim = null;
+        if (aimL && aimR) {
+          if (aimL.manual && !aimR.manual) primaryAim = aimL;
+          else if (aimR.manual && !aimL.manual) primaryAim = aimR;
+          else primaryAim = (mobileAim.leftArm.seq >= mobileAim.rightArm.seq) ? aimL : aimR;
+        } else {
+          primaryAim = aimR || aimL;
+        }
+
+        if (primaryAim) {
+          f.fireFaceAngle = primaryAim.bodyAngle;
+          f.fireFaceTimer = 0.24;
+          f.angle = primaryAim.bodyAngle;
+        } else if (f.fireFaceTimer > 0) {
+          f.angle = f.fireFaceAngle;
+        } else if (moveAngle !== null) {
+          f.angle = moveAngle;
+        }
+
+        // Mirino Lock-On visibile solo quando è attiva la mira automatica (non manuale)
+        const usingManual = (aimL && aimL.manual) || (aimR && aimR.manual) || (state.controlMode === 'pc' && pcMouse.hasAim);
+        playerLockedTarget = usingManual ? null : nearestTgt;
+
+        if (wantL && f.reload.leftArm <= 0) { fireArm(f, 'leftArm', aimL); f.firingL = true; }
+        if (wantR && f.reload.rightArm <= 0) { fireArm(f, 'rightArm', aimR); f.firingR = true; }
+
+        // Salva le anteprime da aggiornare dopo la risoluzione del movimento del frame
+        f._pendingAimL = aimL;
+        f._pendingAimR = aimR;
       } else {
         updateAI(f, dt);
       }
@@ -1290,13 +1534,27 @@ function updateBattle(dt) {
         }
       }
       const isMoving = moved > 0.35 || f.dashTimer > 0;
-      if (Math.hypot(f.vx, f.vy) > 0.12) {
-        const desiredLegYaw = Math.atan2(f.vx, f.vy);
-        f.legYaw = lerpAngle(f.legYaw, desiredLegYaw, Math.min(1, dt * 14));
-      } else if (f.dashTimer > 0) {
-        f.legYaw = lerpAngle(f.legYaw, Math.atan2(f.dashVx, f.dashVy), Math.min(1, dt * 18));
+      const desiredAimYaw = angle2dToYaw3d(f.angle);
+      if (f.isPlayer) {
+        if (f.dashTimer > 0) {
+          f.legYaw = lerpAngle(f.legYaw, Math.atan2(f.dashVx, f.dashVy), Math.min(1, dt * 18));
+        } else if (f.fireFaceTimer > 0) {
+          // Mentre spara: tutto il PG guarda nella direzione di sparo anche se si muove in un'altra direzione
+          f.legYaw = lerpAngle(f.legYaw, desiredAimYaw, Math.min(1, dt * 20));
+        } else if (Math.hypot(f.vx, f.vy) > 0.12) {
+          const desiredLegYaw = Math.atan2(f.vx, f.vy);
+          f.legYaw = lerpAngle(f.legYaw, desiredLegYaw, Math.min(1, dt * 16));
+        }
+        f.aimYaw = lerpAngle(f.aimYaw, desiredAimYaw, Math.min(1, dt * (f.fireFaceTimer > 0 ? 24 : 16)));
+      } else {
+        if (Math.hypot(f.vx, f.vy) > 0.12) {
+          const desiredLegYaw = Math.atan2(f.vx, f.vy);
+          f.legYaw = lerpAngle(f.legYaw, desiredLegYaw, Math.min(1, dt * 14));
+        } else if (f.dashTimer > 0) {
+          f.legYaw = lerpAngle(f.legYaw, Math.atan2(f.dashVx, f.dashVy), Math.min(1, dt * 18));
+        }
+        f.aimYaw = lerpAngle(f.aimYaw, desiredAimYaw, Math.min(1, dt * 16));
       }
-      f.aimYaw = lerpAngle(f.aimYaw, angle2dToYaw3d(f.angle), Math.min(1, dt * 16));
 
       // Cespugli blu: invisibilità + timer 3s rigenerazione vita
       const nowInBush = f.flyTimer <= 0 && isPointInBush(f.x, f.y);
@@ -1353,6 +1611,45 @@ function updateBattle(dt) {
           stealthVisual,
           hitFlash: f.hitFlash > 0
         });
+      }
+
+      // Anteprima 3D della gittata ancorata alla posizione aggiornata della bocca del braccio
+      if (f.isPlayer && typeof updateArmAimPreview3D === 'function') {
+        ['leftArm', 'rightArm'].forEach(slotKey => {
+          const a = slotKey === 'leftArm' ? f._pendingAimL : f._pendingAimR;
+          if (a && f.hp > 0) {
+            const item = ITEMS[f.loadout[slotKey]] || ITEMS.blaster;
+            const mPos = getArmMuzzlePos2D(f, slotKey, a.bodyAngle);
+            let pAng = a.angle;
+            let pDist = a.targetDist;
+            if (!a.manual && a.target) {
+              const dArm = dist(mPos.x, mPos.y, a.target.x, a.target.y);
+              if (dArm > 18) pAng = Math.atan2(a.target.y - mPos.y, a.target.x - mPos.x);
+              pDist = clamp(dArm, 90, item.range);
+            } else if (a.manual && state.controlMode === 'pc' && pcMouse.hasAim) {
+              const dCtr = dist(f.x, f.y, pcMouse.arenaX, pcMouse.arenaY);
+              if (dCtr > 48) {
+                pAng = Math.atan2(pcMouse.arenaY - mPos.y, pcMouse.arenaX - mPos.x);
+                pDist = clamp(dist(mPos.x, mPos.y, pcMouse.arenaX, pcMouse.arenaY), 90, item.range);
+              }
+            }
+            updateArmAimPreview3D(slotKey, {
+              visible: true,
+              ox: mPos.x,
+              oy: mPos.y,
+              angle: pAng,
+              item,
+              manual: a.manual,
+              targetDist: pDist,
+              reloading: f.reload[slotKey] > 0,
+              walls: ARENA_WALLS
+            });
+          } else {
+            updateArmAimPreview3D(slotKey, { visible: false });
+          }
+        });
+        f._pendingAimL = null;
+        f._pendingAimR = null;
       }
     }
 
@@ -1717,6 +2014,7 @@ function updateBattle(dt) {
   }
 
   if (bs.pendingVictory !== null) {
+    if (typeof hideArmAimPreviews3D === 'function') hideArmAimPreviews3D();
     bs.pendingEndTimer -= dt;
     if (bs.pendingEndTimer <= 0) endMatch(bs.pendingVictory);
     return;
