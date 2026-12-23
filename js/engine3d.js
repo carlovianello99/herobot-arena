@@ -39,6 +39,21 @@ const GLB_INFLIGHT = new Set();
 let glbPreloadStarted = false;
 let glbRebuildTimer = null;
 
+// Trasformazioni calibrate per i modelli .GLB delle MOD (modificabili in tempo reale con ?calibra=1)
+const GLB_MOD_DEFAULTS = {
+  head:    { pos: [0.06,  0.00, 0.00], rot: [0, 0, 0], scale: 1.62 },
+  blaster: { pos: [0.00, -0.12, 0.40], rot: [0, 0, 0], scale: 0.88, muzzle: [0.00, 0.23, 0.90] },
+  minigun: { pos: [0.00, -0.39, 0.46], rot: [0, 0, 0], scale: 1.06, muzzle: [0.00, 0.05, 1.12] },
+  shield:  { pos: [0.00, -0.16, 0.00], rot: [0, 0, 0], scale: 0.34 }
+};
+const GLB_MOD_TRANSFORMS = {
+  head:    { pos: [...GLB_MOD_DEFAULTS.head.pos],    rot: [...GLB_MOD_DEFAULTS.head.rot],    scale: GLB_MOD_DEFAULTS.head.scale },
+  blaster: { pos: [...GLB_MOD_DEFAULTS.blaster.pos], rot: [...GLB_MOD_DEFAULTS.blaster.rot], scale: GLB_MOD_DEFAULTS.blaster.scale, muzzle: [...GLB_MOD_DEFAULTS.blaster.muzzle] },
+  minigun: { pos: [...GLB_MOD_DEFAULTS.minigun.pos], rot: [...GLB_MOD_DEFAULTS.minigun.rot], scale: GLB_MOD_DEFAULTS.minigun.scale, muzzle: [...GLB_MOD_DEFAULTS.minigun.muzzle] },
+  shield:  { pos: [...GLB_MOD_DEFAULTS.shield.pos],  rot: [...GLB_MOD_DEFAULTS.shield.rot],  scale: GLB_MOD_DEFAULTS.shield.scale }
+};
+let calibraForceMuzzle = false;
+
 function createStudioEnvMap(renderer) {
   if (!renderer || typeof THREE === 'undefined' || !THREE.PMREMGenerator) return null;
   try {
@@ -84,7 +99,7 @@ function collectRegisteredGlbUrls() {
   if (typeof MODEL_REGISTRY === 'undefined' || !MODEL_REGISTRY) return [];
   const walk = (node) => {
     if (!node) return;
-    if (typeof node === 'string' && node.toLowerCase().endsWith('.glb')) {
+    if (typeof node === 'string' && /\.glb(\?|$)/i.test(node)) {
       urls.add(node);
     } else if (typeof node === 'object') {
       Object.values(node).forEach(walk);
@@ -974,6 +989,7 @@ function init3DResources() {
   applyQuality3DSetting();
   setupPreviewInteractions();
   preloadRegisteredModels();
+  if (typeof initCalibraPanel === 'function') initCalibraPanel();
 }
 
 const HERO_GEO_CACHE = new Map();
@@ -1344,7 +1360,8 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
     muzzleTimerL: 0, muzzleTimerR: 0,
     hasLegs: !!(loadout && loadout.legs && loadout.legs !== 'none'),
     heroKey, sockets,
-    bodyMeshes: []
+    bodyMeshes: [],
+    calRefs: { head: [], blaster: [], minigun: [], shield: [] }
   };
 
   upperBody.add(anim.headGroup);
@@ -1433,9 +1450,17 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
       sockets.socket_back.position.set(0, 1.38, -0.34);
       upperBody.add(sockets.socket_back);
 
-      // Testa 3D (include già i due nastri scolpiti, niente nastri procedurali)
+      // Testa 3D (include già i due nastri scolpiti, pre-centrata sull'asse del viso e calibrabile via ?calibra=1)
       anim.headGroup.position.set(0, 1.76, -0.02);
-      addGlbPart(anim.headGroup, baseGlb.head, { pos: [0, 0, 0], scale: 1.62 });
+      const headCfg = GLB_MOD_TRANSFORMS.head;
+      const headMesh = addGlbPart(anim.headGroup, baseGlb.head, {
+        pos: [...headCfg.pos],
+        rot: [...headCfg.rot],
+        scale: headCfg.scale
+      });
+      if (headMesh && anim.calRefs && anim.calRefs.head) {
+        anim.calRefs.head.push({ mesh: headMesh, flash: null, hScale: 1 });
+      }
 
       // Spalle e Braccia superiori (braccio.glb usato a sinistra e specchiato a destra)
       anim.shoulderL.position.set(-0.51, 1.62, -0.02);
@@ -1907,26 +1932,30 @@ function attachArmMod3D(socket, modId, side, anim) {
     socket.add(g);
 
     const hScale = anim.heroKey === 'tank' ? 1.15 : (anim.heroKey === 'speedster' ? 0.90 : 1.0);
+    const cfg = GLB_MOD_TRANSFORMS[modId];
     let muzzlePos = [0, 0.12 * hScale, 0.85 * hScale];
-    let flashScale = 0.92;
+    let flashScale = modId === 'minigun' ? 1.05 : (modId === 'blaster' ? 0.88 : 0.92);
+    let meshObj = null;
 
-    if (modId === 'blaster') {
-      // P-STL (assets/mod_pstl.glb)
-      addGlbPart(g, armGlbUrl, { pos: [0, -0.15 * hScale, 0.32 * hScale], scale: 0.78 * hScale });
-      muzzlePos = [0, 0.20 * hScale, 0.78 * hScale];
-      flashScale = 0.88;
-    } else if (modId === 'minigun') {
-      // H-MG (assets/mod_hmg.glb)
-      addGlbPart(g, armGlbUrl, { pos: [0, -0.35 * hScale, 0.44 * hScale], scale: 1.06 * hScale });
-      muzzlePos = [0, 0.02 * hScale, 1.08 * hScale];
-      flashScale = 1.05;
+    if (cfg) {
+      meshObj = addGlbPart(g, armGlbUrl, {
+        pos: [cfg.pos[0] * hScale, cfg.pos[1] * hScale, cfg.pos[2] * hScale],
+        rot: [cfg.rot[0], cfg.rot[1], cfg.rot[2]],
+        scale: cfg.scale * hScale
+      });
+      if (cfg.muzzle) {
+        muzzlePos = [cfg.muzzle[0] * hScale, cfg.muzzle[1] * hScale, cfg.muzzle[2] * hScale];
+      }
     } else {
-      addGlbPart(g, armGlbUrl, { pos: [0, -0.22 * hScale, 0.36 * hScale], scale: 0.90 * hScale });
+      meshObj = addGlbPart(g, armGlbUrl, { pos: [0, -0.22 * hScale, 0.36 * hScale], scale: 0.90 * hScale });
     }
 
     const flash = addGlowSprite(g, PROC_TEX.glowOrange, flashScale, muzzlePos);
     flash.visible = false;
     if (side < 0) anim.muzzleL = flash; else anim.muzzleR = flash;
+    if (meshObj && anim.calRefs && anim.calRefs[modId]) {
+      anim.calRefs[modId].push({ mesh: meshObj, flash, hScale });
+    }
     return;
   }
 
@@ -2053,7 +2082,20 @@ function attachLegMod3D(socket, modId, side, anim) {
 
 function attachCoreMod3D(frontSock, backSock, modId, anim) {
   if (!modId || modId === 'none') return;
-  if (modId === 'shield') {
+  const coreGlbUrl = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.cores && MODEL_REGISTRY.cores[modId]) || null;
+  if (coreGlbUrl && GLB_CACHE.has(coreGlbUrl)) {
+    const cScale = anim.heroKey === 'tank' ? 1.18 : (anim.heroKey === 'speedster' ? 0.88 : 1.0);
+    const cfg = GLB_MOD_TRANSFORMS[modId] || { pos: [0, -0.16, 0], rot: [0, 0, 0], scale: 0.34 };
+    const meshObj = addGlbPart(frontSock, coreGlbUrl, {
+      pos: [cfg.pos[0] * cScale, cfg.pos[1] * cScale, cfg.pos[2] * cScale],
+      rot: [cfg.rot[0], cfg.rot[1], cfg.rot[2]],
+      scale: cfg.scale * cScale,
+      isBodyPart: true
+    });
+    if (meshObj && anim.calRefs && anim.calRefs[modId]) {
+      anim.calRefs[modId].push({ mesh: meshObj, flash: null, hScale: cScale });
+    }
+  } else if (modId === 'shield') {
     addToonMesh(frontSock, getCachedGeo('cr_sh_ring', () => new THREE.CylinderGeometry(0.178, 0.178, 0.07, 6)), 0x3a4658, { pos: [0, 0, 0.02], rot: [Math.PI / 2, 0, 0], finish: 'metal', isBodyPart: false });
     addToonMesh(frontSock, getCachedGeo('cr_sh_core', () => new THREE.CylinderGeometry(0.125, 0.125, 0.10, 6)), 0x4ce8ff, { pos: [0, 0, 0.04], rot: [Math.PI / 2, 0, 0], emissive: 0x38e8ff, emissiveIntensity: 0.96, finish: 'glow', outline: false, isBodyPart: false });
   } else if (modId === 'stealth') {
@@ -2184,8 +2226,8 @@ function animateHerobot3D(anim, t, dt, opts = {}) {
   const twist = (anim.recoilL - anim.recoilR) * 0.13;
   anim.upperBody.rotation.y = (opts.baseUpperYaw !== undefined ? opts.baseUpperYaw : previewTwist) + twist;
 
-  if (anim.muzzleL) { anim.muzzleTimerL = Math.max(0, anim.muzzleTimerL - dt); anim.muzzleL.visible = anim.muzzleTimerL > 0; }
-  if (anim.muzzleR) { anim.muzzleTimerR = Math.max(0, anim.muzzleTimerR - dt); anim.muzzleR.visible = anim.muzzleTimerR > 0; }
+  if (anim.muzzleL) { anim.muzzleTimerL = Math.max(0, anim.muzzleTimerL - dt); anim.muzzleL.visible = anim.muzzleTimerL > 0 || (isPreview && calibraForceMuzzle); }
+  if (anim.muzzleR) { anim.muzzleTimerR = Math.max(0, anim.muzzleTimerR - dt); anim.muzzleR.visible = anim.muzzleTimerR > 0 || (isPreview && calibraForceMuzzle); }
 
   anim.tailSegments.forEach((seg, idx) => {
     const baseY = seg.userData.baseYaw || 0;
@@ -3197,4 +3239,205 @@ function updateArmAimPreview3D(slotKey, opts) {
   slot.impactFillMat.opacity = 0.25 * alphaMult;
   slot.impactRingMat.color.copy(rimHex);
   slot.impactRingMat.opacity = 0.92 * alphaMult;
+}
+
+
+// =========================================================================
+// PANNELLO DI CALIBRAZIONE LIVE 3D (attivo SOLO con ?calibra=1 nell'URL)
+// =========================================================================
+function isCalibraModeEnabled() {
+  try {
+    const p = new URLSearchParams(window.location.search);
+    return p.get('calibra') === '1' || p.get('calibra') === 'true';
+  } catch (_) {
+    return false;
+  }
+}
+
+function applyLiveCalibraToPreview(modKey) {
+  if (!previewHeroAnim || !previewHeroAnim.calRefs || !previewHeroAnim.calRefs[modKey]) return;
+  const cfg = GLB_MOD_TRANSFORMS[modKey];
+  if (!cfg) return;
+  previewHeroAnim.calRefs[modKey].forEach(ref => {
+    const s = ref.hScale || 1;
+    if (ref.mesh) {
+      ref.mesh.position.set(cfg.pos[0] * s, cfg.pos[1] * s, cfg.pos[2] * s);
+      ref.mesh.rotation.set(cfg.rot[0], cfg.rot[1], cfg.rot[2]);
+      ref.mesh.scale.setScalar(cfg.scale * s);
+    }
+    if (ref.flash && cfg.muzzle) {
+      ref.flash.position.set(cfg.muzzle[0] * s, cfg.muzzle[1] * s, cfg.muzzle[2] * s);
+    }
+  });
+}
+
+function initCalibraPanel() {
+  if (!isCalibraModeEnabled() || document.getElementById('calibraPanel')) return;
+
+  const DEG = 180 / Math.PI;
+  const RAD = Math.PI / 180;
+  let activeKey = 'head';
+  let minimized = false;
+
+  const panel = document.createElement('div');
+  panel.id = 'calibraPanel';
+  panel.style.cssText = [
+    'position:fixed', 'bottom:10px', 'left:10px', 'z-index:9999',
+    'width:278px', 'max-width:calc(100vw - 20px)', 'max-height:76dvh',
+    'overflow-y:auto', 'background:rgba(12,18,36,0.94)', 'color:#f8fafc',
+    'border:2px solid #38bdf8', 'border-radius:14px', 'padding:10px',
+    'font-family:Nunito,sans-serif', 'font-size:11px',
+    'box-shadow:0 8px 24px rgba(0,0,0,0.65)', 'backdrop-filter:blur(6px)'
+  ].join(';');
+
+  const LABELS = {
+    head: '🤖 Testa Base',
+    shield: '🛡️ Nucleo Scudo',
+    blaster: '🔫 Braccio P-STL',
+    minigun: '🔥 Braccio H-MG'
+  };
+
+  function makeSliderRow(id, label, min, max, step, val, unit = '') {
+    return `
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;">
+        <span style="width:66px;font-weight:800;color:#cbd5e1;flex-shrink:0;">${label}</span>
+        <input id="cal-${id}" type="range" min="${min}" max="${max}" step="${step}" value="${val}" style="flex:1;accent-color:#38bdf8;cursor:pointer;" />
+        <span id="calv-${id}" style="width:44px;text-align:right;font-weight:900;color:#fde047;font-variant-numeric:tabular-nums;">${Number(val).toFixed(step >= 1 ? 0 : 2)}${unit}</span>
+      </div>`;
+  }
+
+  function exportJsonText() {
+    const clean = {};
+    ['head', 'shield', 'blaster', 'minigun'].forEach(k => {
+      const c = GLB_MOD_TRANSFORMS[k];
+      clean[k] = {
+        pos: c.pos.map(v => Number(v.toFixed(3))),
+        rotDeg: c.rot.map(v => Math.round(v * DEG)),
+        scale: Number(c.scale.toFixed(3))
+      };
+      if (c.muzzle) clean[k].muzzle = c.muzzle.map(v => Number(v.toFixed(3)));
+    });
+    return JSON.stringify(clean);
+  }
+
+  function renderPanel() {
+    const cfg = GLB_MOD_TRANSFORMS[activeKey];
+    const hasMuzzle = !!cfg.muzzle;
+
+    if (minimized) {
+      panel.style.width = 'auto';
+      panel.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;">
+          <strong style="color:#38bdf8;">🎯 CALIBRA 3D</strong>
+          <button id="cal-toggle" style="background:#0284c7;color:#fff;border:0;border-radius:8px;padding:3px 8px;font-weight:900;cursor:pointer;">Apri</button>
+        </div>`;
+      panel.querySelector('#cal-toggle').onclick = () => { minimized = false; renderPanel(); };
+      return;
+    }
+
+    panel.style.width = '278px';
+    const tabsHtml = Object.entries(LABELS).map(([k, txt]) => {
+      const on = k === activeKey;
+      return `<button data-cal-tab="${k}" style="flex:1;padding:5px 4px;border-radius:8px;border:1px solid ${on ? '#fde047' : '#334155'};background:${on ? '#0369a1' : '#1e293b'};color:#fff;font-weight:900;font-size:10px;cursor:pointer;">${txt}</button>`;
+    }).join('');
+
+    panel.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;">
+        <strong style="color:#38bdf8;font-size:12px;">🎯 CALIBRA 3D (Live)</strong>
+        <button id="cal-toggle" style="background:#334155;color:#fff;border:0;border-radius:7px;padding:2px 8px;font-weight:900;cursor:pointer;">—</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:8px;">${tabsHtml}</div>
+      <div style="font-size:10px;color:#94a3b8;margin-bottom:6px;">Apri il <b>Garage</b>, equipaggia il pezzo e sposta gli slider: l'anteprima 3D si aggiorna subito.</div>
+      ${makeSliderRow('px', 'Pos X', -0.60, 0.60, 0.01, cfg.pos[0])}
+      ${makeSliderRow('py', 'Pos Y', -0.80, 0.60, 0.01, cfg.pos[1])}
+      ${makeSliderRow('pz', 'Pos Z', -0.40, 0.90, 0.01, cfg.pos[2])}
+      ${makeSliderRow('sc', 'Scala', 0.10, 2.20, 0.01, cfg.scale)}
+      ${makeSliderRow('rx', 'Rot X', -180, 180, 1, Math.round(cfg.rot[0] * DEG), '°')}
+      ${makeSliderRow('ry', 'Rot Y', -180, 180, 1, Math.round(cfg.rot[1] * DEG), '°')}
+      ${makeSliderRow('rz', 'Rot Z', -180, 180, 1, Math.round(cfg.rot[2] * DEG), '°')}
+      ${hasMuzzle ? `
+        <div style="border-top:1px solid #334155;margin:6px 0;padding-top:6px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
+            <span style="font-weight:900;color:#fb923c;">🔥 Bocca di fuoco (Muzzle)</span>
+            <button id="cal-muzzle-btn" style="background:${calibraForceMuzzle ? '#ea580c' : '#334155'};color:#fff;border:0;border-radius:7px;padding:2px 7px;font-weight:900;font-size:10px;cursor:pointer;">${calibraForceMuzzle ? 'Lampo ON' : 'Mostra lampo'}</button>
+          </div>
+          ${makeSliderRow('my', 'Muzzle Y', -0.50, 0.80, 0.01, cfg.muzzle[1])}
+          ${makeSliderRow('mz', 'Muzzle Z', 0.20, 1.80, 0.01, cfg.muzzle[2])}
+        </div>
+      ` : ''}
+      <div style="display:flex;gap:5px;margin-top:8px;">
+        <button id="cal-copy" style="flex:1;background:#10b981;color:#052e16;border:0;border-radius:8px;padding:6px 8px;font-weight:900;cursor:pointer;">📋 Copia valori</button>
+        <button id="cal-reset" style="background:#ef4444;color:#fff;border:0;border-radius:8px;padding:6px 8px;font-weight:900;cursor:pointer;">↺ Reset</button>
+      </div>
+      <textarea id="cal-out" readonly rows="2" style="width:100%;margin-top:6px;background:#0f172a;color:#7dd3fc;border:1px solid #334155;border-radius:7px;padding:4px 6px;font-size:9px;font-family:monospace;resize:none;">${exportJsonText()}</textarea>
+    `;
+
+    panel.querySelector('#cal-toggle').onclick = () => { minimized = true; renderPanel(); };
+    panel.querySelectorAll('[data-cal-tab]').forEach(btn => {
+      btn.onclick = () => {
+        activeKey = btn.getAttribute('data-cal-tab');
+        renderPanel();
+      };
+    });
+
+    const bind = (id, unit, setter) => {
+      const inp = panel.querySelector(`#cal-${id}`);
+      const out = panel.querySelector(`#calv-${id}`);
+      if (!inp) return;
+      inp.oninput = () => {
+        const v = parseFloat(inp.value);
+        setter(v);
+        if (out) out.textContent = v.toFixed(parseFloat(inp.step) >= 1 ? 0 : 2) + unit;
+        applyLiveCalibraToPreview(activeKey);
+        const ta = panel.querySelector('#cal-out');
+        if (ta) ta.value = exportJsonText();
+      };
+    };
+
+    bind('px', '', v => { cfg.pos[0] = v; });
+    bind('py', '', v => { cfg.pos[1] = v; });
+    bind('pz', '', v => { cfg.pos[2] = v; });
+    bind('sc', '', v => { cfg.scale = v; });
+    bind('rx', '°', v => { cfg.rot[0] = v * RAD; });
+    bind('ry', '°', v => { cfg.rot[1] = v * RAD; });
+    bind('rz', '°', v => { cfg.rot[2] = v * RAD; });
+    if (hasMuzzle) {
+      bind('my', '', v => { cfg.muzzle[1] = v; });
+      bind('mz', '', v => { cfg.muzzle[2] = v; });
+      const mb = panel.querySelector('#cal-muzzle-btn');
+      if (mb) mb.onclick = () => {
+        calibraForceMuzzle = !calibraForceMuzzle;
+        renderPanel();
+      };
+    }
+
+    panel.querySelector('#cal-reset').onclick = () => {
+      const d = GLB_MOD_DEFAULTS[activeKey];
+      cfg.pos = [...d.pos];
+      cfg.rot = [...d.rot];
+      cfg.scale = d.scale;
+      if (d.muzzle) cfg.muzzle = [...d.muzzle];
+      applyLiveCalibraToPreview(activeKey);
+      renderPanel();
+    };
+
+    panel.querySelector('#cal-copy').onclick = () => {
+      const txt = exportJsonText();
+      const ta = panel.querySelector('#cal-out');
+      if (ta) { ta.value = txt; ta.select(); }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => {
+          if (typeof showToast === 'function') showToast('📋 Valori copiati! Incollali in chat.');
+        }).catch(() => {
+          if (typeof showToast === 'function') showToast('📋 Seleziona e copia il testo nel riquadro blu.');
+        });
+      } else {
+        try { document.execCommand('copy'); } catch (_) {}
+        if (typeof showToast === 'function') showToast('📋 Valori copiati! Incollali in chat.');
+      }
+    };
+  }
+
+  document.body.appendChild(panel);
+  renderPanel();
 }

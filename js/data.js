@@ -40,9 +40,9 @@ const MODEL_REGISTRY = {
     tank: null
   },
   arms: {
-    blaster: 'assets/mod_pstl.glb',
+    blaster: 'assets/mod_pstl.glb?v=2',
     pulse_rifle: null,
-    minigun: 'assets/mod_hmg.glb',
+    minigun: 'assets/mod_hmg.glb?v=2',
     triple: null,
     cannon: null,
     bomber: null
@@ -53,7 +53,7 @@ const MODEL_REGISTRY = {
     turbo: null,
     longdash: null
   },
-  cores: { shield: null, repair_core: null, stealth: null, jetwings: null }
+  cores: { shield: 'assets/mod_scudo.glb?v=1', repair_core: null, stealth: null, jetwings: null }
 };
 
 const CHARACTERS = {
