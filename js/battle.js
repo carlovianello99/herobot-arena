@@ -282,30 +282,53 @@ function setupMobileBattleControls(player) {
     if (isArm) {
       const pad = wrap.querySelector('.mobile-aim-pad');
       const knob = wrap.querySelector('.mobile-aim-knob');
-      const DEADZONE = 12;
-      const MAX_DRAG = 42;
+      // Sensibilità ridotta: origine ancorata al punto di tocco, deadzone con isteresi e corsa ampia in pixel reali
+      const DEADZONE_ENTER = 22;
+      const DEADZONE_EXIT = 14;
+      const MAX_DRAG = 96;
+      const VISUAL_MAX_DRAG = 48;
       const aimState = mobileAim[actId];
 
       const updateArmAim = (cx, cy) => {
-        const r = pad.getBoundingClientRect();
-        const scaleNow = (cfg.scale * battleMobileScaleFactor) || 1;
-        const dx = (cx - (r.left + r.width / 2)) / scaleNow;
-        const dy = (cy - (r.top + r.height / 2)) / scaleNow;
+        const originX = typeof aimState.startX === 'number' ? aimState.startX : cx;
+        const originY = typeof aimState.startY === 'number' ? aimState.startY : cy;
+        const dx = cx - originX;
+        const dy = cy - originY;
         const d = Math.hypot(dx, dy);
 
-        if (d > DEADZONE) {
-          const ang = Math.atan2(dy, dx);
-          const cd = Math.min(MAX_DRAG, d);
-          aimState.manual = true;
-          aimState.angle = ang;
-          aimState.mag = clamp((d - DEADZONE) / (MAX_DRAG - DEADZONE), 0.25, 1);
+        const entered = aimState.manual ? (d > DEADZONE_EXIT) : (d > DEADZONE_ENTER);
+
+        if (entered) {
+          const rawAng = Math.atan2(dy, dx);
+          const t = clamp((d - DEADZONE_ENTER) / (MAX_DRAG - DEADZONE_ENTER), 0, 1);
+          // Curva progressiva: lanci corti e medi molto più facili da dosare
+          const rawMag = clamp(0.15 + 0.85 * Math.pow(t, 1.35), 0.15, 1);
+          const visualDist = (0.18 + 0.82 * t) * VISUAL_MAX_DRAG;
+
+          if (!aimState.manual) {
+            aimState.manual = true;
+            aimState.angle = rawAng;
+            aimState.mag = rawMag;
+            aimState.visualDist = visualDist;
+            aimState.targetAngle = rawAng;
+          } else if (d >= DEADZONE_ENTER * 0.85) {
+            aimState.targetAngle = rawAng;
+          }
+          aimState.targetMag = rawMag;
+          aimState.targetVisualDist = visualDist;
+          aimState.pullT = t;
           aimState.seq = ++mobileAimSeq;
           pad.classList.add('manual');
-          knob.style.transform = `translate(${Math.cos(ang) * cd}px, ${Math.sin(ang) * cd}px)`;
+          knob.style.transform = `translate(${Math.cos(aimState.angle) * aimState.visualDist}px, ${Math.sin(aimState.angle) * aimState.visualDist}px)`;
         } else {
           // Click/tap senza direzionare o ritorno al centro -> mira automatica sul nemico più vicino
           aimState.manual = false;
           aimState.mag = 0;
+          aimState.targetMag = 0;
+          aimState.targetAngle = null;
+          aimState.visualDist = 0;
+          aimState.targetVisualDist = 0;
+          aimState.pullT = 0;
           pad.classList.remove('manual');
           knob.style.transform = 'translate(0px, 0px)';
         }
@@ -317,6 +340,13 @@ function setupMobileBattleControls(player) {
         aimState.active = false;
         aimState.manual = false;
         aimState.mag = 0;
+        aimState.targetMag = 0;
+        aimState.targetAngle = null;
+        aimState.visualDist = 0;
+        aimState.targetVisualDist = 0;
+        aimState.pullT = 0;
+        aimState.startX = null;
+        aimState.startY = null;
         btn.classList.remove('pressed');
         pad.classList.remove('aiming', 'manual');
         knob.style.transform = 'translate(0px, 0px)';
@@ -330,11 +360,18 @@ function setupMobileBattleControls(player) {
         aimState.active = true;
         aimState.manual = false;
         aimState.mag = 0;
+        aimState.targetMag = 0;
+        aimState.targetAngle = null;
+        aimState.visualDist = 0;
+        aimState.targetVisualDist = 0;
+        aimState.pullT = 0;
+        aimState.startX = e.clientX;
+        aimState.startY = e.clientY;
         aimState.seq = ++mobileAimSeq;
         try { btn.setPointerCapture(e.pointerId); } catch (_) {}
         btn.classList.add('pressed');
         pad.classList.add('aiming');
-        // Sparo immediato già al tocco (auto-aim) e passa subito a mira manuale appena si direziona
+        // Sparo immediato già al tocco (auto-aim) e passa a mira manuale precisa appena si trascina oltre la deadzone
         mobileActions.add(actId);
         updateArmAim(e.clientX, e.clientY);
       });
@@ -1401,6 +1438,33 @@ function updateBattle(dt) {
           if (state.controlMode === 'mobile') {
             const ma = mobileAim[slotKey];
             if (ma.manual) {
+              const targetAng = typeof ma.targetAngle === 'number' ? ma.targetAngle : ma.angle;
+              const targetMag = typeof ma.targetMag === 'number' ? ma.targetMag : ma.mag;
+              const pullT = typeof ma.pullT === 'number' ? ma.pullT : 1;
+
+              let diff = targetAng - ma.angle;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+
+              // Filtro anti-tremolio + smorzamento progressivo per un controllo molto preciso
+              const absDiff = Math.abs(diff);
+              if (absDiff > 0.015) {
+                const angRate = (4.2 + clamp(absDiff / 1.4, 0, 1) * 4.8) * (0.65 + 0.35 * pullT);
+                const angSmooth = 1 - Math.exp(-angRate * dt);
+                ma.angle += diff * angSmooth;
+              }
+
+              const magSmooth = 1 - Math.exp(-6.0 * dt);
+              ma.mag += (targetMag - ma.mag) * magSmooth;
+
+              const targetVis = typeof ma.targetVisualDist === 'number' ? ma.targetVisualDist : 0;
+              ma.visualDist = typeof ma.visualDist === 'number' ? ma.visualDist : targetVis;
+              ma.visualDist += (targetVis - ma.visualDist) * magSmooth;
+              const knobEl = document.getElementById(`mknob-${slotKey}`);
+              if (knobEl) {
+                knobEl.style.transform = `translate(${Math.cos(ma.angle) * ma.visualDist}px, ${Math.sin(ma.angle) * ma.visualDist}px)`;
+              }
+
               baseAngle = ma.angle;
               manual = true;
               targetDist = item.lob ? clamp(item.range * ma.mag, 90, item.range) : item.range;
@@ -1613,12 +1677,12 @@ function updateBattle(dt) {
         });
       }
 
-      // Anteprima 3D della gittata ancorata alla posizione aggiornata della bocca del braccio
+      // Anteprima 3D della gittata (solo per armi a lancio: mostra solo dove atterrerà il colpo)
       if (f.isPlayer && typeof updateArmAimPreview3D === 'function') {
         ['leftArm', 'rightArm'].forEach(slotKey => {
           const a = slotKey === 'leftArm' ? f._pendingAimL : f._pendingAimR;
-          if (a && f.hp > 0) {
-            const item = ITEMS[f.loadout[slotKey]] || ITEMS.blaster;
+          const item = ITEMS[f.loadout[slotKey]] || ITEMS.blaster;
+          if (a && f.hp > 0 && item.lob) {
             const mPos = getArmMuzzlePos2D(f, slotKey, a.bodyAngle);
             let pAng = a.angle;
             let pDist = a.targetDist;
