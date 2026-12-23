@@ -31,6 +31,147 @@ const BASIC_MAT_CACHE = new Map();
 let TOON_GRADIENT = null;
 let OUTLINE_MAT = null;
 let SHARED_GEO = {};
+let studioEnvMap = null;
+
+// --- Sistema Caricamento & Cache Modelli .GLB Esterni (Three.js r128 GLTFLoader) ---
+const GLB_CACHE = new Map();
+const GLB_INFLIGHT = new Set();
+let glbPreloadStarted = false;
+let glbRebuildTimer = null;
+
+function createStudioEnvMap(renderer) {
+  if (!renderer || typeof THREE === 'undefined' || !THREE.PMREMGenerator) return null;
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x52647e);
+
+    const tmpGeos = [];
+    const tmpMats = [];
+    const addPanel = (w, h, colorHex, pos, lookAtZero = true) => {
+      const g = new THREE.PlaneGeometry(w, h);
+      const m = new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(g, m);
+      mesh.position.set(pos[0], pos[1], pos[2]);
+      if (lookAtZero) mesh.lookAt(0, 0, 0);
+      envScene.add(mesh);
+      tmpGeos.push(g);
+      tmpMats.push(m);
+    };
+
+    // Softbox studio lighting so PBR metallic GLB surfaces look bright and crisp
+    addPanel(16, 16, 0xffffff, [0, 10, 0]);         // Overhead softbox
+    addPanel(12, 10, 0xfff6e8, [7, 6, 8]);          // Warm key panel
+    addPanel(12, 10, 0xd8f0ff, [-8, 4, 6]);         // Cool front fill
+    addPanel(14, 10, 0x7dd3fc, [-6, 6, -9]);        // Cyan rim
+    addPanel(10, 8,  0xfde68a, [8, 4, -8]);         // Warm back rim
+    addPanel(20, 20, 0x3b4a62, [0, -9, 0]);         // Ground bounce
+
+    const rt = pmrem.fromScene(envScene, 0.04);
+    tmpGeos.forEach(g => g.dispose());
+    tmpMats.forEach(m => m.dispose());
+    pmrem.dispose();
+    return rt.texture;
+  } catch (err) {
+    console.warn('Studio envMap fallback:', err);
+    return null;
+  }
+}
+
+function collectRegisteredGlbUrls() {
+  const urls = new Set();
+  if (typeof MODEL_REGISTRY === 'undefined' || !MODEL_REGISTRY) return [];
+  const walk = (node) => {
+    if (!node) return;
+    if (typeof node === 'string' && node.toLowerCase().endsWith('.glb')) {
+      urls.add(node);
+    } else if (typeof node === 'object') {
+      Object.values(node).forEach(walk);
+    }
+  };
+  walk(MODEL_REGISTRY);
+  return Array.from(urls);
+}
+
+function schedulePreviewGlbRefresh() {
+  clearTimeout(glbRebuildTimer);
+  glbRebuildTimer = setTimeout(() => {
+    if (currentView === 'lobby' || currentView === 'garage') {
+      rebuildPreviewHero3D();
+    }
+  }, 60);
+}
+
+function preloadRegisteredModels(attempt = 0) {
+  if (typeof THREE === 'undefined') return;
+  if (typeof THREE.GLTFLoader !== 'function') {
+    if (attempt < 12) {
+      setTimeout(() => preloadRegisteredModels(attempt + 1), 250);
+    }
+    return;
+  }
+  if (glbPreloadStarted) return;
+  const urls = collectRegisteredGlbUrls();
+  if (!urls.length) return;
+  glbPreloadStarted = true;
+
+  const loader = new THREE.GLTFLoader();
+  urls.forEach(url => {
+    if (GLB_CACHE.has(url) || GLB_INFLIGHT.has(url)) return;
+    GLB_INFLIGHT.add(url);
+    loader.load(
+      url,
+      (gltf) => {
+        GLB_INFLIGHT.delete(url);
+        const sceneRoot = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+        if (!sceneRoot) return;
+        sceneRoot.traverse(o => {
+          if (o.isMesh) {
+            o.userData.isBodyPart = true;
+            o.userData.isGlbMesh = true;
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            mats.forEach(m => {
+              if (!m) return;
+              if (m.map) m.map.encoding = THREE.sRGBEncoding;
+              if (m.emissiveMap) m.emissiveMap.encoding = THREE.sRGBEncoding;
+              if (typeof m.envMapIntensity === 'number') m.envMapIntensity = 1.2;
+              m.needsUpdate = true;
+            });
+          }
+        });
+        GLB_CACHE.set(url, sceneRoot);
+        schedulePreviewGlbRefresh();
+      },
+      undefined,
+      (err) => {
+        GLB_INFLIGHT.delete(url);
+        console.warn('Errore caricamento GLB (uso fallback procedurale):', url, err);
+      }
+    );
+  });
+}
+
+function addGlbPart(parent, url, opts = {}) {
+  const cached = GLB_CACHE.get(url);
+  if (!cached || !parent) return null;
+  const clone = cached.clone(true);
+  if (opts.pos) clone.position.set(opts.pos[0], opts.pos[1], opts.pos[2]);
+  if (opts.rot) clone.rotation.set(opts.rot[0], opts.rot[1], opts.rot[2]);
+  if (opts.scale) {
+    if (Array.isArray(opts.scale)) clone.scale.set(opts.scale[0], opts.scale[1], opts.scale[2]);
+    else clone.scale.setScalar(opts.scale);
+  }
+  const isBody = opts.isBodyPart !== false;
+  clone.traverse(o => {
+    if (o.isMesh) {
+      o.userData.isBodyPart = isBody;
+      o.userData.isGlbMesh = true;
+    }
+  });
+  parent.add(clone);
+  return clone;
+}
 
 function makeCanvasTex(drawFn, repeatX = 1, repeatY = 1, width = 256, height = 256) {
   const c = document.createElement('canvas');
@@ -795,8 +936,12 @@ function init3DResources() {
     }
   }, 1, 1, 512, 256);
 
+  // --- Environment Map Studio PBR per i modelli .glb esterni ---
+  studioEnvMap = createStudioEnvMap(sharedRenderer);
+
   // --- Preview Scene (Lobby & Garage — studio 4-point satin-metallic lighting) ---
   previewScene = new THREE.Scene();
+  if (studioEnvMap) previewScene.environment = studioEnvMap;
   previewCamera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
   previewScene.add(new THREE.HemisphereLight(0xf6faff, 0x33415c, 0.64));
   const pKey = new THREE.DirectionalLight(0xfffaf0, 0.92);
@@ -828,6 +973,7 @@ function init3DResources() {
   initArena3DScene();
   applyQuality3DSetting();
   setupPreviewInteractions();
+  preloadRegisteredModels();
 }
 
 const HERO_GEO_CACHE = new Map();
@@ -1271,159 +1417,206 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
   }
 
   if (heroKey === 'base') {
-    // =====================================================================
-    // HEROBOT BASE (V3 MAX) — Capelli biondi asimmetrici anime, fascia bianca
-    // con code curvate, volto acciaio scolpito, giacca rossa aperta a risvolti,
-    // fibbie vuote su cinghie marroni, piastrine militari, cintura a tasche,
-    // cosce kaki con placche ginocchio
-    // =====================================================================
-    // Inner dark mechanical skeleton (contact AO at armpits, neck & waist)
-    addToonMesh(upperBody, getCachedGeo('base_inner_core', () => new THREE.CylinderGeometry(0.32, 0.28, 0.88, 12)), 0x232a36, { pos: [0, 1.38, 0], finish: 'matte', outline: false });
-    addToonMesh(upperBody, getCachedGeo('base_sh_bar', () => new THREE.CylinderGeometry(0.14, 0.14, 1.24, 10)), 0x2a3240, { pos: [0, 1.72, 0], rot: [0, 0, Math.PI / 2], finish: 'metal', outline: false });
+    const baseGlb = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.herobots && MODEL_REGISTRY.herobots.brawler) || null;
+    const useBaseGlb = !!(baseGlb && GLB_CACHE.has(baseGlb.head) && GLB_CACHE.has(baseGlb.torso) && GLB_CACHE.has(baseGlb.arm) && GLB_CACHE.has(baseGlb.thigh));
+    anim.isGlbHero = useBaseGlb;
 
-    // Petto bianco corazzato + 3 fasce addominali acciaio scolpite
-    addToonMesh(upperBody, makeTaperedPlate(0.92, 0.72, 0.68, 0.58, 0.055), 0xeaeef2, { pos: [0, 1.52, 0], texName: 'metalPanel', finish: 'armor' });
-    addToonMesh(upperBody, makeBeveledBox(0.05, 0.50, 0.06, 0.015, 0.008), 0xb7c3cf, { pos: [0, 1.54, 0.28], finish: 'metal', outline: false });
-    addToonMesh(upperBody, makeTaperedPlate(0.70, 0.62, 0.14, 0.51, 0.03), 0x8694a4, { pos: [0, 1.20, 0.01], finish: 'metal' });
-    addToonMesh(upperBody, makeTaperedPlate(0.64, 0.56, 0.13, 0.49, 0.03), 0x6c7a8a, { pos: [0, 1.07, 0.01], finish: 'metal' });
-    addToonMesh(upperBody, makeTaperedPlate(0.58, 0.54, 0.11, 0.47, 0.025), 0x525e6e, { pos: [0, 0.96, 0.01], finish: 'metal' });
+    if (useBaseGlb) {
+      // =====================================================================
+      // HEROBOT BASE — Modelli 3D .GLB (testa, torso, braccio, coscia)
+      // =====================================================================
+      addGlbPart(upperBody, baseGlb.torso, { pos: [0, 0.56, 0], scale: 1.24 });
 
-    // Piastrine militari al collo (catenina a maglie + 2 piastrine argento con bordo)
-    addToonMesh(upperBody, getCachedGeo('base_chain', () => new THREE.TorusGeometry(0.22, 0.020, 8, 18, Math.PI * 1.14)), 0x3b4556, { pos: [0, 1.88, 0.30], rot: [0.16, 0, Math.PI * 0.93], finish: 'metal', outline: false });
-    addToonMesh(upperBody, makeBeveledBox(0.115, 0.175, 0.036, 0.032, 0.01), 0xe4ecf4, { pos: [-0.048, 1.66, 0.318], rot: [0, 0, 0.16], finish: 'metal', outlineWidth: 0.014 });
-    addToonMesh(upperBody, makeBeveledBox(0.115, 0.175, 0.036, 0.032, 0.01), 0xb6c5d4, { pos: [0.052, 1.64, 0.334], rot: [0, 0, -0.15], finish: 'metal', outlineWidth: 0.014 });
+      // Socket Nucleo (alloggiamento esagonale frontale) e Schiena (piastra dorsale)
+      sockets.socket_core.position.set(0, 1.33, 0.33);
+      upperBody.add(sockets.socket_core);
+      sockets.socket_back.position.set(0, 1.38, -0.34);
+      upperBody.add(sockets.socket_back);
 
-    // Giacca tattica rossa aperta scolpita (lembi sagomati con apertura a V sul petto!)
-    const baseJacketLapelGeo = makeExtrudedShape('base_jacket_lapel_L', (sh) => {
-      sh.moveTo(-0.18, -0.37);
-      sh.lineTo(0.14, -0.37);
-      sh.lineTo(0.18, -0.10);
-      sh.lineTo(0.10, 0.37);
-      sh.lineTo(-0.18, 0.37);
-      sh.closePath();
-    }, 0.65, 0.038);
-    [-1, 1].forEach(side => {
-      addToonMesh(upperBody, baseJacketLapelGeo, 0xffffff, { pos: [side * 0.36, 1.52, 0.01], scale: [-side, 1, 1], rot: [0, side * 0.06, 0], texName: 'baseVest', finish: 'matte' });
-      // Cinghia marrone verticale + vera fibbia rettangolare vuota in metallo!
-      addToonMesh(upperBody, makeBeveledBox(0.105, 0.44, 0.075, 0.02, 0.012), 0x5c4234, { pos: [side * 0.35, 1.63, 0.336], finish: 'matte', outlineWidth: 0.015 });
-      addToonMesh(upperBody, makeBuckleFrameGeo('base_j_buckle', 0.15, 0.13, 0.065, 0.032), 0xc7d3df, { pos: [side * 0.35, 1.67, 0.368], finish: 'metal', outlineWidth: 0.014 });
-      // Risvolto / tasca diagonale sul basso della giacca
-      addToonMesh(upperBody, makeBeveledBox(0.24, 0.10, 0.075, 0.02, 0.014), 0xa82420, { pos: [side * 0.35, 1.25, 0.33], rot: [0, 0, side * 0.24], finish: 'matte' });
-    });
-    addToonMesh(upperBody, makeBeveledBox(0.96, 0.74, 0.26, 0.06, 0.04), 0xffffff, { pos: [0, 1.52, -0.24], texName: 'baseVest', finish: 'matte' });
-    // Colletto rialzato rosso curvo avvolgente attorno alla nuca con fodera scura
-    addToonMesh(upperBody, makeCurvedPatch('base_collar_v3', 0.44, Math.PI * 1.48, 0.25, 0.09, 14, 0.018, 1.08), 0xcf3530, { pos: [0, 1.94, -0.02], rot: [0, Math.PI, 0], finish: 'matte' });
-    addToonMesh(upperBody, makeCurvedPatch('base_collar_in_v3', 0.38, Math.PI * 1.40, 0.22, 0.04, 12, 0.008, 1.05), 0x6b1614, { pos: [0, 1.94, -0.02], rot: [0, Math.PI, 0], finish: 'matte', outline: false });
+      // Testa 3D (include già i due nastri scolpiti, niente nastri procedurali)
+      anim.headGroup.position.set(0, 1.76, -0.02);
+      addGlbPart(anim.headGroup, baseGlb.head, { pos: [0, 0, 0], scale: 1.62 });
 
-    // Cintura tattica marrone con fibbia centrale + 4 tasche 3D con patta
-    addToonMesh(lowerBody, makeBeveledBox(0.94, 0.22, 0.58, 0.06, 0.03), 0x946b4c, { pos: [0, 0.89, 0], finish: 'matte' });
-    addToonMesh(lowerBody, makeTaperedPlate(0.36, 0.22, 0.36, 0.55, 0.045), 0x896245, { pos: [0, 0.77, 0.05], finish: 'armor' });
-    addToonMesh(lowerBody, makeBeveledBox(0.24, 0.14, 0.10, 0.025, 0.015), 0xa87e5e, { pos: [0, 0.88, 0.32], finish: 'armor' });
-    [-1, 1].forEach(side => {
-      addToonMesh(lowerBody, makeBeveledBox(0.24, 0.24, 0.16, 0.04, 0.02), 0x7b563c, { pos: [side * 0.35, 0.89, 0.29], finish: 'matte' });
-      addToonMesh(lowerBody, makeBeveledBox(0.25, 0.085, 0.175, 0.02, 0.012), 0xa67c5c, { pos: [side * 0.35, 0.96, 0.298], finish: 'matte' });
-      addToonMesh(lowerBody, makeBeveledBox(0.16, 0.24, 0.24, 0.04, 0.02), 0x7b563c, { pos: [side * 0.49, 0.89, 0.02], finish: 'matte' });
-      addToonMesh(lowerBody, makeBeveledBox(0.175, 0.08, 0.25, 0.02, 0.012), 0xa67c5c, { pos: [side * 0.495, 0.96, 0.02], finish: 'matte' });
-    });
-    addToonMesh(lowerBody, makeBeveledBox(0.72, 0.22, 0.48, 0.05, 0.03), 0x4c5868, { pos: [0, 0.71, 0], finish: 'metal' });
+      // Spalle e Braccia superiori (braccio.glb usato a sinistra e specchiato a destra)
+      anim.shoulderL.position.set(-0.51, 1.62, -0.02);
+      anim.shoulderR.position.set(0.51, 1.62, -0.02);
+      [-1, 1].forEach(side => {
+        const sh = side < 0 ? anim.shoulderL : anim.shoulderR;
+        addGlbPart(sh, baseGlb.arm, {
+          pos: [side * 0.145, -0.70, -0.01],
+          scale: [side < 0 ? 0.82 : -0.82, 0.82, 0.82]
+        });
+        const sock = side < 0 ? sockets.socket_arm_L : sockets.socket_arm_R;
+        sock.position.set(side * 0.145, -0.56, -0.04);
+        sh.add(sock);
+      });
 
-    // Socket Nucleo e Schiena
-    sockets.socket_core.position.set(0, 1.38, 0.34);
-    upperBody.add(sockets.socket_core);
-    addToonMesh(sockets.socket_core, getCachedGeo('sock_hex_m', () => new THREE.CylinderGeometry(0.19, 0.20, 0.08, 6)), 0x252e3d, { rot: [Math.PI / 2, 0, 0], finish: 'metal', isBodyPart: false });
-    sockets.socket_back.position.set(0, 1.56, -0.38);
-    upperBody.add(sockets.socket_back);
+      // Anche e Cosce (coscia.glb simmetrica DX/SX, include già il giunto del ginocchio)
+      anim.hipL.position.set(-0.23, 0.69, 0.01);
+      anim.hipR.position.set(0.23, 0.69, 0.01);
+      [-1, 1].forEach(side => {
+        const hip = side < 0 ? anim.hipL : anim.hipR;
+        addGlbPart(hip, baseGlb.thigh, { pos: [0, -0.59, 0], scale: 0.62 });
+        const sock = side < 0 ? sockets.socket_leg_L : sockets.socket_leg_R;
+        sock.position.set(0, -0.51, 0);
+        hip.add(sock);
+      });
+    } else {
 
-    // Testa robotica acciaio sfaccettata con fascia bianca curva, code svolazzanti e 15 ciuffi anime
-    anim.headGroup.position.set(0, 2.02, 0);
-    addToonMesh(anim.headGroup, getCachedGeo('base_neck', () => new THREE.CylinderGeometry(0.18, 0.22, 0.20, 12)), 0x424d5d, { pos: [0, 0.04, 0], finish: 'metal' });
-    addToonMesh(anim.headGroup, makeTaperedPlate(0.74, 0.56, 0.65, 0.62, 0.068), 0xbbc9d7, { pos: [0, 0.34, 0], texName: 'metalPanel', finish: 'metal' });
-    // Guance angolate + ponte nasale + mento corazzato scolpito
-    addToonMesh(anim.headGroup, makeTaperedPlate(0.16, 0.11, 0.32, 0.15, 0.024), 0xcfdbe6, { pos: [0, 0.27, 0.29], finish: 'metal' });
-    addToonMesh(anim.headGroup, makeTaperedPlate(0.46, 0.28, 0.21, 0.18, 0.035), 0x91a3b4, { pos: [0, 0.11, 0.26], finish: 'metal' });
-    addToonMesh(anim.headGroup, makeBeveledBox(0.18, 0.08, 0.09, 0.02, 0.012), 0x6f8194, { pos: [0, 0.09, 0.33], finish: 'metal' });
-    [-1, 1].forEach(s => {
-      addToonMesh(anim.headGroup, getCachedGeo('base_ear', () => new THREE.CylinderGeometry(0.145, 0.145, 0.11, 14)), 0x8696a7, { pos: [s * 0.38, 0.33, 0], rot: [0, 0, Math.PI / 2], finish: 'metal' });
-      addToonMesh(anim.headGroup, getCachedGeo('base_ear_in', () => new THREE.CylinderGeometry(0.085, 0.085, 0.13, 12)), 0x3b4656, { pos: [s * 0.39, 0.33, 0], rot: [0, 0, Math.PI / 2], finish: 'metal', outline: false });
-    });
-    // Visiera curva scura e occhi ciano luminosi inclinati
-    addToonMesh(anim.headGroup, makeCurvedPatch('base_visor_bg', 0.34, 1.38, 0.19, 0.06, 10, 0.012), 0x0e1522, { pos: [0, 0.37, 0.00], outline: false, finish: 'matte', isBodyPart: false });
-    [-1, 1].forEach(s => {
-      addToonMesh(anim.headGroup, makeBeveledBox(0.195, 0.095, 0.055, 0.026, 0.01), 0x4ce8ff, { pos: [s * 0.148, 0.37, 0.332], rot: [0, s * 0.24, s * 0.16], emissive: 0x38e8ff, emissiveIntensity: 0.98, finish: 'glow', outline: false, isBodyPart: false });
-      addToonMesh(anim.headGroup, makeBeveledBox(0.115, 0.048, 0.04, 0.015, 0.005), 0xebfeff, { pos: [s * 0.148, 0.37, 0.348], rot: [0, s * 0.24, s * 0.16], emissive: 0xd0fbff, emissiveIntensity: 1.0, finish: 'glow', outline: false, isBodyPart: false });
-      addGlowSprite(anim.headGroup, PROC_TEX.glowCyan, 0.38, [s * 0.148, 0.37, 0.40]);
-    });
+      // =====================================================================
+      // HEROBOT BASE (V3 MAX) — Capelli biondi asimmetrici anime, fascia bianca
+      // con code curvate, volto acciaio scolpito, giacca rossa aperta a risvolti,
+      // fibbie vuote su cinghie marroni, piastrine militari, cintura a tasche,
+      // cosce kaki con placche ginocchio
+      // =====================================================================
+      // Inner dark mechanical skeleton (contact AO at armpits, neck & waist)
+      addToonMesh(upperBody, getCachedGeo('base_inner_core', () => new THREE.CylinderGeometry(0.32, 0.28, 0.88, 12)), 0x232a36, { pos: [0, 1.38, 0], finish: 'matte', outline: false });
+      addToonMesh(upperBody, getCachedGeo('base_sh_bar', () => new THREE.CylinderGeometry(0.14, 0.14, 1.24, 10)), 0x2a3240, { pos: [0, 1.72, 0], rot: [0, 0, Math.PI / 2], finish: 'metal', outline: false });
 
-    // Fascia bianca avvolgente con pieghe + nodo laterale + 2 code svolazzanti sagomate
-    addToonMesh(anim.headGroup, makeBeveledBox(0.80, 0.175, 0.72, 0.11, 0.032), 0xf3f5f7, { pos: [0, 0.56, 0], finish: 'matte' });
-    addToonMesh(anim.headGroup, makeBeveledBox(0.81, 0.028, 0.73, 0.02, 0.005), 0xc9d2dc, { pos: [0, 0.55, 0], finish: 'matte', outline: false });
-    addToonMesh(anim.headGroup, getCachedGeo('band_knot', () => new THREE.SphereGeometry(0.105, 12, 10)), 0xe8edf2, { pos: [0.40, 0.56, -0.10], finish: 'matte' });
-    [
-      { len: 0.70, w1: 0.135, w2: 0.058, amp: 0.068, y: 0.59, z: -0.11, col: 0xf6f8fa, rz: 0.18 },
-      { len: 0.58, w1: 0.125, w2: 0.052, amp: -0.055, y: 0.51, z: -0.14, col: 0xdce2ea, rz: -0.28 }
-    ].forEach(rb => {
-      const rib = new THREE.Group();
-      rib.position.set(0.40, rb.y, rb.z);
-      rib.userData.baseRotZ = rb.rz;
-      addToonMesh(rib, makeRibbonGeo(rb.len, rb.w1, rb.w2, rb.amp), rb.col, { pos: [0, 0, 0], finish: 'matte', outlineWidth: 0.016 });
-      anim.headGroup.add(rib);
-      anim.bandanaRibbons.push(rib);
-    });
+      // Petto bianco corazzato + 3 fasce addominali acciaio scolpite
+      addToonMesh(upperBody, makeTaperedPlate(0.92, 0.72, 0.68, 0.58, 0.055), 0xeaeef2, { pos: [0, 1.52, 0], texName: 'metalPanel', finish: 'armor' });
+      addToonMesh(upperBody, makeBeveledBox(0.05, 0.50, 0.06, 0.015, 0.008), 0xb7c3cf, { pos: [0, 1.54, 0.28], finish: 'metal', outline: false });
+      addToonMesh(upperBody, makeTaperedPlate(0.70, 0.62, 0.14, 0.51, 0.03), 0x8694a4, { pos: [0, 1.20, 0.01], finish: 'metal' });
+      addToonMesh(upperBody, makeTaperedPlate(0.64, 0.56, 0.13, 0.49, 0.03), 0x6c7a8a, { pos: [0, 1.07, 0.01], finish: 'metal' });
+      addToonMesh(upperBody, makeTaperedPlate(0.58, 0.54, 0.11, 0.47, 0.025), 0x525e6e, { pos: [0, 0.96, 0.01], finish: 'metal' });
 
-    // Capelli biondo-oro anime (calotta + 15 ciuffi curvi dinamici, incluso il sweep verso destra del concept!)
-    addToonMesh(anim.headGroup, getCachedGeo('hair_cap', () => new THREE.SphereGeometry(0.38, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58)), 0xf5c43d, { pos: [0, 0.58, -0.02], scale: [1.08, 0.78, 1.04], finish: 'matte' });
-    [
-      // Punte centrali alte e dinamiche (leggero sweep a destra come nel disegno)
-      { p: [0.04, 0.76, 0.02], r: [0.10, 0, -0.20], len: 0.72, bw: 0.23, bd: 0.16, bx: 0.18, bz: -0.06, c: 0xfad04e },
-      { p: [-0.14, 0.75, 0.03], r: [0.10, 0, 0.30], len: 0.64, bw: 0.21, bd: 0.15, bx: -0.10, bz: -0.04, c: 0xfee47a },
-      { p: [0.22, 0.74, -0.01], r: [0.08, 0, -0.58], len: 0.62, bw: 0.20, bd: 0.15, bx: 0.20, bz: -0.06, c: 0xf7c640 },
-      // Punte laterali esplosive
-      { p: [-0.30, 0.69, 0.04], r: [0.14, 0, 0.86], len: 0.52, bw: 0.17, bd: 0.13, bx: -0.15, bz: 0.02, c: 0xf2b832 },
-      { p: [0.33, 0.69, 0.02], r: [0.10, 0, -0.92], len: 0.55, bw: 0.17, bd: 0.13, bx: 0.18, bz: -0.04, c: 0xefa82b },
-      { p: [-0.36, 0.62, -0.09], r: [-0.14, 0, 1.18], len: 0.44, bw: 0.15, bd: 0.12, bx: -0.10, bz: -0.08, c: 0xe39d26 },
-      { p: [0.36, 0.62, -0.09], r: [-0.14, 0, -1.18], len: 0.46, bw: 0.15, bd: 0.12, bx: 0.12, bz: -0.08, c: 0xe39d26 },
-      // Ciuffi posteriori pieni (vista 360°)
-      { p: [0, 0.74, -0.18], r: [-0.46, 0, -0.08], len: 0.54, bw: 0.21, bd: 0.15, bx: 0.06, bz: -0.15, c: 0xeba72f },
-      { p: [-0.21, 0.69, -0.22], r: [-0.58, 0, 0.44], len: 0.48, bw: 0.17, bd: 0.14, bx: -0.08, bz: -0.13, c: 0xdf9b26 },
-      { p: [0.21, 0.69, -0.22], r: [-0.58, 0, -0.44], len: 0.48, bw: 0.17, bd: 0.14, bx: 0.08, bz: -0.13, c: 0xdf9b26 },
-      { p: [0, 0.58, -0.32], r: [-1.18, 0, 0], len: 0.36, bw: 0.15, bd: 0.11, bx: 0.02, bz: -0.10, c: 0xd69020 },
-      // Ciuffi frontali iconici che scendono sulla fascia bianca
-      { p: [-0.26, 0.67, 0.26], r: [2.44, 0, 0.36], len: 0.42, bw: 0.125, bd: 0.08, bx: -0.09, bz: 0.08, c: 0xfee97e },
-      { p: [0.25, 0.67, 0.26], r: [2.40, 0, -0.40], len: 0.44, bw: 0.13, bd: 0.08, bx: 0.11, bz: 0.08, c: 0xfee97e },
-      { p: [-0.08, 0.69, 0.31], r: [2.16, 0, 0.18], len: 0.30, bw: 0.105, bd: 0.07, bx: -0.05, bz: 0.06, c: 0xfff2a0 },
-      { p: [0.11, 0.69, 0.30], r: [2.18, 0, -0.20], len: 0.28, bw: 0.10, bd: 0.07, bx: 0.05, bz: 0.06, c: 0xfff2a0 }
-    ].forEach(sp => addToonMesh(anim.headGroup, makeHairSpikeGeo(sp.len, sp.bw, sp.bd, sp.bx, sp.bz), sp.c, { pos: sp.p, rot: sp.r, finish: 'matte', outlineWidth: 0.018 }));
+      // Piastrine militari al collo (catenina a maglie + 2 piastrine argento con bordo)
+      addToonMesh(upperBody, getCachedGeo('base_chain', () => new THREE.TorusGeometry(0.22, 0.020, 8, 18, Math.PI * 1.14)), 0x3b4556, { pos: [0, 1.88, 0.30], rot: [0.16, 0, Math.PI * 0.93], finish: 'metal', outline: false });
+      addToonMesh(upperBody, makeBeveledBox(0.115, 0.175, 0.036, 0.032, 0.01), 0xe4ecf4, { pos: [-0.048, 1.66, 0.318], rot: [0, 0, 0.16], finish: 'metal', outlineWidth: 0.014 });
+      addToonMesh(upperBody, makeBeveledBox(0.115, 0.175, 0.036, 0.032, 0.01), 0xb6c5d4, { pos: [0.052, 1.64, 0.334], rot: [0, 0, -0.15], finish: 'metal', outlineWidth: 0.014 });
 
-    // Spallacci rossi a doppio strato e braccia superiori acciaio
-    anim.shoulderL.position.set(-0.68, 1.72, 0);
-    anim.shoulderR.position.set(0.68, 1.72, 0);
-    [-1, 1].forEach(side => {
-      const sh = side < 0 ? anim.shoulderL : anim.shoulderR;
-      addToonMesh(sh, getCachedGeo('base_sh_ball', () => new THREE.SphereGeometry(0.18, 10, 10)), 0x2c3544, { pos: [-side * 0.06, -0.04, 0], finish: 'metal', outline: false });
-      addToonMesh(sh, makeTaperedPlate(0.48, 0.36, 0.34, 0.48, 0.05), 0xffffff, { pos: [side * 0.05, 0.07, 0], rot: [0, 0, -side * 0.24], texName: 'baseVest', finish: 'armor' });
-      addToonMesh(sh, makeBeveledBox(0.34, 0.10, 0.42, 0.03, 0.015), 0xe85048, { pos: [side * 0.05, 0.21, 0], rot: [0, 0, -side * 0.24], finish: 'armor' });
-      addToonMesh(sh, makeBeveledBox(0.14, 0.045, 0.06, 0.01, 0.006), 0x3b1212, { pos: [side * 0.14, 0.09, 0.23], rot: [0, 0, -side * 0.24], finish: 'matte', outline: false });
-      addToonMesh(sh, getCachedGeo('base_bicep', () => new THREE.CylinderGeometry(0.158, 0.142, 0.43, 14)), 0x99a9b9, { pos: [side * 0.04, -0.26, 0], texName: 'metalPanel', finish: 'metal' });
-      addToonMesh(sh, getCachedGeo('base_bicep_ring', () => new THREE.CylinderGeometry(0.172, 0.172, 0.08, 14)), 0x525e6e, { pos: [side * 0.04, -0.22, 0], finish: 'metal' });
-      const sock = side < 0 ? sockets.socket_arm_L : sockets.socket_arm_R;
-      sock.position.set(side * 0.04, -0.56, 0);
-      sh.add(sock);
-      addPomello(sock, 0.18);
-    });
+      // Giacca tattica rossa aperta scolpita (lembi sagomati con apertura a V sul petto!)
+      const baseJacketLapelGeo = makeExtrudedShape('base_jacket_lapel_L', (sh) => {
+        sh.moveTo(-0.18, -0.37);
+        sh.lineTo(0.14, -0.37);
+        sh.lineTo(0.18, -0.10);
+        sh.lineTo(0.10, 0.37);
+        sh.lineTo(-0.18, 0.37);
+        sh.closePath();
+      }, 0.65, 0.038);
+      [-1, 1].forEach(side => {
+        addToonMesh(upperBody, baseJacketLapelGeo, 0xffffff, { pos: [side * 0.36, 1.52, 0.01], scale: [-side, 1, 1], rot: [0, side * 0.06, 0], texName: 'baseVest', finish: 'matte' });
+        // Cinghia marrone verticale + vera fibbia rettangolare vuota in metallo!
+        addToonMesh(upperBody, makeBeveledBox(0.105, 0.44, 0.075, 0.02, 0.012), 0x5c4234, { pos: [side * 0.35, 1.63, 0.336], finish: 'matte', outlineWidth: 0.015 });
+        addToonMesh(upperBody, makeBuckleFrameGeo('base_j_buckle', 0.15, 0.13, 0.065, 0.032), 0xc7d3df, { pos: [side * 0.35, 1.67, 0.368], finish: 'metal', outlineWidth: 0.014 });
+        // Risvolto / tasca diagonale sul basso della giacca
+        addToonMesh(upperBody, makeBeveledBox(0.24, 0.10, 0.075, 0.02, 0.014), 0xa82420, { pos: [side * 0.35, 1.25, 0.33], rot: [0, 0, side * 0.24], finish: 'matte' });
+      });
+      addToonMesh(upperBody, makeBeveledBox(0.96, 0.74, 0.26, 0.06, 0.04), 0xffffff, { pos: [0, 1.52, -0.24], texName: 'baseVest', finish: 'matte' });
+      // Colletto rialzato rosso curvo avvolgente attorno alla nuca con fodera scura
+      addToonMesh(upperBody, makeCurvedPatch('base_collar_v3', 0.44, Math.PI * 1.48, 0.25, 0.09, 14, 0.018, 1.08), 0xcf3530, { pos: [0, 1.94, -0.02], rot: [0, Math.PI, 0], finish: 'matte' });
+      addToonMesh(upperBody, makeCurvedPatch('base_collar_in_v3', 0.38, Math.PI * 1.40, 0.22, 0.04, 12, 0.008, 1.05), 0x6b1614, { pos: [0, 1.94, -0.02], rot: [0, Math.PI, 0], finish: 'matte', outline: false });
 
-    // Cosce corazzate color sabbia/kaki con placca ginocchiera e pomelli
-    anim.hipL.position.set(-0.28, 0.68, 0);
-    anim.hipR.position.set(0.28, 0.68, 0);
-    [-1, 1].forEach(side => {
-      const hip = side < 0 ? anim.hipL : anim.hipR;
-      addToonMesh(hip, getCachedGeo('base_hip_ball', () => new THREE.SphereGeometry(0.15, 10, 10)), 0x2a3240, { pos: [0, -0.02, 0], finish: 'metal', outline: false });
-      addToonMesh(hip, makeTaperedPlate(0.36, 0.29, 0.48, 0.39, 0.05), 0xffffff, { pos: [0, -0.22, 0], texName: 'baseKhaki', finish: 'armor' });
-      addToonMesh(hip, makeBeveledBox(0.24, 0.13, 0.08, 0.03, 0.015), 0xb89660, { pos: [0, -0.37, 0.185], finish: 'armor' });
-      const sock = side < 0 ? sockets.socket_leg_L : sockets.socket_leg_R;
-      sock.position.set(0, -0.52, 0);
-      hip.add(sock);
-      addPomello(sock, 0.17);
-    });
+      // Cintura tattica marrone con fibbia centrale + 4 tasche 3D con patta
+      addToonMesh(lowerBody, makeBeveledBox(0.94, 0.22, 0.58, 0.06, 0.03), 0x946b4c, { pos: [0, 0.89, 0], finish: 'matte' });
+      addToonMesh(lowerBody, makeTaperedPlate(0.36, 0.22, 0.36, 0.55, 0.045), 0x896245, { pos: [0, 0.77, 0.05], finish: 'armor' });
+      addToonMesh(lowerBody, makeBeveledBox(0.24, 0.14, 0.10, 0.025, 0.015), 0xa87e5e, { pos: [0, 0.88, 0.32], finish: 'armor' });
+      [-1, 1].forEach(side => {
+        addToonMesh(lowerBody, makeBeveledBox(0.24, 0.24, 0.16, 0.04, 0.02), 0x7b563c, { pos: [side * 0.35, 0.89, 0.29], finish: 'matte' });
+        addToonMesh(lowerBody, makeBeveledBox(0.25, 0.085, 0.175, 0.02, 0.012), 0xa67c5c, { pos: [side * 0.35, 0.96, 0.298], finish: 'matte' });
+        addToonMesh(lowerBody, makeBeveledBox(0.16, 0.24, 0.24, 0.04, 0.02), 0x7b563c, { pos: [side * 0.49, 0.89, 0.02], finish: 'matte' });
+        addToonMesh(lowerBody, makeBeveledBox(0.175, 0.08, 0.25, 0.02, 0.012), 0xa67c5c, { pos: [side * 0.495, 0.96, 0.02], finish: 'matte' });
+      });
+      addToonMesh(lowerBody, makeBeveledBox(0.72, 0.22, 0.48, 0.05, 0.03), 0x4c5868, { pos: [0, 0.71, 0], finish: 'metal' });
+
+      // Socket Nucleo e Schiena
+      sockets.socket_core.position.set(0, 1.38, 0.34);
+      upperBody.add(sockets.socket_core);
+      addToonMesh(sockets.socket_core, getCachedGeo('sock_hex_m', () => new THREE.CylinderGeometry(0.19, 0.20, 0.08, 6)), 0x252e3d, { rot: [Math.PI / 2, 0, 0], finish: 'metal', isBodyPart: false });
+      sockets.socket_back.position.set(0, 1.56, -0.38);
+      upperBody.add(sockets.socket_back);
+
+      // Testa robotica acciaio sfaccettata con fascia bianca curva, code svolazzanti e 15 ciuffi anime
+      anim.headGroup.position.set(0, 2.02, 0);
+      addToonMesh(anim.headGroup, getCachedGeo('base_neck', () => new THREE.CylinderGeometry(0.18, 0.22, 0.20, 12)), 0x424d5d, { pos: [0, 0.04, 0], finish: 'metal' });
+      addToonMesh(anim.headGroup, makeTaperedPlate(0.74, 0.56, 0.65, 0.62, 0.068), 0xbbc9d7, { pos: [0, 0.34, 0], texName: 'metalPanel', finish: 'metal' });
+      // Guance angolate + ponte nasale + mento corazzato scolpito
+      addToonMesh(anim.headGroup, makeTaperedPlate(0.16, 0.11, 0.32, 0.15, 0.024), 0xcfdbe6, { pos: [0, 0.27, 0.29], finish: 'metal' });
+      addToonMesh(anim.headGroup, makeTaperedPlate(0.46, 0.28, 0.21, 0.18, 0.035), 0x91a3b4, { pos: [0, 0.11, 0.26], finish: 'metal' });
+      addToonMesh(anim.headGroup, makeBeveledBox(0.18, 0.08, 0.09, 0.02, 0.012), 0x6f8194, { pos: [0, 0.09, 0.33], finish: 'metal' });
+      [-1, 1].forEach(s => {
+        addToonMesh(anim.headGroup, getCachedGeo('base_ear', () => new THREE.CylinderGeometry(0.145, 0.145, 0.11, 14)), 0x8696a7, { pos: [s * 0.38, 0.33, 0], rot: [0, 0, Math.PI / 2], finish: 'metal' });
+        addToonMesh(anim.headGroup, getCachedGeo('base_ear_in', () => new THREE.CylinderGeometry(0.085, 0.085, 0.13, 12)), 0x3b4656, { pos: [s * 0.39, 0.33, 0], rot: [0, 0, Math.PI / 2], finish: 'metal', outline: false });
+      });
+      // Visiera curva scura e occhi ciano luminosi inclinati
+      addToonMesh(anim.headGroup, makeCurvedPatch('base_visor_bg', 0.34, 1.38, 0.19, 0.06, 10, 0.012), 0x0e1522, { pos: [0, 0.37, 0.00], outline: false, finish: 'matte', isBodyPart: false });
+      [-1, 1].forEach(s => {
+        addToonMesh(anim.headGroup, makeBeveledBox(0.195, 0.095, 0.055, 0.026, 0.01), 0x4ce8ff, { pos: [s * 0.148, 0.37, 0.332], rot: [0, s * 0.24, s * 0.16], emissive: 0x38e8ff, emissiveIntensity: 0.98, finish: 'glow', outline: false, isBodyPart: false });
+        addToonMesh(anim.headGroup, makeBeveledBox(0.115, 0.048, 0.04, 0.015, 0.005), 0xebfeff, { pos: [s * 0.148, 0.37, 0.348], rot: [0, s * 0.24, s * 0.16], emissive: 0xd0fbff, emissiveIntensity: 1.0, finish: 'glow', outline: false, isBodyPart: false });
+        addGlowSprite(anim.headGroup, PROC_TEX.glowCyan, 0.38, [s * 0.148, 0.37, 0.40]);
+      });
+
+      // Fascia bianca avvolgente con pieghe + nodo laterale + 2 code svolazzanti sagomate
+      addToonMesh(anim.headGroup, makeBeveledBox(0.80, 0.175, 0.72, 0.11, 0.032), 0xf3f5f7, { pos: [0, 0.56, 0], finish: 'matte' });
+      addToonMesh(anim.headGroup, makeBeveledBox(0.81, 0.028, 0.73, 0.02, 0.005), 0xc9d2dc, { pos: [0, 0.55, 0], finish: 'matte', outline: false });
+      addToonMesh(anim.headGroup, getCachedGeo('band_knot', () => new THREE.SphereGeometry(0.105, 12, 10)), 0xe8edf2, { pos: [0.40, 0.56, -0.10], finish: 'matte' });
+      [
+        { len: 0.70, w1: 0.135, w2: 0.058, amp: 0.068, y: 0.59, z: -0.11, col: 0xf6f8fa, rz: 0.18 },
+        { len: 0.58, w1: 0.125, w2: 0.052, amp: -0.055, y: 0.51, z: -0.14, col: 0xdce2ea, rz: -0.28 }
+      ].forEach(rb => {
+        const rib = new THREE.Group();
+        rib.position.set(0.40, rb.y, rb.z);
+        rib.userData.baseRotZ = rb.rz;
+        addToonMesh(rib, makeRibbonGeo(rb.len, rb.w1, rb.w2, rb.amp), rb.col, { pos: [0, 0, 0], finish: 'matte', outlineWidth: 0.016 });
+        anim.headGroup.add(rib);
+        anim.bandanaRibbons.push(rib);
+      });
+
+      // Capelli biondo-oro anime (calotta + 15 ciuffi curvi dinamici, incluso il sweep verso destra del concept!)
+      addToonMesh(anim.headGroup, getCachedGeo('hair_cap', () => new THREE.SphereGeometry(0.38, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58)), 0xf5c43d, { pos: [0, 0.58, -0.02], scale: [1.08, 0.78, 1.04], finish: 'matte' });
+      [
+        // Punte centrali alte e dinamiche (leggero sweep a destra come nel disegno)
+        { p: [0.04, 0.76, 0.02], r: [0.10, 0, -0.20], len: 0.72, bw: 0.23, bd: 0.16, bx: 0.18, bz: -0.06, c: 0xfad04e },
+        { p: [-0.14, 0.75, 0.03], r: [0.10, 0, 0.30], len: 0.64, bw: 0.21, bd: 0.15, bx: -0.10, bz: -0.04, c: 0xfee47a },
+        { p: [0.22, 0.74, -0.01], r: [0.08, 0, -0.58], len: 0.62, bw: 0.20, bd: 0.15, bx: 0.20, bz: -0.06, c: 0xf7c640 },
+        // Punte laterali esplosive
+        { p: [-0.30, 0.69, 0.04], r: [0.14, 0, 0.86], len: 0.52, bw: 0.17, bd: 0.13, bx: -0.15, bz: 0.02, c: 0xf2b832 },
+        { p: [0.33, 0.69, 0.02], r: [0.10, 0, -0.92], len: 0.55, bw: 0.17, bd: 0.13, bx: 0.18, bz: -0.04, c: 0xefa82b },
+        { p: [-0.36, 0.62, -0.09], r: [-0.14, 0, 1.18], len: 0.44, bw: 0.15, bd: 0.12, bx: -0.10, bz: -0.08, c: 0xe39d26 },
+        { p: [0.36, 0.62, -0.09], r: [-0.14, 0, -1.18], len: 0.46, bw: 0.15, bd: 0.12, bx: 0.12, bz: -0.08, c: 0xe39d26 },
+        // Ciuffi posteriori pieni (vista 360°)
+        { p: [0, 0.74, -0.18], r: [-0.46, 0, -0.08], len: 0.54, bw: 0.21, bd: 0.15, bx: 0.06, bz: -0.15, c: 0xeba72f },
+        { p: [-0.21, 0.69, -0.22], r: [-0.58, 0, 0.44], len: 0.48, bw: 0.17, bd: 0.14, bx: -0.08, bz: -0.13, c: 0xdf9b26 },
+        { p: [0.21, 0.69, -0.22], r: [-0.58, 0, -0.44], len: 0.48, bw: 0.17, bd: 0.14, bx: 0.08, bz: -0.13, c: 0xdf9b26 },
+        { p: [0, 0.58, -0.32], r: [-1.18, 0, 0], len: 0.36, bw: 0.15, bd: 0.11, bx: 0.02, bz: -0.10, c: 0xd69020 },
+        // Ciuffi frontali iconici che scendono sulla fascia bianca
+        { p: [-0.26, 0.67, 0.26], r: [2.44, 0, 0.36], len: 0.42, bw: 0.125, bd: 0.08, bx: -0.09, bz: 0.08, c: 0xfee97e },
+        { p: [0.25, 0.67, 0.26], r: [2.40, 0, -0.40], len: 0.44, bw: 0.13, bd: 0.08, bx: 0.11, bz: 0.08, c: 0xfee97e },
+        { p: [-0.08, 0.69, 0.31], r: [2.16, 0, 0.18], len: 0.30, bw: 0.105, bd: 0.07, bx: -0.05, bz: 0.06, c: 0xfff2a0 },
+        { p: [0.11, 0.69, 0.30], r: [2.18, 0, -0.20], len: 0.28, bw: 0.10, bd: 0.07, bx: 0.05, bz: 0.06, c: 0xfff2a0 }
+      ].forEach(sp => addToonMesh(anim.headGroup, makeHairSpikeGeo(sp.len, sp.bw, sp.bd, sp.bx, sp.bz), sp.c, { pos: sp.p, rot: sp.r, finish: 'matte', outlineWidth: 0.018 }));
+
+      // Spallacci rossi a doppio strato e braccia superiori acciaio
+      anim.shoulderL.position.set(-0.68, 1.72, 0);
+      anim.shoulderR.position.set(0.68, 1.72, 0);
+      [-1, 1].forEach(side => {
+        const sh = side < 0 ? anim.shoulderL : anim.shoulderR;
+        addToonMesh(sh, getCachedGeo('base_sh_ball', () => new THREE.SphereGeometry(0.18, 10, 10)), 0x2c3544, { pos: [-side * 0.06, -0.04, 0], finish: 'metal', outline: false });
+        addToonMesh(sh, makeTaperedPlate(0.48, 0.36, 0.34, 0.48, 0.05), 0xffffff, { pos: [side * 0.05, 0.07, 0], rot: [0, 0, -side * 0.24], texName: 'baseVest', finish: 'armor' });
+        addToonMesh(sh, makeBeveledBox(0.34, 0.10, 0.42, 0.03, 0.015), 0xe85048, { pos: [side * 0.05, 0.21, 0], rot: [0, 0, -side * 0.24], finish: 'armor' });
+        addToonMesh(sh, makeBeveledBox(0.14, 0.045, 0.06, 0.01, 0.006), 0x3b1212, { pos: [side * 0.14, 0.09, 0.23], rot: [0, 0, -side * 0.24], finish: 'matte', outline: false });
+        addToonMesh(sh, getCachedGeo('base_bicep', () => new THREE.CylinderGeometry(0.158, 0.142, 0.43, 14)), 0x99a9b9, { pos: [side * 0.04, -0.26, 0], texName: 'metalPanel', finish: 'metal' });
+        addToonMesh(sh, getCachedGeo('base_bicep_ring', () => new THREE.CylinderGeometry(0.172, 0.172, 0.08, 14)), 0x525e6e, { pos: [side * 0.04, -0.22, 0], finish: 'metal' });
+        const sock = side < 0 ? sockets.socket_arm_L : sockets.socket_arm_R;
+        sock.position.set(side * 0.04, -0.56, 0);
+        sh.add(sock);
+        addPomello(sock, 0.18);
+      });
+
+      // Cosce corazzate color sabbia/kaki con placca ginocchiera e pomelli
+      anim.hipL.position.set(-0.28, 0.68, 0);
+      anim.hipR.position.set(0.28, 0.68, 0);
+      [-1, 1].forEach(side => {
+        const hip = side < 0 ? anim.hipL : anim.hipR;
+        addToonMesh(hip, getCachedGeo('base_hip_ball', () => new THREE.SphereGeometry(0.15, 10, 10)), 0x2a3240, { pos: [0, -0.02, 0], finish: 'metal', outline: false });
+        addToonMesh(hip, makeTaperedPlate(0.36, 0.29, 0.48, 0.39, 0.05), 0xffffff, { pos: [0, -0.22, 0], texName: 'baseKhaki', finish: 'armor' });
+        addToonMesh(hip, makeBeveledBox(0.24, 0.13, 0.08, 0.03, 0.015), 0xb89660, { pos: [0, -0.37, 0.185], finish: 'armor' });
+        const sock = side < 0 ? sockets.socket_leg_L : sockets.socket_leg_R;
+        sock.position.set(0, -0.52, 0);
+        hip.add(sock);
+        addPomello(sock, 0.17);
+      });
+    }
   } else if (heroKey === 'speedster') {
     // =====================================================================
     // HEROBOT SPEEDSTER (V3 MAX) — Casco conico aerodinamico raked-back,
@@ -1690,7 +1883,7 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
   });
 
   const nameplateAnchor = new THREE.Object3D();
-  const anchorY = heroKey === 'base' ? 1.48 : (heroKey === 'speedster' ? 1.32 : 1.00);
+  const anchorY = heroKey === 'base' ? (anim.isGlbHero ? 1.54 : 1.48) : (heroKey === 'speedster' ? 1.32 : 1.00);
   nameplateAnchor.position.set(0, anchorY, 0);
   anim.headGroup.add(nameplateAnchor);
   anim.nameplateAnchor = nameplateAnchor;
@@ -1703,6 +1896,40 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
 
 function attachArmMod3D(socket, modId, side, anim) {
   if (!modId || modId === 'none') return;
+
+  // Modelli 3D .GLB per MOD braccia (P-STL, H-MG e futuri)
+  const armGlbUrl = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.arms && MODEL_REGISTRY.arms[modId]) || null;
+  if (armGlbUrl && GLB_CACHE.has(armGlbUrl)) {
+    const g = new THREE.Group();
+    g.position.set(0, 0, 0);
+    // Compensa l'inclinazione del braccio in mira (-0.44) così la canna (+Z) spara perfettamente orizzontale
+    g.rotation.x = 0.44;
+    socket.add(g);
+
+    const hScale = anim.heroKey === 'tank' ? 1.15 : (anim.heroKey === 'speedster' ? 0.90 : 1.0);
+    let muzzlePos = [0, 0.12 * hScale, 0.85 * hScale];
+    let flashScale = 0.92;
+
+    if (modId === 'blaster') {
+      // P-STL (assets/mod_pstl.glb)
+      addGlbPart(g, armGlbUrl, { pos: [0, -0.15 * hScale, 0.32 * hScale], scale: 0.78 * hScale });
+      muzzlePos = [0, 0.20 * hScale, 0.78 * hScale];
+      flashScale = 0.88;
+    } else if (modId === 'minigun') {
+      // H-MG (assets/mod_hmg.glb)
+      addGlbPart(g, armGlbUrl, { pos: [0, -0.35 * hScale, 0.44 * hScale], scale: 1.06 * hScale });
+      muzzlePos = [0, 0.02 * hScale, 1.08 * hScale];
+      flashScale = 1.05;
+    } else {
+      addGlbPart(g, armGlbUrl, { pos: [0, -0.22 * hScale, 0.36 * hScale], scale: 0.90 * hScale });
+    }
+
+    const flash = addGlowSprite(g, PROC_TEX.glowOrange, flashScale, muzzlePos);
+    flash.visible = false;
+    if (side < 0) anim.muzzleL = flash; else anim.muzzleR = flash;
+    return;
+  }
+
   const g = new THREE.Group();
   g.position.set(0, -0.02, 0.02);
   g.rotation.x = -Math.PI * 0.44;
@@ -1783,6 +2010,19 @@ function attachLegMod3D(socket, modId, side, anim) {
   if (!modId || modId === 'none') return;
   const g = new THREE.Group();
   socket.add(g);
+
+  // Modelli 3D .GLB per MOD gambe (WARBOOTS e futuri)
+  const legGlbUrl = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.legs && MODEL_REGISTRY.legs[modId]) || null;
+  if (legGlbUrl && GLB_CACHE.has(legGlbUrl)) {
+    const xzScale = anim.heroKey === 'tank' ? 1.10 : (anim.heroKey === 'speedster' ? 0.92 : 1.0);
+    if (modId === 'dash') {
+      // WARBOOTS (assets/mod_warboots.glb) — altezza Y fissa a 0.90 per appoggiare preciso al suolo su tutti gli Herobot
+      addGlbPart(g, legGlbUrl, { pos: [0, -0.73, 0.01], scale: [0.90 * xzScale, 0.90, 0.90 * xzScale] });
+    } else {
+      addGlbPart(g, legGlbUrl, { pos: [0, -0.73, 0.01], scale: [0.90 * xzScale, 0.90, 0.90 * xzScale] });
+    }
+    return;
+  }
 
   if (modId === 'dash') {
     addToonMesh(g, makeTaperedPlate(0.30, 0.26, 0.44, 0.30, 0.04), 0x627285, { pos: [0, -0.28, 0], texName: 'metalPanel', finish: 'metal' });
@@ -2649,6 +2889,7 @@ let arenaStadium3d = null;
 function initArena3DScene() {
   arenaScene = new THREE.Scene();
   arenaScene.background = new THREE.Color(0x1462b3);
+  if (studioEnvMap) arenaScene.environment = studioEnvMap;
   arenaScene.fog = new THREE.Fog(0x1b74cc, 72, 158);
 
   arenaCamera = new THREE.PerspectiveCamera(50, VIEW_W / VIEW_H, 0.5, 190);
@@ -2996,7 +3237,7 @@ function updateArmAimPreview3D(slotKey, opts) {
     return;
   }
 
-  // Armi a traiettoria dritta o a ventaglio (Blaster, Impulsi, Mitragliatore, Triplo Raggio, Cannone)
+  // Armi a traiettoria dritta o a ventaglio (P-STL, Impulsi, H-MG, Triplo Raggio, Cannone)
   const count = Math.min(3, item.count || 1);
   const baseWidth = Math.max(0.34, (item.projRadius || 6) * WORLD_SCALE * 2.2);
 
