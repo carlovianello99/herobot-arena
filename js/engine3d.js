@@ -39,23 +39,6 @@ const GLB_INFLIGHT = new Set();
 let glbPreloadStarted = false;
 let glbRebuildTimer = null;
 
-// Trasformazioni calibrate per Speedster e le nuove MOD .GLB (raffinabili in tempo reale con ?calibra=1)
-const GLB_MOD_DEFAULTS = {
-  speedsterHead: { pos: [0.00, -0.02, 0.01], rot: [0, 0, 0], scale: 1.34 },
-  pulse_rifle:   { pos: [0.00, -0.40, 0.55], rot: [0, 0, 0], scale: 1.08, muzzle: [0.00, 0.05, 1.16] },
-  triple:        { pos: [0.00, -0.18, 0.56], rot: [0, 0, 0], scale: 1.12, muzzle: [0.00, 0.00, 1.05] },
-  turbo:         { pos: [0.00, -0.73, 0.01], rot: [0, 0, 0], scale: 0.78, xzRatio: 0.86 / 0.78 },
-  stealth:       { pos: [0.00, -0.16, -0.07], rot: [0, 0, 0], scale: 0.34 }
-};
-const GLB_MOD_TRANSFORMS = {
-  speedsterHead: { pos: [...GLB_MOD_DEFAULTS.speedsterHead.pos], rot: [...GLB_MOD_DEFAULTS.speedsterHead.rot], scale: GLB_MOD_DEFAULTS.speedsterHead.scale },
-  pulse_rifle:   { pos: [...GLB_MOD_DEFAULTS.pulse_rifle.pos],   rot: [...GLB_MOD_DEFAULTS.pulse_rifle.rot],   scale: GLB_MOD_DEFAULTS.pulse_rifle.scale, muzzle: [...GLB_MOD_DEFAULTS.pulse_rifle.muzzle] },
-  triple:        { pos: [...GLB_MOD_DEFAULTS.triple.pos],        rot: [...GLB_MOD_DEFAULTS.triple.rot],        scale: GLB_MOD_DEFAULTS.triple.scale,      muzzle: [...GLB_MOD_DEFAULTS.triple.muzzle] },
-  turbo:         { pos: [...GLB_MOD_DEFAULTS.turbo.pos],         rot: [...GLB_MOD_DEFAULTS.turbo.rot],         scale: GLB_MOD_DEFAULTS.turbo.scale,       xzRatio: GLB_MOD_DEFAULTS.turbo.xzRatio },
-  stealth:       { pos: [...GLB_MOD_DEFAULTS.stealth.pos],       rot: [...GLB_MOD_DEFAULTS.stealth.rot],       scale: GLB_MOD_DEFAULTS.stealth.scale }
-};
-let calibraForceMuzzle = false;
-
 function createStudioEnvMap(renderer) {
   if (!renderer || typeof THREE === 'undefined' || !THREE.PMREMGenerator) return null;
   try {
@@ -991,7 +974,6 @@ function init3DResources() {
   applyQuality3DSetting();
   setupPreviewInteractions();
   preloadRegisteredModels();
-  if (typeof initCalibraPanel === 'function') initCalibraPanel();
 }
 
 const HERO_GEO_CACHE = new Map();
@@ -1362,8 +1344,7 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
     muzzleTimerL: 0, muzzleTimerR: 0,
     hasLegs: !!(loadout && loadout.legs && loadout.legs !== 'none'),
     heroKey, sockets,
-    bodyMeshes: [],
-    calRefs: { speedsterHead: [], pulse_rifle: [], triple: [], turbo: [], stealth: [] }
+    bodyMeshes: []
   };
 
   upperBody.add(anim.headGroup);
@@ -1662,17 +1643,9 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
         anim.tailSegments.push(tailGroup);
       }
 
-      // Testa 3D Speedster (calibrabile live via ?calibra=1)
+      // Testa 3D Speedster (speedster_testa.glb)
       anim.headGroup.position.set(0, 1.80, -0.01);
-      const shCfg = GLB_MOD_TRANSFORMS.speedsterHead;
-      const shMesh = addGlbPart(anim.headGroup, spdGlb.head, {
-        pos: [...shCfg.pos],
-        rot: [...shCfg.rot],
-        scale: shCfg.scale
-      });
-      if (shMesh && anim.calRefs && anim.calRefs.speedsterHead) {
-        anim.calRefs.speedsterHead.push({ mesh: shMesh, flash: null, hScale: 1 });
-      }
+      addGlbPart(anim.headGroup, spdGlb.head, { pos: [0, -0.08, 0.06], scale: 1.25 });
 
       // Spalle e Braccia superiori (speedster_braccio.glb a sinistra e specchiato a destra)
       anim.shoulderL.position.set(-0.48, 1.60, -0.01);
@@ -1965,7 +1938,7 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
   });
 
   const nameplateAnchor = new THREE.Object3D();
-  const anchorY = heroKey === 'base' ? (anim.isGlbHero ? 1.54 : 1.48) : (heroKey === 'speedster' ? (anim.isGlbHero ? 1.54 : 1.32) : 1.00);
+  const anchorY = heroKey === 'base' ? (anim.isGlbHero ? 1.54 : 1.48) : (heroKey === 'speedster' ? (anim.isGlbHero ? 1.46 : 1.32) : 1.00);
   nameplateAnchor.position.set(0, anchorY, 0);
   anim.headGroup.add(nameplateAnchor);
   anim.nameplateAnchor = nameplateAnchor;
@@ -1992,39 +1965,36 @@ function attachArmMod3D(socket, modId, side, anim) {
     let muzzlePos = [0, 0.12 * hScale, 0.85 * hScale];
     let flashScale = 0.92;
     let flashTex = PROC_TEX.glowOrange;
-    let meshObj = null;
 
     if (modId === 'blaster') {
       // P-STL (assets/mod_pstl.glb)
-      meshObj = addGlbPart(g, armGlbUrl, { pos: [0, -0.15 * hScale, 0.50 * hScale], scale: 0.97 * hScale });
+      addGlbPart(g, armGlbUrl, { pos: [0, -0.15 * hScale, 0.50 * hScale], scale: 0.97 * hScale });
       muzzlePos = [0, 0.24 * hScale, 1.11 * hScale];
       flashScale = 0.88;
     } else if (modId === 'minigun') {
       // H-MG (assets/mod_hmg.glb)
-      meshObj = addGlbPart(g, armGlbUrl, { pos: [0, -0.39 * hScale, 0.54 * hScale], scale: 1.13 * hScale });
+      addGlbPart(g, armGlbUrl, { pos: [0, -0.39 * hScale, 0.54 * hScale], scale: 1.13 * hScale });
       muzzlePos = [0, 0.05 * hScale, 1.28 * hScale];
       flashScale = 1.05;
-    } else if (modId === 'pulse_rifle' || modId === 'triple') {
-      // Fucile a Impulsi (assets/mod_double_pulse.glb) & Triplo Raggio (assets/mod_trishot_spread.glb)
-      const cfg = GLB_MOD_TRANSFORMS[modId];
-      meshObj = addGlbPart(g, armGlbUrl, {
-        pos: [cfg.pos[0] * hScale, cfg.pos[1] * hScale, cfg.pos[2] * hScale],
-        rot: [cfg.rot[0], cfg.rot[1], cfg.rot[2]],
-        scale: cfg.scale * hScale
-      });
-      muzzlePos = [cfg.muzzle[0] * hScale, cfg.muzzle[1] * hScale, cfg.muzzle[2] * hScale];
-      flashScale = modId === 'triple' ? 1.05 : 0.95;
+    } else if (modId === 'pulse_rifle') {
+      // Fucile a Impulsi (assets/mod_double_pulse.glb)
+      addGlbPart(g, armGlbUrl, { pos: [0, -0.50 * hScale, 0.66 * hScale], scale: 1.08 * hScale });
+      muzzlePos = [0, 0.05 * hScale, 1.23 * hScale];
+      flashScale = 0.95;
+      flashTex = PROC_TEX.glowCyan || PROC_TEX.glowOrange;
+    } else if (modId === 'triple') {
+      // Triplo Raggio (assets/mod_trishot_spread.glb)
+      addGlbPart(g, armGlbUrl, { pos: [0, -0.19 * hScale, 0.70 * hScale], scale: 1.12 * hScale });
+      muzzlePos = [0, 0, 1.15 * hScale];
+      flashScale = 1.05;
       flashTex = PROC_TEX.glowCyan || PROC_TEX.glowOrange;
     } else {
-      meshObj = addGlbPart(g, armGlbUrl, { pos: [0, -0.22 * hScale, 0.36 * hScale], scale: 0.90 * hScale });
+      addGlbPart(g, armGlbUrl, { pos: [0, -0.22 * hScale, 0.36 * hScale], scale: 0.90 * hScale });
     }
 
     const flash = addGlowSprite(g, flashTex, flashScale, muzzlePos);
     flash.visible = false;
     if (side < 0) anim.muzzleL = flash; else anim.muzzleR = flash;
-    if (meshObj && anim.calRefs && anim.calRefs[modId]) {
-      anim.calRefs[modId].push({ mesh: meshObj, flash, hScale });
-    }
     return;
   }
 
@@ -2117,17 +2087,8 @@ function attachLegMod3D(socket, modId, side, anim) {
       // WARBOOTS (assets/mod_warboots.glb) — altezza Y fissa a 0.90 per appoggiare preciso al suolo su tutti gli Herobot
       addGlbPart(g, legGlbUrl, { pos: [0, -0.73, 0.01], scale: [0.90 * xzScale, 0.90, 0.90 * xzScale] });
     } else if (modId === 'turbo') {
-      // TURBOOTS (assets/mod_turboots.glb) — altezza Y calibrata a 0.78 per appoggiare preciso sulle ruote al suolo
-      const cfg = GLB_MOD_TRANSFORMS.turbo;
-      const sxz = cfg.scale * (cfg.xzRatio || 1) * xzScale;
-      const meshObj = addGlbPart(g, legGlbUrl, {
-        pos: [cfg.pos[0], cfg.pos[1], cfg.pos[2]],
-        rot: [cfg.rot[0], cfg.rot[1], cfg.rot[2]],
-        scale: [sxz, cfg.scale, sxz]
-      });
-      if (meshObj && anim.calRefs && anim.calRefs.turbo) {
-        anim.calRefs.turbo.push({ mesh: meshObj, flash: null, hScale: 1, xzScale, isLeg: true });
-      }
+      // TURBOOTS (assets/mod_turboots.glb) — altezza Y fissa a 0.78 per appoggiare preciso sulle ruote al suolo
+      addGlbPart(g, legGlbUrl, { pos: [0, -0.73, 0.01], scale: [0.86 * xzScale, 0.78, 0.86 * xzScale] });
     } else {
       addGlbPart(g, legGlbUrl, { pos: [0, -0.73, 0.01], scale: [0.90 * xzScale, 0.90, 0.90 * xzScale] });
     }
@@ -2175,16 +2136,11 @@ function attachCoreMod3D(frontSock, backSock, modId, anim) {
       });
     } else if (modId === 'stealth') {
       // Manto Stealth (assets/mod_stealth_cloak.glb)
-      const cfg = GLB_MOD_TRANSFORMS.stealth;
-      const meshObj = addGlbPart(frontSock, coreGlbUrl, {
-        pos: [cfg.pos[0] * cScale, cfg.pos[1] * cScale, cfg.pos[2] * cScale],
-        rot: [cfg.rot[0], cfg.rot[1], cfg.rot[2]],
-        scale: cfg.scale * cScale,
+      addGlbPart(frontSock, coreGlbUrl, {
+        pos: [0, -0.16 * cScale, -0.09 * cScale],
+        scale: 0.34 * cScale,
         isBodyPart: true
       });
-      if (meshObj && anim.calRefs && anim.calRefs.stealth) {
-        anim.calRefs.stealth.push({ mesh: meshObj, flash: null, hScale: cScale });
-      }
     } else {
       addGlbPart(frontSock, coreGlbUrl, {
         pos: [0, -0.16 * cScale, -0.07 * cScale],
@@ -2323,8 +2279,8 @@ function animateHerobot3D(anim, t, dt, opts = {}) {
   const twist = (anim.recoilL - anim.recoilR) * 0.13;
   anim.upperBody.rotation.y = (opts.baseUpperYaw !== undefined ? opts.baseUpperYaw : previewTwist) + twist;
 
-  if (anim.muzzleL) { anim.muzzleTimerL = Math.max(0, anim.muzzleTimerL - dt); anim.muzzleL.visible = anim.muzzleTimerL > 0 || (isPreview && calibraForceMuzzle); }
-  if (anim.muzzleR) { anim.muzzleTimerR = Math.max(0, anim.muzzleTimerR - dt); anim.muzzleR.visible = anim.muzzleTimerR > 0 || (isPreview && calibraForceMuzzle); }
+  if (anim.muzzleL) { anim.muzzleTimerL = Math.max(0, anim.muzzleTimerL - dt); anim.muzzleL.visible = anim.muzzleTimerL > 0; }
+  if (anim.muzzleR) { anim.muzzleTimerR = Math.max(0, anim.muzzleTimerR - dt); anim.muzzleR.visible = anim.muzzleTimerR > 0; }
 
   anim.tailSegments.forEach((seg, idx) => {
     const baseY = seg.userData.baseYaw || 0;
@@ -3336,213 +3292,4 @@ function updateArmAimPreview3D(slotKey, opts) {
   slot.impactFillMat.opacity = 0.25 * alphaMult;
   slot.impactRingMat.color.copy(rimHex);
   slot.impactRingMat.opacity = 0.92 * alphaMult;
-}
-
-
-// =========================================================================
-// PANNELLO DI CALIBRAZIONE LIVE 3D (attivo SOLO con ?calibra=1 nell'URL)
-// =========================================================================
-function isCalibraModeEnabled() {
-  try {
-    const p = new URLSearchParams(window.location.search);
-    return p.get('calibra') === '1' || p.get('calibra') === 'true';
-  } catch (_) {
-    return false;
-  }
-}
-
-function applyLiveCalibraToPreview(modKey) {
-  if (!previewHeroAnim || !previewHeroAnim.calRefs || !previewHeroAnim.calRefs[modKey]) return;
-  const cfg = GLB_MOD_TRANSFORMS[modKey];
-  if (!cfg) return;
-  previewHeroAnim.calRefs[modKey].forEach(ref => {
-    const s = ref.hScale || 1;
-    if (ref.mesh) {
-      if (ref.isLeg) {
-        const sxz = cfg.scale * (cfg.xzRatio || 1) * (ref.xzScale || 1);
-        ref.mesh.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
-        ref.mesh.rotation.set(cfg.rot[0], cfg.rot[1], cfg.rot[2]);
-        ref.mesh.scale.set(sxz, cfg.scale, sxz);
-      } else {
-        ref.mesh.position.set(cfg.pos[0] * s, cfg.pos[1] * s, cfg.pos[2] * s);
-        ref.mesh.rotation.set(cfg.rot[0], cfg.rot[1], cfg.rot[2]);
-        ref.mesh.scale.setScalar(cfg.scale * s);
-      }
-    }
-    if (ref.flash && cfg.muzzle) {
-      ref.flash.position.set(cfg.muzzle[0] * s, cfg.muzzle[1] * s, cfg.muzzle[2] * s);
-    }
-  });
-}
-
-function initCalibraPanel() {
-  if (!isCalibraModeEnabled() || document.getElementById('calibraPanel')) return;
-
-  const DEG = 180 / Math.PI;
-  const RAD = Math.PI / 180;
-  let activeKey = 'speedsterHead';
-  let minimized = false;
-
-  const panel = document.createElement('div');
-  panel.id = 'calibraPanel';
-  panel.style.cssText = [
-    'position:fixed', 'bottom:10px', 'left:10px', 'z-index:9999',
-    'width:286px', 'max-width:calc(100vw - 20px)', 'max-height:78dvh',
-    'overflow-y:auto', 'background:rgba(12,18,36,0.94)', 'color:#f8fafc',
-    'border:2px solid #2dd4bf', 'border-radius:14px', 'padding:10px',
-    'font-family:Nunito,sans-serif', 'font-size:11px',
-    'box-shadow:0 8px 24px rgba(0,0,0,0.65)', 'backdrop-filter:blur(6px)'
-  ].join(';');
-
-  const LABELS = {
-    speedsterHead: '⚡ Testa Speedster',
-    stealth:       '👻 Manto Stealth',
-    pulse_rifle:   '🔫 Fucile Impulsi',
-    triple:        '🔱 Triplo Raggio',
-    turbo:         '🚀 TURBOOTS'
-  };
-
-  function makeSliderRow(id, label, min, max, step, val, unit = '') {
-    return `
-      <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;">
-        <span style="width:66px;font-weight:800;color:#cbd5e1;flex-shrink:0;">${label}</span>
-        <input id="cal-${id}" type="range" min="${min}" max="${max}" step="${step}" value="${val}" style="flex:1;accent-color:#2dd4bf;cursor:pointer;" />
-        <span id="calv-${id}" style="width:44px;text-align:right;font-weight:900;color:#fde047;font-variant-numeric:tabular-nums;">${Number(val).toFixed(step >= 1 ? 0 : 2)}${unit}</span>
-      </div>`;
-  }
-
-  function exportJsonText() {
-    const clean = {};
-    Object.keys(LABELS).forEach(k => {
-      const c = GLB_MOD_TRANSFORMS[k];
-      clean[k] = {
-        pos: c.pos.map(v => Number(v.toFixed(3))),
-        rotDeg: c.rot.map(v => Math.round(v * DEG)),
-        scale: Number(c.scale.toFixed(3))
-      };
-      if (c.muzzle) clean[k].muzzle = c.muzzle.map(v => Number(v.toFixed(3)));
-    });
-    return JSON.stringify(clean);
-  }
-
-  function renderPanel() {
-    const cfg = GLB_MOD_TRANSFORMS[activeKey];
-    const hasMuzzle = !!cfg.muzzle;
-
-    if (minimized) {
-      panel.style.width = 'auto';
-      panel.innerHTML = `
-        <div style="display:flex;align-items:center;gap:8px;">
-          <strong style="color:#2dd4bf;">🎯 CALIBRA 3D</strong>
-          <button id="cal-toggle" style="background:#0d9488;color:#fff;border:0;border-radius:8px;padding:3px 8px;font-weight:900;cursor:pointer;">Apri</button>
-        </div>`;
-      panel.querySelector('#cal-toggle').onclick = () => { minimized = false; renderPanel(); };
-      return;
-    }
-
-    panel.style.width = '286px';
-    const tabsHtml = Object.entries(LABELS).map(([k, txt]) => {
-      const on = k === activeKey;
-      return `<button data-cal-tab="${k}" style="padding:5px 4px;border-radius:8px;border:1px solid ${on ? '#fde047' : '#334155'};background:${on ? '#0f766e' : '#1e293b'};color:#fff;font-weight:900;font-size:10px;cursor:pointer;">${txt}</button>`;
-    }).join('');
-
-    panel.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;">
-        <strong style="color:#2dd4bf;font-size:12px;">🎯 CALIBRA 3D (Speedster & MOD)</strong>
-        <button id="cal-toggle" style="background:#334155;color:#fff;border:0;border-radius:7px;padding:2px 8px;font-weight:900;cursor:pointer;">—</button>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:8px;">${tabsHtml}</div>
-      <div style="font-size:10px;color:#94a3b8;margin-bottom:6px;">Seleziona <b>Speedster</b> nel Garage, equipaggia la MOD e rifinisci al volo se serve.</div>
-      ${makeSliderRow('px', 'Pos X', -0.60, 0.60, 0.01, cfg.pos[0])}
-      ${makeSliderRow('py', 'Pos Y', -1.00, 0.60, 0.01, cfg.pos[1])}
-      ${makeSliderRow('pz', 'Pos Z', -0.40, 0.90, 0.01, cfg.pos[2])}
-      ${makeSliderRow('sc', 'Scala', 0.10, 2.00, 0.01, cfg.scale)}
-      ${makeSliderRow('rx', 'Rot X', -180, 180, 1, Math.round(cfg.rot[0] * DEG), '°')}
-      ${makeSliderRow('ry', 'Rot Y', -180, 180, 1, Math.round(cfg.rot[1] * DEG), '°')}
-      ${makeSliderRow('rz', 'Rot Z', -180, 180, 1, Math.round(cfg.rot[2] * DEG), '°')}
-      ${hasMuzzle ? `
-        <div style="border-top:1px solid #334155;margin:6px 0;padding-top:6px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
-            <span style="font-weight:900;color:#2dd4bf;">⚡ Bocca di fuoco (Muzzle)</span>
-            <button id="cal-muzzle-btn" style="background:${calibraForceMuzzle ? '#0d9488' : '#334155'};color:#fff;border:0;border-radius:7px;padding:2px 7px;font-weight:900;font-size:10px;cursor:pointer;">${calibraForceMuzzle ? 'Lampo ON' : 'Mostra lampo'}</button>
-          </div>
-          ${makeSliderRow('my', 'Muzzle Y', -0.50, 0.80, 0.01, cfg.muzzle[1])}
-          ${makeSliderRow('mz', 'Muzzle Z', 0.20, 1.80, 0.01, cfg.muzzle[2])}
-        </div>
-      ` : ''}
-      <div style="display:flex;gap:5px;margin-top:8px;">
-        <button id="cal-copy" style="flex:1;background:#10b981;color:#052e16;border:0;border-radius:8px;padding:6px 8px;font-weight:900;cursor:pointer;">📋 Copia valori</button>
-        <button id="cal-reset" style="background:#ef4444;color:#fff;border:0;border-radius:8px;padding:6px 8px;font-weight:900;cursor:pointer;">↺ Reset</button>
-      </div>
-      <textarea id="cal-out" readonly rows="2" style="width:100%;margin-top:6px;background:#0f172a;color:#7dd3fc;border:1px solid #334155;border-radius:7px;padding:4px 6px;font-size:9px;font-family:monospace;resize:none;">${exportJsonText()}</textarea>
-    `;
-
-    panel.querySelector('#cal-toggle').onclick = () => { minimized = true; renderPanel(); };
-    panel.querySelectorAll('[data-cal-tab]').forEach(btn => {
-      btn.onclick = () => {
-        activeKey = btn.getAttribute('data-cal-tab');
-        renderPanel();
-      };
-    });
-
-    const bind = (id, unit, setter) => {
-      const inp = panel.querySelector(`#cal-${id}`);
-      const out = panel.querySelector(`#calv-${id}`);
-      if (!inp) return;
-      inp.oninput = () => {
-        const v = parseFloat(inp.value);
-        setter(v);
-        if (out) out.textContent = v.toFixed(parseFloat(inp.step) >= 1 ? 0 : 2) + unit;
-        applyLiveCalibraToPreview(activeKey);
-        const ta = panel.querySelector('#cal-out');
-        if (ta) ta.value = exportJsonText();
-      };
-    };
-
-    bind('px', '', v => { cfg.pos[0] = v; });
-    bind('py', '', v => { cfg.pos[1] = v; });
-    bind('pz', '', v => { cfg.pos[2] = v; });
-    bind('sc', '', v => { cfg.scale = v; });
-    bind('rx', '°', v => { cfg.rot[0] = v * RAD; });
-    bind('ry', '°', v => { cfg.rot[1] = v * RAD; });
-    bind('rz', '°', v => { cfg.rot[2] = v * RAD; });
-    if (hasMuzzle) {
-      bind('my', '', v => { cfg.muzzle[1] = v; });
-      bind('mz', '', v => { cfg.muzzle[2] = v; });
-      const mb = panel.querySelector('#cal-muzzle-btn');
-      if (mb) mb.onclick = () => {
-        calibraForceMuzzle = !calibraForceMuzzle;
-        renderPanel();
-      };
-    }
-
-    panel.querySelector('#cal-reset').onclick = () => {
-      const d = GLB_MOD_DEFAULTS[activeKey];
-      cfg.pos = [...d.pos];
-      cfg.rot = [...d.rot];
-      cfg.scale = d.scale;
-      if (d.muzzle) cfg.muzzle = [...d.muzzle];
-      applyLiveCalibraToPreview(activeKey);
-      renderPanel();
-    };
-
-    panel.querySelector('#cal-copy').onclick = () => {
-      const txt = exportJsonText();
-      const ta = panel.querySelector('#cal-out');
-      if (ta) { ta.value = txt; ta.select(); }
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).then(() => {
-          if (typeof showToast === 'function') showToast('📋 Valori copiati! Incollali in chat.');
-        }).catch(() => {
-          if (typeof showToast === 'function') showToast('📋 Seleziona e copia il testo nel riquadro blu.');
-        });
-      } else {
-        try { document.execCommand('copy'); } catch (_) {}
-        if (typeof showToast === 'function') showToast('📋 Valori copiati! Incollali in chat.');
-      }
-    };
-  }
-
-  document.body.appendChild(panel);
-  renderPanel();
 }
