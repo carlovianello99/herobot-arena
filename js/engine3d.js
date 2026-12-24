@@ -23,6 +23,14 @@ let arenaAimPreviewGroup = null;
 const arenaAimSlots = { leftArm: null, rightArm: null };
 let arenaCtf3d = null;
 let arenaDynamicGroup = null;
+let arenaKeyLight = null;
+let arenaWall3dTiles = [];
+const arenaStadiumPulse = { timer: 0, maxTimer: 0.9, color: null };
+let _stadiumBaseBeamCol = null;
+let _stadiumWhiteCol = null;
+const PROJ_MAT_CACHE = new Map();
+const PROJ_GLOW_MAT_CACHE = new Map();
+const TRAIL_MAT_CACHE = new Map();
 
 const PROC_TEX = {};
 const PROC_BUMP = {};
@@ -213,6 +221,11 @@ function init3DResources() {
 
   sharedRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   sharedRenderer.outputEncoding = THREE.sRGBEncoding;
+  sharedRenderer.shadowMap.enabled = true;
+  sharedRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  arenaStadiumPulse.color = new THREE.Color(0x38e8ff);
+  _stadiumBaseBeamCol = new THREE.Color(0x7dd3fc);
+  _stadiumWhiteCol = new THREE.Color(0xffffff);
   sharedRenderer.domElement.style.width = '100%';
   sharedRenderer.domElement.style.height = '100%';
   sharedRenderer.domElement.style.display = 'block';
@@ -234,13 +247,24 @@ function init3DResources() {
   window.HIT_FLASH_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
   SHARED_GEO = {
-    projSphere: new THREE.SphereGeometry(1, 8, 8),
+    projSphere: new THREE.SphereGeometry(1, 10, 10),
+    projDart: new THREE.ConeGeometry(0.42, 2.2, 8),
+    projBolt: new THREE.BoxGeometry(0.46, 0.32, 1.9),
+    projCrescent: new THREE.TorusGeometry(0.85, 0.24, 6, 12, Math.PI * 0.85),
+    projRing: new THREE.TorusGeometry(1.18, 0.14, 6, 16),
     partBox: new THREE.BoxGeometry(0.24, 0.24, 0.24),
+    sparkStreak: new THREE.BoxGeometry(0.11, 0.11, 0.72),
+    smokeSphere: new THREE.IcosahedronGeometry(0.55, 1),
     shardBox: new THREE.BoxGeometry(0.38, 0.26, 0.14),
     shadowDisc: new THREE.CircleGeometry(1, 14),
-    ringUnit: new THREE.RingGeometry(0.84, 1.0, 28),
+    ringUnit: new THREE.RingGeometry(0.82, 1.0, 28),
+    fillDiscUnit: new THREE.CircleGeometry(1, 28),
+    scorchPlane: new THREE.PlaneGeometry(2, 2),
     laserCyl: new THREE.CylinderGeometry(1, 1, 1, 8)
   };
+  SHARED_GEO.projDart.rotateX(Math.PI / 2);
+  SHARED_GEO.projCrescent.rotateX(Math.PI / 2);
+  SHARED_GEO.projCrescent.rotateZ(-Math.PI * 0.425);
 
   // Procedural Color + Baked-AO + Bump Maps (256x256, cached once)
   PROC_TEX.metalPanel = makeCanvasTex((ctx, w, h) => {
@@ -541,6 +565,51 @@ function init3DResources() {
   PROC_TEX.glowGreen  = makeRadial('rgba(220,255,200,1)', 'rgba(132,204,22,0.45)', 'rgba(132,204,22,0)');
   PROC_TEX.glowOrange = makeRadial('rgba(255,250,200,1)', 'rgba(249,115,22,0.55)', 'rgba(249,115,22,0)');
   PROC_TEX.blobShadow = makeRadial('rgba(6,10,20,0.62)',  'rgba(6,10,20,0.28)',   'rgba(6,10,20,0)');
+  PROC_TEX.glowPurple = makeRadial('rgba(245,220,255,1)', 'rgba(168,85,247,0.55)', 'rgba(168,85,247,0)');
+  PROC_TEX.glowRed    = makeRadial('rgba(255,235,215,1)', 'rgba(239,68,68,0.55)',  'rgba(239,68,68,0)');
+
+  PROC_TEX.muzzleStar = makeCanvasTex((ctx, w, h) => {
+    const cx = w / 2, cy = h / 2;
+    ctx.clearRect(0, 0, w, h);
+    const spikes = 7;
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const r = i % 2 === 0 ? w * 0.46 : w * 0.18;
+      const a = (i * Math.PI) / spikes - Math.PI / 2;
+      const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, w * 0.46);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.45, '#fef08a');
+    g.addColorStop(0.85, '#fb923c');
+    g.addColorStop(1, 'rgba(249,115,22,0)');
+    ctx.fillStyle = g;
+    ctx.fill();
+  }, 1, 1, 128, 128);
+
+  PROC_TEX.crateShadow = makeCanvasTex((ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    const g = ctx.createRadialGradient(w / 2, h / 2, w * 0.16, w / 2, h / 2, w * 0.5);
+    g.addColorStop(0, 'rgba(6, 12, 24, 0.55)');
+    g.addColorStop(0.68, 'rgba(6, 12, 24, 0.30)');
+    g.addColorStop(1, 'rgba(6, 12, 24, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }, 1, 1, 128, 128);
+
+  PROC_TEX.scorchMark = makeCanvasTex((ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    const cx = w / 2, cy = h / 2;
+    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, w * 0.48);
+    g.addColorStop(0, 'rgba(8, 11, 18, 0.72)');
+    g.addColorStop(0.5, 'rgba(15, 23, 42, 0.42)');
+    g.addColorStop(0.82, 'rgba(30, 41, 59, 0.14)');
+    g.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, w * 0.48, 0, Math.PI * 2); ctx.fill();
+  }, 1, 1, 128, 128);
 
   // Texture procedurali Stadio 3D (stile Lobby: bordo blu/arancio/giallo, spalti con pubblico, LED, stendardi, fari e cielo)
   PROC_TEX.stadiumWall = makeCanvasTex((ctx, w, h) => {
@@ -1934,6 +2003,7 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
   bodyGroup.traverse(o => {
     if (o.isMesh && !o.userData.isOutline && o.userData.isBodyPart) {
       anim.bodyMeshes.push(o);
+      if (teamColorHex !== null) o.castShadow = true;
     }
   });
 
@@ -1964,7 +2034,7 @@ function attachArmMod3D(socket, modId, side, anim) {
     const hScale = anim.heroKey === 'tank' ? 1.15 : (anim.heroKey === 'speedster' ? 0.90 : 1.0);
     let muzzlePos = [0, 0.12 * hScale, 0.85 * hScale];
     let flashScale = 0.92;
-    let flashTex = PROC_TEX.glowOrange;
+    let flashTex = PROC_TEX.muzzleStar || PROC_TEX.glowOrange;
 
     if (modId === 'blaster') {
       // P-STL (assets/mod_pstl.glb)
@@ -2069,7 +2139,7 @@ function attachArmMod3D(socket, modId, side, anim) {
     muzzleY = -0.84;
   }
 
-  const flash = addGlowSprite(g, PROC_TEX.glowOrange, 0.9, [0, muzzleY, 0]);
+  const flash = addGlowSprite(g, PROC_TEX.muzzleStar || PROC_TEX.glowOrange, 0.98, [0, muzzleY, 0]);
   flash.visible = false;
   if (side < 0) anim.muzzleL = flash; else anim.muzzleR = flash;
 }
@@ -2564,7 +2634,10 @@ function applyQuality3DSetting() {
   const isHd = state.quality3d === 'hd';
   if (sharedRenderer) {
     sharedRenderer.setPixelRatio(isHd ? Math.min(window.devicePixelRatio || 1, 2) : 1);
+    sharedRenderer.shadowMap.enabled = isHd;
+    sharedRenderer.shadowMap.needsUpdate = true;
   }
+  if (arenaKeyLight) arenaKeyLight.castShadow = isHd;
   [previewScene, arenaScene].forEach(sc => {
     if (!sc) return;
     sc.traverse(o => {
@@ -2618,6 +2691,8 @@ function buildArenaStadium3D(scene, arenaW3, arenaH3) {
     color: 0x7dd3fc, transparent: true, opacity: 0.15,
     blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
   });
+  stadiumGroup.userData.beamMat = beamMat;
+  stadiumGroup.userData.ledMats = [];
 
   const makeWallMat  = (repX) => new THREE.MeshBasicMaterial({ map: cloneCanvasTex(PROC_TEX.stadiumWall, repX, 1), side: THREE.DoubleSide });
   const makeCrowdMat = (repX) => new THREE.MeshBasicMaterial({ map: cloneCanvasTex(PROC_TEX.stadiumCrowd, repX, 1), side: THREE.DoubleSide });
@@ -2627,7 +2702,9 @@ function buildArenaStadium3D(scene, arenaW3, arenaH3) {
     tex.wrapT = THREE.ClampToEdgeWrapping;
     stadiumGroup.userData.ledTextures = stadiumGroup.userData.ledTextures || [];
     stadiumGroup.userData.ledTextures.push(tex);
-    return new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+    const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+    stadiumGroup.userData.ledMats.push(mat);
+    return mat;
   };
 
   // Striscia neon ciano lungo i 4 bordi del pavimento giocabile
@@ -2988,36 +3065,115 @@ function initArena3DScene() {
   arenaScene.fog = new THREE.Fog(0x1b74cc, 72, 158);
 
   arenaCamera = new THREE.PerspectiveCamera(50, VIEW_W / VIEW_H, 0.5, 190);
-  arenaScene.add(new THREE.HemisphereLight(0xf0f7ff, 0x2c4260, 0.66));
-  const aKey = new THREE.DirectionalLight(0xfff8ec, 0.84);
-  aKey.position.set(14, 28, 18);
-  arenaScene.add(aKey);
-  const aRim = new THREE.DirectionalLight(0x7dd3fc, 0.44);
-  aRim.position.set(-14, 16, -20);
+
+  // Illuminazione stadio futuristico blu/ardesia ad alto contrasto (stile Brawl Stars)
+  arenaScene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.72));
+
+  arenaKeyLight = new THREE.DirectionalLight(0xfff6e5, 0.96);
+  arenaKeyLight.position.set(16, 32, 18);
+  arenaKeyLight.castShadow = (state.quality3d === 'hd');
+  arenaKeyLight.shadow.mapSize.set(1024, 1024);
+  arenaKeyLight.shadow.camera.left = -22;
+  arenaKeyLight.shadow.camera.right = 22;
+  arenaKeyLight.shadow.camera.top = 35;
+  arenaKeyLight.shadow.camera.bottom = -35;
+  arenaKeyLight.shadow.camera.near = 6;
+  arenaKeyLight.shadow.camera.far = 85;
+  arenaKeyLight.shadow.bias = -0.0008;
+  arenaScene.add(arenaKeyLight);
+
+  const aRim = new THREE.DirectionalLight(0x38e8ff, 0.56);
+  aRim.position.set(-16, 18, -22);
   arenaScene.add(aRim);
 
   const arenaW3 = ARENA_W * WORLD_SCALE;
   const arenaH3 = ARENA_H * WORLD_SCALE;
 
-  // Pavimento stadio (usa assets/pavimento.png se presente, altrimenti texture procedurale HD)
-  arenaFloorMat = new THREE.MeshToonMaterial({ map: PROC_TEX.stadiumFloor, gradientMap: TOON_GRADIENT });
+  // Pavimento stadio leggermente desaturato per far risaltare Herobot e colpi saturi
+  arenaFloorMat = new THREE.MeshToonMaterial({
+    color: 0xe6edf5,
+    map: PROC_TEX.stadiumFloor,
+    gradientMap: TOON_GRADIENT
+  });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(arenaW3, arenaH3), arenaFloorMat);
   floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
   arenaScene.add(floor);
 
+  // --- Decal tattici nitidi sul terreno (centrocampo, corsie, spawn blu/rosso, AO bordi) ---
+  const decalGroup = new THREE.Group();
+  const cyanLineMat = new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.42, depthWrite: false });
+  const softLineMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.18, depthWrite: false });
+
   // Linea di metà campo
-  const midLine = new THREE.Mesh(
-    new THREE.PlaneGeometry(arenaW3, 0.28),
-    new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.45 })
-  );
+  const midLine = new THREE.Mesh(new THREE.PlaneGeometry(arenaW3 - 0.8, 0.24), cyanLineMat);
   midLine.rotation.x = -Math.PI / 2;
-  midLine.position.y = 0.015;
-  arenaScene.add(midLine);
+  midLine.position.y = 0.016;
+  decalGroup.add(midLine);
+
+  // Cerchio di centrocampo doppio
+  const centerOuter = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.5, 40), cyanLineMat);
+  centerOuter.rotation.x = -Math.PI / 2;
+  centerOuter.position.y = 0.017;
+  const centerInner = new THREE.Mesh(
+    new THREE.CircleGeometry(4.2, 40),
+    new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.09, depthWrite: false })
+  );
+  centerInner.rotation.x = -Math.PI / 2;
+  centerInner.position.y = 0.014;
+  decalGroup.add(centerOuter, centerInner);
+
+  // Linee corsie laterali (sx / dx)
+  [-arenaW3 * 0.27, arenaW3 * 0.27].forEach(lx => {
+    const lane = new THREE.Mesh(new THREE.PlaneGeometry(0.14, arenaH3 - 5.0), softLineMat);
+    lane.rotation.x = -Math.PI / 2;
+    lane.position.set(lx, 0.014, 0);
+    decalGroup.add(lane);
+  });
+
+  // Pedane di spawn Blu (Sud) e Rossa (Nord)
+  [
+    { z:  arenaH3 * 0.415, col: 0x38bdf8 },
+    { z: -arenaH3 * 0.415, col: 0xf43f5e }
+  ].forEach(pad => {
+    const padFill = new THREE.Mesh(
+      new THREE.PlaneGeometry(arenaW3 * 0.56, 3.6),
+      new THREE.MeshBasicMaterial({ color: pad.col, transparent: true, opacity: 0.13, depthWrite: false })
+    );
+    padFill.rotation.x = -Math.PI / 2;
+    padFill.position.set(0, 0.015, pad.z);
+    const padBorder = new THREE.Mesh(
+      new THREE.PlaneGeometry(arenaW3 * 0.56, 0.16),
+      new THREE.MeshBasicMaterial({ color: pad.col, transparent: true, opacity: 0.55, depthWrite: false })
+    );
+    padBorder.rotation.x = -Math.PI / 2;
+    padBorder.position.set(0, 0.017, pad.z + (pad.z > 0 ? -1.8 : 1.8));
+    decalGroup.add(padFill, padBorder);
+  });
+
+  // Leggera fascia AO scura lungo i 4 bordi del campo
+  const edgeAoMat = new THREE.MeshBasicMaterial({ color: 0x09111f, transparent: true, opacity: 0.28, depthWrite: false });
+  [
+    [0, -arenaH3 / 2 + 0.55, arenaW3, 1.1],
+    [0,  arenaH3 / 2 - 0.55, arenaW3, 1.1],
+    [-arenaW3 / 2 + 0.55, 0, 1.1, arenaH3],
+    [ arenaW3 / 2 - 0.55, 0, 1.1, arenaH3]
+  ].forEach(([ex, ez, ew, ed]) => {
+    const ao = new THREE.Mesh(new THREE.PlaneGeometry(ew, ed), edgeAoMat);
+    ao.rotation.x = -Math.PI / 2;
+    ao.position.set(ex, 0.012, ez);
+    decalGroup.add(ao);
+  });
+  arenaScene.add(decalGroup);
 
   // Spalti 3D completi in stile Lobby attorno a tutta l'arena
   arenaStadium3d = buildArenaStadium3D(arenaScene, arenaW3, arenaH3);
 
-  // Muri/Casse interne (mappate 1:1 da ARENA_WALLS)
+  // Muri/Casse interne con ombra di contatto AO + ombre HD + vibrazione al colpo
+  arenaWall3dTiles = [];
+  const crateShadowMat = new THREE.MeshBasicMaterial({
+    map: PROC_TEX.crateShadow, transparent: true, depthWrite: false, opacity: 0.85
+  });
   for (const w of ARENA_WALLS) {
     const cols = Math.max(1, Math.round(w.w / 46));
     const rows = Math.max(1, Math.round(w.h / 46));
@@ -3028,15 +3184,32 @@ function initArena3DScene() {
       for (let c = 0; c < cols; c++) {
         const cx = toWorldX(w.x + (c + 0.5) * (w.w / cols));
         const cz = toWorldZ(w.y + (r + 0.5) * (w.h / rows));
-        addToonMesh(arenaScene, new THREE.BoxGeometry(tw * 0.98, h3, td * 0.98), 0xffffff, {
-          pos: [cx, h3 / 2, cz], texName: 'metalCrate', outlineScale: 1.04
+
+        // Ombra di contatto morbida alla base (pianta la cassa a terra)
+        const aoPlane = new THREE.Mesh(new THREE.PlaneGeometry(tw * 1.42, td * 1.42), crateShadowMat);
+        aoPlane.rotation.x = -Math.PI / 2;
+        aoPlane.position.set(cx + 0.12, 0.022, cz + 0.14);
+        arenaScene.add(aoPlane);
+
+        const crate = addToonMesh(arenaScene, new THREE.BoxGeometry(tw * 0.96, h3, td * 0.96), 0xffffff, {
+          pos: [cx, h3 / 2, cz], texName: 'metalCrate', outlineScale: 1.045
+        });
+        crate.castShadow = true;
+        crate.receiveShadow = true;
+
+        arenaWall3dTiles.push({
+          mesh: crate, baseX: cx, baseZ: cz, baseY: h3 / 2,
+          hitTimer: 0, hitDirX: 0, hitDirZ: 0
         });
       }
     }
   }
 
-  // Cespugli Blu 3D (mappati 1:1 da ARENA_BUSHES)
+  // Cespugli Blu 3D con ombra di contatto + oscillazione elastica al passaggio
   arenaBush3dGroups = [];
+  const bushShadowMat = new THREE.MeshBasicMaterial({
+    map: PROC_TEX.blobShadow, transparent: true, depthWrite: false, opacity: 0.52
+  });
   for (const b of ARENA_BUSHES) {
     const cols = Math.max(2, Math.round(b.w / 42));
     const rows = Math.max(2, Math.round(b.h / 42));
@@ -3047,11 +3220,19 @@ function initArena3DScene() {
       for (let c = 0; c < cols; c++) {
         const cx = toWorldX(b.x + (c + 0.5) * (b.w / cols));
         const cz = toWorldZ(b.y + (r + 0.5) * (b.h / rows));
+        const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.1), bushShadowMat);
+        sh.rotation.x = -Math.PI / 2;
+        sh.position.set(cx, 0.02, cz);
+        grp.add(sh);
+
         const tuft = addToonMesh(grp, new THREE.DodecahedronGeometry(0.95, 0), (r + c) % 2 === 0 ? 0x0284c7 : 0x38bdf8, {
           pos: [cx, 0.88, cz], scale: [1.05, 1.18, 1.05], unique: true, outlineScale: 1.06
         });
         mats.push(tuft.material);
-        tufts.push({ mesh: tuft, cx, cz, phase: (r * 3 + c * 5) * 0.7 });
+        tufts.push({
+          mesh: tuft, cx, cz, phase: (r * 3 + c * 5) * 0.7,
+          rustle: 0, rustleDirX: 0, rustleDirZ: 0
+        });
       }
     }
     arenaScene.add(grp);
@@ -3163,7 +3344,7 @@ function tryLoadExternalArenaFloor() {
       tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.magFilter = THREE.LinearFilter;
       tex.needsUpdate = true;
-      arenaFloorMat.color.setHex(0xffffff);
+      arenaFloorMat.color.setHex(0xe4ecf4);
       arenaFloorMat.map = tex;
       arenaFloorMat.needsUpdate = true;
     } catch (err) {
@@ -3292,4 +3473,174 @@ function updateArmAimPreview3D(slotKey, opts) {
   slot.impactFillMat.opacity = 0.25 * alphaMult;
   slot.impactRingMat.color.copy(rimHex);
   slot.impactRingMat.opacity = 0.92 * alphaMult;
+}
+
+
+// --- Materiali cache leggeri per proiettili, glow e scie (zero allocazioni ripetitive) ---
+function getCachedProjMat(colorHex, opacity = 0.92) {
+  const key = `${colorHex}_${opacity}`;
+  if (PROJ_MAT_CACHE.has(key)) return PROJ_MAT_CACHE.get(key);
+  const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: opacity < 1, opacity });
+  PROJ_MAT_CACHE.set(key, mat);
+  return mat;
+}
+
+function getCachedGlowSpriteMat(texKey) {
+  if (PROJ_GLOW_MAT_CACHE.has(texKey)) return PROJ_GLOW_MAT_CACHE.get(texKey);
+  const tex = PROC_TEX[texKey] || PROC_TEX.glowCyan;
+  const mat = new THREE.SpriteMaterial({
+    map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  PROJ_GLOW_MAT_CACHE.set(texKey, mat);
+  return mat;
+}
+
+function addCachedGlowSprite(parent, texKey, scale, pos) {
+  const sp = new THREE.Sprite(getCachedGlowSpriteMat(texKey));
+  sp.scale.set(scale, scale, 1);
+  sp.position.set(pos[0], pos[1], pos[2]);
+  parent.add(sp);
+  return sp;
+}
+
+function getCachedTrailMat(colorHex) {
+  const key = String(colorHex);
+  if (TRAIL_MAT_CACHE.has(key)) return TRAIL_MAT_CACHE.get(key);
+  const mat = new THREE.MeshBasicMaterial({
+    color: colorHex, transparent: true, opacity: 0.52,
+    side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+  });
+  TRAIL_MAT_CACHE.set(key, mat);
+  return mat;
+}
+
+// --- Costruzione Proiettili 3D stile Brawl Stars (doppio strato + silhouette per ogni arma) ---
+function createProjectileVisual3D(weaponId, colorHex, r3d, opts = {}) {
+  const grp = new THREE.Group();
+  const outerMat = getCachedProjMat(colorHex, 0.92);
+  const coreMat  = getBasicMat(0xffffff);
+
+  let glowKey = 'glowCyan';
+  if (weaponId === 'minigun' || weaponId === 'bomber' || opts.homing) glowKey = 'glowOrange';
+  else if (weaponId === 'triple') glowKey = 'glowPurple';
+  else if (weaponId === 'cannon') glowKey = 'glowRed';
+  else if (weaponId === 'pulse_rifle') glowKey = 'glowGreen';
+
+  if (opts.homing) {
+    const body = new THREE.Mesh(SHARED_GEO.projDart, outerMat);
+    body.scale.set(r3d * 1.35, r3d * 1.35, r3d * 1.65);
+    const core = new THREE.Mesh(SHARED_GEO.projDart, coreMat);
+    core.scale.set(r3d * 0.72, r3d * 0.72, r3d * 1.15);
+    grp.add(body, core);
+    addCachedGlowSprite(grp, 'glowOrange', r3d * 4.2, [0, 0, -r3d * 1.4]);
+  } else if (weaponId === 'bomber' || opts.lob) {
+    const shell = new THREE.Mesh(SHARED_GEO.projSphere, getToonMat(0x1e293b, { finish: 'metal' }));
+    shell.scale.setScalar(r3d * 1.05);
+    const rim = new THREE.Mesh(SHARED_GEO.projSphere, getCachedProjMat(colorHex, 0.88));
+    rim.scale.set(r3d * 1.24, r3d * 0.42, r3d * 1.24);
+    const spark = addCachedGlowSprite(grp, PROC_TEX.muzzleStar ? 'muzzleStar' : 'glowOrange', r3d * 3.1, [0, r3d * 1.2, 0]);
+    grp.add(shell, rim);
+    grp.userData.fuseSpark = spark;
+  } else if (weaponId === 'cannon') {
+    const outer = new THREE.Mesh(SHARED_GEO.projSphere, outerMat);
+    outer.scale.setScalar(r3d * 1.15);
+    const core = new THREE.Mesh(SHARED_GEO.projSphere, coreMat);
+    core.scale.setScalar(r3d * 0.62);
+    const ring = new THREE.Mesh(SHARED_GEO.projRing, getBasicMat(0xfef08a));
+    ring.scale.setScalar(r3d * 0.95);
+    grp.add(outer, core, ring);
+    grp.userData.spinRing = ring;
+    addCachedGlowSprite(grp, glowKey, r3d * 4.4, [0, 0, 0]);
+  } else if (weaponId === 'triple') {
+    const arcOuter = new THREE.Mesh(SHARED_GEO.projCrescent, outerMat);
+    arcOuter.scale.setScalar(r3d * 1.35);
+    const arcCore = new THREE.Mesh(SHARED_GEO.projCrescent, coreMat);
+    arcCore.scale.set(r3d * 1.25, r3d * 0.65, r3d * 0.85);
+    grp.add(arcOuter, arcCore);
+    addCachedGlowSprite(grp, glowKey, r3d * 3.8, [0, 0, 0]);
+  } else if (weaponId === 'pulse_rifle') {
+    const outer = new THREE.Mesh(SHARED_GEO.projBolt, outerMat);
+    outer.scale.set(r3d * 1.1, r3d * 1.1, r3d * 1.45);
+    const core = new THREE.Mesh(SHARED_GEO.projBolt, coreMat);
+    core.scale.set(r3d * 0.55, r3d * 0.6, r3d * 1.25);
+    grp.add(outer, core);
+    addCachedGlowSprite(grp, glowKey, r3d * 3.2, [0, 0, 0]);
+  } else if (weaponId === 'minigun') {
+    const outer = new THREE.Mesh(SHARED_GEO.projBolt, outerMat);
+    outer.scale.set(r3d * 0.95, r3d * 0.95, r3d * 1.55);
+    const core = new THREE.Mesh(SHARED_GEO.projBolt, coreMat);
+    core.scale.set(r3d * 0.5, r3d * 0.55, r3d * 1.3);
+    grp.add(outer, core);
+    addCachedGlowSprite(grp, 'glowOrange', r3d * 2.8, [0, 0, 0]);
+  } else {
+    // P-STL (Blaster): dardo energetico affusolato
+    const outer = new THREE.Mesh(SHARED_GEO.projDart, outerMat);
+    outer.scale.set(r3d * 1.3, r3d * 1.3, r3d * 1.35);
+    const core = new THREE.Mesh(SHARED_GEO.projDart, coreMat);
+    core.scale.set(r3d * 0.68, r3d * 0.68, r3d * 1.05);
+    grp.add(outer, core);
+    addCachedGlowSprite(grp, glowKey, r3d * 3.5, [0, 0, 0]);
+  }
+  return grp;
+}
+
+// --- Scia a nastro continua (Ribbon Trail) leggera ---
+function createRibbonTrail3D(colorHex, width = 0.34, segments = 6) {
+  const verts = new Float32Array((segments + 1) * 2 * 3);
+  const indices = [];
+  for (let i = 0; i < segments; i++) {
+    const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+    indices.push(a, b, c, b, d, c);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+  geo.setIndex(indices);
+  const mat = getCachedTrailMat(colorHex);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  return { mesh, geo, mat, width, segments, pts: [] };
+}
+
+function updateRibbonTrail3D(trail, x3, y3, z3) {
+  if (!trail) return;
+  trail.pts.unshift([x3, y3, z3]);
+  const maxPts = trail.segments + 1;
+  if (trail.pts.length > maxPts) trail.pts.length = maxPts;
+  while (trail.pts.length < maxPts) trail.pts.push([x3, y3, z3]);
+
+  const pos = trail.geo.attributes.position.array;
+  for (let i = 0; i < maxPts; i++) {
+    const p = trail.pts[i];
+    const next = trail.pts[Math.min(i + 1, maxPts - 1)];
+    const prev = trail.pts[Math.max(i - 1, 0)];
+    const dx = prev[0] - next[0], dz = prev[2] - next[2];
+    const len = Math.hypot(dx, dz) || 1;
+    const nx = -dz / len, nz = dx / len;
+    const halfW = trail.width * (1 - i / (maxPts - 1)) * 0.5;
+    const idx = i * 6;
+    pos[idx]     = p[0] + nx * halfW; pos[idx + 1] = p[1]; pos[idx + 2] = p[2] + nz * halfW;
+    pos[idx + 3] = p[0] - nx * halfW; pos[idx + 4] = p[1]; pos[idx + 5] = p[2] - nz * halfW;
+  }
+  trail.geo.attributes.position.needsUpdate = true;
+}
+
+// --- Vibrazione casse colpite & Pulse LED stadio ---
+function triggerWallHit3D(px, py, vx, vy) {
+  const wx = toWorldX(px), wz = toWorldZ(py);
+  const sp = Math.hypot(vx, vy) || 1;
+  const dx = vx / sp, dz = vy / sp;
+  for (const tile of arenaWall3dTiles) {
+    const d = Math.hypot(tile.baseX - wx, tile.baseZ - wz);
+    if (d < 2.2) {
+      tile.hitTimer = 0.16;
+      tile.hitDirX = dx;
+      tile.hitDirZ = dz;
+    }
+  }
+}
+
+function triggerStadiumPulse3D(colorHex = 0xfacc15, duration = 0.95) {
+  arenaStadiumPulse.timer = duration;
+  arenaStadiumPulse.maxTimer = duration;
+  if (arenaStadiumPulse.color) arenaStadiumPulse.color.set(colorHex);
 }
