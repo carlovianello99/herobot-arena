@@ -36,24 +36,35 @@ const MODEL_REGISTRY = {
       arm: 'assets/braccio.glb',
       thigh: 'assets/coscia.glb'
     },
-    speedster: null,
+    speedster: {
+      head: 'assets/speedster_testa.glb',
+      torso: 'assets/speedster_torso.glb',
+      arm: 'assets/speedster_braccio.glb',
+      thigh: 'assets/speedster_coscia.glb',
+      tail: null
+    },
     tank: null
   },
   arms: {
     blaster: 'assets/mod_pstl.glb?v=2',
-    pulse_rifle: null,
+    pulse_rifle: 'assets/mod_double_pulse.glb?v=1',
     minigun: 'assets/mod_hmg.glb?v=2',
-    triple: null,
+    triple: 'assets/mod_trishot_spread.glb?v=1',
     cannon: null,
     bomber: null
   },
   legs: {
     dash: 'assets/mod_warboots.glb',
     agile_boots: null,
-    turbo: null,
+    turbo: 'assets/mod_turboots.glb?v=1',
     longdash: null
   },
-  cores: { shield: 'assets/mod_scudo.glb?v=1', repair_core: null, stealth: null, jetwings: null }
+  cores: {
+    shield: 'assets/mod_scudo.glb?v=1',
+    repair_core: null,
+    stealth: 'assets/mod_stealth_cloak.glb?v=1',
+    jetwings: null
+  }
 };
 
 const CHARACTERS = {
@@ -83,7 +94,7 @@ const ITEMS = {
   bomber: { id: 'bomber', name: 'Lancia-Bomba', slot: 'arm', rarity: 'epic', isDefault: false, icon: '💣', color: '#f97316', desc: 'Lancia bombe ad arco che superano i muri ed esplodono ad area.', damage: 115, range: 560, cooldown: 0.95, magSize: 3, reloadTime: 2.0, projSpeed: 340, projRadius: 9, count: 1, spread: 0, lob: true, splash: 68 },
   dash: { id: 'dash', name: 'WARBOOTS', slot: 'legs', rarity: 'common', isDefault: true, icon: '👟', color: '#38bdf8', desc: 'Scatto rapido direzionale per evitare i colpi.', cooldown: 2.2, speedBonus: 1.0, dashSpeed: 430, dashDur: 0.18, invuln: false },
   agile_boots: { id: 'agile_boots', name: 'Stivali Agili', slot: 'legs', rarity: 'common', isDefault: false, icon: '🥾', color: '#4ade80', desc: '+10% velocità base e scatto con ricarica più rapida.', cooldown: 1.6, speedBonus: 1.1, dashSpeed: 460, dashDur: 0.17, invuln: false },
-  turbo: { id: 'turbo', name: 'Gambe Turbo', slot: 'legs', rarity: 'rare', isDefault: false, icon: '🚀', color: '#f97316', desc: '+12% velocità base e attiva uno sprint turbo per 2.2s.', cooldown: 4.5, speedBonus: 1.12, turboDur: 2.2, turboMult: 1.65 },
+  turbo: { id: 'turbo', name: 'TURBOOTS', slot: 'legs', rarity: 'rare', isDefault: false, icon: '🚀', color: '#f97316', desc: '+12% velocità base e attiva uno sprint turbo per 2.2s.', cooldown: 4.5, speedBonus: 1.12, turboDur: 2.2, turboMult: 1.65 },
   longdash: { id: 'longdash', name: 'Dash Lungo', slot: 'legs', rarity: 'epic', isDefault: false, icon: '💨', color: '#c084fc', desc: 'Scatto fulmineo a lunga distanza con breve invulnerabilità.', cooldown: 2.8, speedBonus: 1.06, dashSpeed: 620, dashDur: 0.23, invuln: true },
   shield: { id: 'shield', name: 'Scudo Impulso', slot: 'core', rarity: 'common', isDefault: true, icon: '🛡️', color: '#38bdf8', desc: 'Attiva una barriera che blocca tutti i danni per 2.2s.', type: 'shield', cooldown: 8.0, duration: 2.2 },
   repair_core: { id: 'repair_core', name: 'Nucleo Riparatore', slot: 'core', rarity: 'common', isDefault: false, icon: '💚', color: '#22c55e', desc: 'Ripara istantaneamente 220 HP durante il combattimento.', type: 'heal', cooldown: 9.0, healAmount: 220 },
