@@ -25,6 +25,12 @@ let arenaCtf3d = null;
 let arenaDynamicGroup = null;
 let arenaKeyLight = null;
 let arenaWall3dTiles = [];
+let arenaWallsGroup = null;
+let arenaBushesGroup = null;
+let arenaPropsGlbState = { crate: false, bush: false };
+let glbArenaPropsTimer = null;
+const _propDummy = typeof THREE !== 'undefined' ? new THREE.Object3D() : null;
+const ARENA_GLB_NORM_CACHE = new Map();
 const arenaStadiumPulse = { timer: 0, maxTimer: 0.9, color: null };
 let _stadiumBaseBeamCol = null;
 let _stadiumWhiteCol = null;
@@ -111,6 +117,13 @@ function schedulePreviewGlbRefresh() {
   }, 60);
 }
 
+function scheduleArenaPropsGlbRefresh() {
+  clearTimeout(glbArenaPropsTimer);
+  glbArenaPropsTimer = setTimeout(() => {
+    if (typeof ensureArenaPropsGlb3D === 'function') ensureArenaPropsGlb3D();
+  }, 60);
+}
+
 function preloadRegisteredModels(attempt = 0) {
   if (typeof THREE === 'undefined') return;
   if (typeof THREE.GLTFLoader !== 'function') {
@@ -149,7 +162,12 @@ function preloadRegisteredModels(attempt = 0) {
           }
         });
         GLB_CACHE.set(url, sceneRoot);
-        schedulePreviewGlbRefresh();
+        const arenaReg = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.arena) || null;
+        if (arenaReg && (url === arenaReg.crate || url === arenaReg.bush)) {
+          scheduleArenaPropsGlbRefresh();
+        } else {
+          schedulePreviewGlbRefresh();
+        }
       },
       undefined,
       (err) => {
@@ -3169,75 +3187,13 @@ function initArena3DScene() {
   // Spalti 3D completi in stile Lobby attorno a tutta l'arena
   arenaStadium3d = buildArenaStadium3D(arenaScene, arenaW3, arenaH3);
 
-  // Muri/Casse interne con ombra di contatto AO + ombre HD + vibrazione al colpo
-  arenaWall3dTiles = [];
-  const crateShadowMat = new THREE.MeshBasicMaterial({
-    map: PROC_TEX.crateShadow, transparent: true, depthWrite: false, opacity: 0.85
-  });
-  for (const w of ARENA_WALLS) {
-    const cols = Math.max(1, Math.round(w.w / 46));
-    const rows = Math.max(1, Math.round(w.h / 46));
-    const tw = (w.w / cols) * WORLD_SCALE;
-    const td = (w.h / rows) * WORLD_SCALE;
-    const h3 = 2.05;
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const cx = toWorldX(w.x + (c + 0.5) * (w.w / cols));
-        const cz = toWorldZ(w.y + (r + 0.5) * (w.h / rows));
-
-        // Ombra di contatto morbida alla base (pianta la cassa a terra)
-        const aoPlane = new THREE.Mesh(new THREE.PlaneGeometry(tw * 1.42, td * 1.42), crateShadowMat);
-        aoPlane.rotation.x = -Math.PI / 2;
-        aoPlane.position.set(cx + 0.12, 0.022, cz + 0.14);
-        arenaScene.add(aoPlane);
-
-        const crate = addToonMesh(arenaScene, new THREE.BoxGeometry(tw * 0.96, h3, td * 0.96), 0xffffff, {
-          pos: [cx, h3 / 2, cz], texName: 'metalCrate', outlineScale: 1.045
-        });
-        crate.castShadow = true;
-        crate.receiveShadow = true;
-
-        arenaWall3dTiles.push({
-          mesh: crate, baseX: cx, baseZ: cz, baseY: h3 / 2,
-          hitTimer: 0, hitDirX: 0, hitDirZ: 0
-        });
-      }
-    }
-  }
-
-  // Cespugli Blu 3D con ombra di contatto + oscillazione elastica al passaggio
-  arenaBush3dGroups = [];
-  const bushShadowMat = new THREE.MeshBasicMaterial({
-    map: PROC_TEX.blobShadow, transparent: true, depthWrite: false, opacity: 0.52
-  });
-  for (const b of ARENA_BUSHES) {
-    const cols = Math.max(2, Math.round(b.w / 42));
-    const rows = Math.max(2, Math.round(b.h / 42));
-    const grp = new THREE.Group();
-    const mats = [];
-    const tufts = [];
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const cx = toWorldX(b.x + (c + 0.5) * (b.w / cols));
-        const cz = toWorldZ(b.y + (r + 0.5) * (b.h / rows));
-        const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.1), bushShadowMat);
-        sh.rotation.x = -Math.PI / 2;
-        sh.position.set(cx, 0.02, cz);
-        grp.add(sh);
-
-        const tuft = addToonMesh(grp, new THREE.DodecahedronGeometry(0.95, 0), (r + c) % 2 === 0 ? 0x0284c7 : 0x38bdf8, {
-          pos: [cx, 0.88, cz], scale: [1.05, 1.18, 1.05], unique: true, outlineScale: 1.06
-        });
-        mats.push(tuft.material);
-        tufts.push({
-          mesh: tuft, cx, cz, phase: (r * 3 + c * 5) * 0.7,
-          rustle: 0, rustleDirX: 0, rustleDirZ: 0
-        });
-      }
-    }
-    arenaScene.add(grp);
-    arenaBush3dGroups.push({ bush: b, grp, mats, tufts, alpha: 1.0 });
-  }
+  // Gruppi dedicati per Muri/Casse e Cespugli 3D (aggiornati automaticamente a .glb + InstancedMesh appena caricati)
+  arenaWallsGroup = new THREE.Group();
+  arenaScene.add(arenaWallsGroup);
+  arenaBushesGroup = new THREE.Group();
+  arenaScene.add(arenaBushesGroup);
+  buildArenaWalls3D();
+  buildArenaBushes3D();
 
   // Mirino Lock-On rotante ai piedi del nemico bersagliato
   arenaLockReticle = new THREE.Group();
@@ -3643,4 +3599,340 @@ function triggerStadiumPulse3D(colorHex = 0xfacc15, duration = 0.95) {
   arenaStadiumPulse.timer = duration;
   arenaStadiumPulse.maxTimer = duration;
   if (arenaStadiumPulse.color) arenaStadiumPulse.color.set(colorHex);
+}
+
+
+// --- Estrazione normalizzata (centrata in XZ e poggiata su Y=0) per prop .GLB dell'arena ---
+function getNormalizedArenaGlbAsset(url) {
+  if (!url || !GLB_CACHE.has(url)) return null;
+  if (ARENA_GLB_NORM_CACHE.has(url)) return ARENA_GLB_NORM_CACHE.get(url);
+  const root = GLB_CACHE.get(url);
+  root.updateMatrixWorld(true);
+  let srcMesh = null;
+  root.traverse(o => { if (!srcMesh && o.isMesh && o.geometry) srcMesh = o; });
+  if (!srcMesh) return null;
+
+  const geo = srcMesh.geometry.clone();
+  geo.applyMatrix4(srcMesh.matrixWorld);
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const cx = (bb.min.x + bb.max.x) * 0.5;
+  const cz = (bb.min.z + bb.max.z) * 0.5;
+  const minY = bb.min.y;
+  geo.translate(-cx, -minY, -cz);
+  geo.computeBoundingBox();
+  const nb = geo.boundingBox;
+  const sizeX = Math.max(0.01, nb.max.x - nb.min.x);
+  const sizeY = Math.max(0.01, nb.max.y - nb.min.y);
+  const sizeZ = Math.max(0.01, nb.max.z - nb.min.z);
+
+  const rawMat = Array.isArray(srcMesh.material) ? srcMesh.material[0] : srcMesh.material;
+  const mat = rawMat ? rawMat.clone() : new THREE.MeshStandardMaterial({ color: 0x94a3b8 });
+  if (mat.map) mat.map.encoding = THREE.sRGBEncoding;
+  if (mat.emissiveMap) mat.emissiveMap.encoding = THREE.sRGBEncoding;
+
+  const entry = { geo, mat, sizeX, sizeY, sizeZ };
+  ARENA_GLB_NORM_CACHE.set(url, entry);
+  return entry;
+}
+
+function clearGroupChildren(grp) {
+  if (!grp) return;
+  while (grp.children.length > 0) grp.remove(grp.children[0]);
+}
+
+// --- Muri/Casse 3D dell'arena (InstancedMesh con assets/cassa.glb + fallback procedurale) ---
+function buildArenaWalls3D() {
+  if (!arenaWallsGroup) return;
+  clearGroupChildren(arenaWallsGroup);
+  arenaWall3dTiles = [];
+
+  const crateUrl = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.arena && MODEL_REGISTRY.arena.crate) || null;
+  const glbCrate = getNormalizedArenaGlbAsset(crateUrl);
+  arenaPropsGlbState.crate = !!glbCrate;
+
+  const crateShadowMat = new THREE.MeshBasicMaterial({
+    map: PROC_TEX.crateShadow, transparent: true, depthWrite: false, opacity: 0.82
+  });
+
+  // Pre-calcola tutte le celle cassa
+  const specs = [];
+  const h3 = 2.05;
+  for (let wi = 0; wi < ARENA_WALLS.length; wi++) {
+    const w = ARENA_WALLS[wi];
+    const cols = Math.max(1, Math.round(w.w / 46));
+    const rows = Math.max(1, Math.round(w.h / 46));
+    const tw = (w.w / cols) * WORLD_SCALE;
+    const td = (w.h / rows) * WORLD_SCALE;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cx = toWorldX(w.x + (c + 0.5) * (w.w / cols));
+        const cz = toWorldZ(w.y + (r + 0.5) * (w.h / rows));
+        const seed = (wi * 17 + r * 7 + c * 13);
+        const isSquareish = Math.abs(tw - td) < 0.22;
+        const rotY = isSquareish ? (seed % 4) * (Math.PI * 0.5) : (seed % 2) * Math.PI;
+        specs.push({ cx, cz, tw, td, h3, rotY });
+      }
+    }
+  }
+
+  // Ombre di contatto morbide alla base (piantano ogni cassa a terra)
+  for (const s of specs) {
+    const aoPlane = new THREE.Mesh(new THREE.PlaneGeometry(s.tw * 1.42, s.td * 1.42), crateShadowMat);
+    aoPlane.rotation.x = -Math.PI / 2;
+    aoPlane.position.set(s.cx + 0.12, 0.022, s.cz + 0.14);
+    arenaWallsGroup.add(aoPlane);
+  }
+
+  if (glbCrate && _propDummy) {
+    const mat = glbCrate.mat.clone();
+    if (typeof mat.envMapIntensity === 'number') mat.envMapIntensity = 1.35;
+    mat.needsUpdate = true;
+
+    const instMesh = new THREE.InstancedMesh(glbCrate.geo, mat, specs.length);
+    instMesh.castShadow = true;
+    instMesh.receiveShadow = true;
+    instMesh.frustumCulled = false;
+
+    specs.forEach((s, idx) => {
+      const baseSX = (s.tw * 0.985) / glbCrate.sizeX;
+      const baseSY = s.h3 / glbCrate.sizeY;
+      const baseSZ = (s.td * 0.985) / glbCrate.sizeZ;
+      _propDummy.position.set(s.cx, 0, s.cz);
+      _propDummy.rotation.set(0, s.rotY, 0);
+      _propDummy.scale.set(baseSX, baseSY, baseSZ);
+      _propDummy.updateMatrix();
+      instMesh.setMatrixAt(idx, _propDummy.matrix);
+
+      arenaWall3dTiles.push({
+        instMesh, instIndex: idx,
+        baseX: s.cx, baseY: 0, baseZ: s.cz,
+        baseSX, baseSY, baseSZ, rotY: s.rotY,
+        hitTimer: 0, hitDirX: 0, hitDirZ: 0, dirty: false
+      });
+    });
+    instMesh.instanceMatrix.needsUpdate = true;
+    arenaWallsGroup.add(instMesh);
+  } else {
+    // Fallback procedurale finché cassa.glb non è scaricato
+    for (const s of specs) {
+      const crate = addToonMesh(arenaWallsGroup, new THREE.BoxGeometry(s.tw * 0.96, s.h3, s.td * 0.96), 0xffffff, {
+        pos: [s.cx, s.h3 / 2, s.cz], texName: 'metalCrate', outlineScale: 1.045
+      });
+      crate.castShadow = true;
+      crate.receiveShadow = true;
+      arenaWall3dTiles.push({
+        mesh: crate, baseX: s.cx, baseY: s.h3 / 2, baseZ: s.cz,
+        baseSX: 1, baseSY: 1, baseSZ: 1, rotY: 0,
+        hitTimer: 0, hitDirX: 0, hitDirZ: 0, dirty: false
+      });
+    }
+  }
+}
+
+// --- Cespugli Blu 3D dell'arena (1 InstancedMesh per cespuglio con assets/cespuglio.glb + fallback) ---
+function buildArenaBushes3D() {
+  if (!arenaBushesGroup) return;
+  clearGroupChildren(arenaBushesGroup);
+  arenaBush3dGroups = [];
+
+  const bushUrl = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.arena && MODEL_REGISTRY.arena.bush) || null;
+  const glbBush = getNormalizedArenaGlbAsset(bushUrl);
+  arenaPropsGlbState.bush = !!glbBush;
+
+  const bushShadowMat = new THREE.MeshBasicMaterial({
+    map: PROC_TEX.blobShadow, transparent: true, depthWrite: false, opacity: 0.54
+  });
+
+  ARENA_BUSHES.forEach((b, bi) => {
+    const cols = Math.max(2, Math.round(b.w / 42));
+    const rows = Math.max(2, Math.round(b.h / 42));
+    const tw = (b.w / cols) * WORLD_SCALE;
+    const td = (b.h / rows) * WORLD_SCALE;
+    const grp = new THREE.Group();
+    const mats = [];
+    const tufts = [];
+
+    const cellList = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cx = toWorldX(b.x + (c + 0.5) * (b.w / cols));
+        const cz = toWorldZ(b.y + (r + 0.5) * (b.h / rows));
+        const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 2.15), bushShadowMat);
+        sh.rotation.x = -Math.PI / 2;
+        sh.position.set(cx, 0.02, cz);
+        grp.add(sh);
+        cellList.push({ r, c, cx, cz });
+      }
+    }
+
+    if (glbBush && _propDummy) {
+      const mat = glbBush.mat.clone();
+      if (typeof mat.envMapIntensity === 'number') mat.envMapIntensity = 1.18;
+      if (mat.emissive) {
+        mat.emissive.setHex(0x072642);
+        mat.emissiveIntensity = 0.24;
+      }
+      mat.transparent = false;
+      mat.opacity = 1.0;
+      mat.depthWrite = true;
+      mat.needsUpdate = true;
+      mats.push(mat);
+
+      const instMesh = new THREE.InstancedMesh(glbBush.geo, mat, cellList.length);
+      instMesh.castShadow = false;
+      instMesh.receiveShadow = true;
+      instMesh.frustumCulled = false;
+
+      cellList.forEach((cell, idx) => {
+        const seed = bi * 31 + cell.r * 11 + cell.c * 17;
+        const baseRotY = ((seed * 1.618) % 1) * Math.PI * 2;
+        const varXZ = 0.94 + ((seed * 7) % 13) * 0.012;
+        const varY = 0.92 + ((seed * 5) % 11) * 0.016;
+        const baseSX = (tw * 1.24 * varXZ) / glbBush.sizeX;
+        const baseSY = (1.88 * varY) / glbBush.sizeY;
+        const baseSZ = (td * 1.24 * varXZ) / glbBush.sizeZ;
+
+        _propDummy.position.set(cell.cx, 0, cell.cz);
+        _propDummy.rotation.set(0, baseRotY, 0);
+        _propDummy.scale.set(baseSX, baseSY, baseSZ);
+        _propDummy.updateMatrix();
+        instMesh.setMatrixAt(idx, _propDummy.matrix);
+
+        tufts.push({
+          instMesh, instIndex: idx,
+          cx: cell.cx, cz: cell.cz,
+          phase: (cell.r * 3 + cell.c * 5 + bi) * 0.7,
+          baseRotY, baseSX, baseSY, baseSZ,
+          rustle: 0, rustleDirX: 0, rustleDirZ: 0
+        });
+      });
+      instMesh.instanceMatrix.needsUpdate = true;
+      grp.add(instMesh);
+      arenaBushesGroup.add(grp);
+      arenaBush3dGroups.push({ bush: b, grp, instMesh, mats, tufts, alpha: 1.0 });
+    } else {
+      for (const cell of cellList) {
+        const tuft = addToonMesh(grp, new THREE.DodecahedronGeometry(0.95, 0), (cell.r + cell.c) % 2 === 0 ? 0x0284c7 : 0x38bdf8, {
+          pos: [cell.cx, 0.88, cell.cz], scale: [1.05, 1.18, 1.05], unique: true, outlineScale: 1.06
+        });
+        mats.push(tuft.material);
+        tufts.push({
+          mesh: tuft, cx: cell.cx, cz: cell.cz,
+          phase: (cell.r * 3 + cell.c * 5) * 0.7,
+          baseRotY: 0, baseSX: 1.05, baseSY: 1.18, baseSZ: 1.05,
+          rustle: 0, rustleDirX: 0, rustleDirZ: 0
+        });
+      }
+      arenaBushesGroup.add(grp);
+      arenaBush3dGroups.push({ bush: b, grp, instMesh: null, mats, tufts, alpha: 1.0 });
+    }
+  });
+}
+
+function ensureArenaPropsGlb3D() {
+  const arenaReg = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.arena) || null;
+  if (!arenaReg) return;
+  if (arenaReg.crate && GLB_CACHE.has(arenaReg.crate) && !arenaPropsGlbState.crate) {
+    buildArenaWalls3D();
+  }
+  if (arenaReg.bush && GLB_CACHE.has(arenaReg.bush) && !arenaPropsGlbState.bush) {
+    buildArenaBushes3D();
+  }
+}
+
+// --- Aggiornamento frame-by-frame vibrazione casse (InstancedMesh + fallback) ---
+function updateArenaWallHits3D(dt) {
+  let dirtyInst = null;
+  for (const tile of arenaWall3dTiles) {
+    if (tile.hitTimer > 0) {
+      tile.hitTimer = Math.max(0, tile.hitTimer - dt);
+      const p = tile.hitTimer / 0.16;
+      const wob = Math.sin(p * Math.PI * 3) * 0.14 * p;
+      const px = tile.baseX + tile.hitDirX * wob;
+      const pz = tile.baseZ + tile.hitDirZ * wob;
+      const sx = tile.baseSX * (1 + p * 0.04);
+      const sy = tile.baseSY * (1 - p * 0.05);
+      const sz = tile.baseSZ * (1 + p * 0.04);
+      if (tile.instMesh && _propDummy) {
+        _propDummy.position.set(px, tile.baseY, pz);
+        _propDummy.rotation.set(0, tile.rotY, 0);
+        _propDummy.scale.set(sx, sy, sz);
+        _propDummy.updateMatrix();
+        tile.instMesh.setMatrixAt(tile.instIndex, _propDummy.matrix);
+        dirtyInst = tile.instMesh;
+      } else if (tile.mesh) {
+        tile.mesh.position.set(px, tile.baseY, pz);
+        tile.mesh.scale.set(sx, sy, sz);
+      }
+      tile.dirty = true;
+    } else if (tile.dirty) {
+      if (tile.instMesh && _propDummy) {
+        _propDummy.position.set(tile.baseX, tile.baseY, tile.baseZ);
+        _propDummy.rotation.set(0, tile.rotY, 0);
+        _propDummy.scale.set(tile.baseSX, tile.baseSY, tile.baseSZ);
+        _propDummy.updateMatrix();
+        tile.instMesh.setMatrixAt(tile.instIndex, _propDummy.matrix);
+        dirtyInst = tile.instMesh;
+      } else if (tile.mesh) {
+        tile.mesh.position.set(tile.baseX, tile.baseY, tile.baseZ);
+        tile.mesh.scale.set(tile.baseSX, tile.baseSY, tile.baseSZ);
+      }
+      tile.dirty = false;
+    }
+  }
+  if (dirtyInst) dirtyInst.instanceMatrix.needsUpdate = true;
+}
+
+// --- Aggiornamento frame-by-frame cespugli blu (trasparenza + oscillazione elastica) ---
+function updateArenaBushes3D(dt, t, fighters) {
+  for (const bg of arenaBush3dGroups) {
+    const b = bg.bush;
+    const allyInside = fighters.some(f => f.team === 'blue' && f.hp > 0 && f.flyTimer <= 0 && f.x >= b.x - 10 && f.x <= b.x + b.w + 10 && f.y >= b.y - 10 && f.y <= b.y + b.h + 10);
+    const targetAlpha = allyInside ? 0.34 : 1.0;
+    bg.alpha += (targetAlpha - bg.alpha) * Math.min(1, dt * 10);
+    const isTrans = bg.alpha < 0.98;
+    for (const m of bg.mats) {
+      if (m.transparent !== isTrans) {
+        m.transparent = isTrans;
+        m.depthWrite = !isTrans;
+        m.needsUpdate = true;
+      }
+      m.opacity = bg.alpha;
+    }
+
+    for (const tuft of bg.tufts) {
+      for (const f of fighters) {
+        if (f.hp <= 0 || f.flyTimer > 0) continue;
+        const fx3 = toWorldX(f.x), fz3 = toWorldZ(f.y);
+        const dx = tuft.cx - fx3, dz = tuft.cz - fz3;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < 3.6 && Math.hypot(f.vx, f.vy) > 0.12) {
+          const d = Math.sqrt(d2) || 1;
+          tuft.rustle = Math.min(1, (tuft.rustle || 0) + dt * 6.5);
+          tuft.rustleDirX = dx / d;
+          tuft.rustleDirZ = dz / d;
+        }
+      }
+      tuft.rustle = Math.max(0, (tuft.rustle || 0) - dt * 3.2);
+      const sway = Math.sin(t * 15 + tuft.phase) * 0.16 * tuft.rustle;
+      const rz = Math.sin(t * 2.4 + tuft.phase) * 0.042 + sway + (tuft.rustleDirX || 0) * 0.15 * tuft.rustle;
+      const rx = (tuft.rustleDirZ || 0) * 0.15 * tuft.rustle;
+      const squash = 1 - 0.17 * tuft.rustle;
+      const stretch = 1 + 0.12 * tuft.rustle;
+
+      if (bg.instMesh && _propDummy) {
+        _propDummy.position.set(tuft.cx, 0, tuft.cz);
+        _propDummy.rotation.set(rx, tuft.baseRotY, rz);
+        _propDummy.scale.set(tuft.baseSX * stretch, tuft.baseSY * squash, tuft.baseSZ * stretch);
+        _propDummy.updateMatrix();
+        bg.instMesh.setMatrixAt(tuft.instIndex, _propDummy.matrix);
+      } else if (tuft.mesh) {
+        tuft.mesh.rotation.z = rz;
+        tuft.mesh.rotation.x = rx;
+        tuft.mesh.scale.set(tuft.baseSX * stretch, tuft.baseSY * squash, tuft.baseSZ * stretch);
+      }
+    }
+    if (bg.instMesh) bg.instMesh.instanceMatrix.needsUpdate = true;
+  }
 }

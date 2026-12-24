@@ -64,6 +64,10 @@ const MODEL_REGISTRY = {
     repair_core: null,
     stealth: 'assets/mod_stealth_cloak.glb?v=1',
     jetwings: null
+  },
+  arena: {
+    crate: 'assets/cassa.glb?v=1',
+    bush: 'assets/cespuglio.glb?v=1'
   }
 };
 

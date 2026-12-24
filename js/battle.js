@@ -113,9 +113,13 @@ function startMatch() {
   mount3DRenderer('arena3dHost');
   clearArena3DDynamic();
 
+  if (typeof ensureArenaPropsGlb3D === 'function') ensureArenaPropsGlb3D();
   arenaBush3dGroups.forEach(bg => {
     bg.alpha = 1.0;
-    bg.mats.forEach(m => { m.transparent = false; m.opacity = 1.0; });
+    bg.mats.forEach(m => {
+      if (m.transparent) { m.transparent = false; m.depthWrite = true; m.needsUpdate = true; }
+      m.opacity = 1.0;
+    });
   });
 
   const diff = DIFFICULTIES[selectedDifficulty] || DIFFICULTIES.normal;
@@ -1458,18 +1462,7 @@ function updateBattle(dt) {
       for (const lm of arenaStadium3d.userData.ledMats) lm.color.setHex(0xffffff);
     }
   }
-  for (const tile of arenaWall3dTiles) {
-    if (tile.hitTimer > 0) {
-      tile.hitTimer = Math.max(0, tile.hitTimer - dt);
-      const p = tile.hitTimer / 0.16;
-      const wob = Math.sin(p * Math.PI * 3) * 0.14 * p;
-      tile.mesh.position.set(tile.baseX + tile.hitDirX * wob, tile.baseY, tile.baseZ + tile.hitDirZ * wob);
-      tile.mesh.scale.set(1 + p * 0.04, 1 - p * 0.05, 1 + p * 0.04);
-    } else if (tile.mesh.scale.x !== 1) {
-      tile.mesh.position.set(tile.baseX, tile.baseY, tile.baseZ);
-      tile.mesh.scale.set(1, 1, 1);
-    }
-  }
+  if (typeof updateArenaWallHits3D === 'function') updateArenaWallHits3D(dt);
 
   if (bs.countdown > 0) {
     bs.countdown -= dt;
@@ -1868,36 +1861,8 @@ function updateBattle(dt) {
       }
     }
 
-    // Aggiorna cespugli blu 3D (oscillazione + semitrasparenza se la squadra blu è dentro)
-    for (const bg of arenaBush3dGroups) {
-      const b = bg.bush;
-      const allyInside = bs.fighters.some(f => f.team === 'blue' && f.hp > 0 && f.flyTimer <= 0 && f.x >= b.x - 10 && f.x <= b.x + b.w + 10 && f.y >= b.y - 10 && f.y <= b.y + b.h + 10);
-      const targetAlpha = allyInside ? 0.34 : 1.0;
-      bg.alpha += (targetAlpha - bg.alpha) * Math.min(1, dt * 10);
-      const isTrans = bg.alpha < 0.98;
-      for (const m of bg.mats) { m.transparent = isTrans; m.opacity = bg.alpha; }
-      for (const tuft of bg.tufts) {
-        for (const f of bs.fighters) {
-          if (f.hp <= 0 || f.flyTimer > 0) continue;
-          const fx3 = toWorldX(f.x), fz3 = toWorldZ(f.y);
-          const dx = tuft.cx - fx3, dz = tuft.cz - fz3;
-          const d2 = dx * dx + dz * dz;
-          if (d2 < 3.6 && Math.hypot(f.vx, f.vy) > 0.12) {
-            const d = Math.sqrt(d2) || 1;
-            tuft.rustle = Math.min(1, (tuft.rustle || 0) + dt * 6.5);
-            tuft.rustleDirX = dx / d;
-            tuft.rustleDirZ = dz / d;
-          }
-        }
-        tuft.rustle = Math.max(0, (tuft.rustle || 0) - dt * 3.2);
-        const sway = Math.sin(t * 15 + tuft.phase) * 0.18 * tuft.rustle;
-        tuft.mesh.rotation.z = Math.sin(t * 2.4 + tuft.phase) * 0.045 + sway + (tuft.rustleDirX || 0) * 0.16 * tuft.rustle;
-        tuft.mesh.rotation.x = (tuft.rustleDirZ || 0) * 0.16 * tuft.rustle;
-        const squash = 1 - 0.18 * tuft.rustle;
-        const stretch = 1 + 0.12 * tuft.rustle;
-        tuft.mesh.scale.set(1.05 * stretch, 1.18 * squash, 1.05 * stretch);
-      }
-    }
+    // Aggiorna cespugli blu 3D (oscillazione elastica + semitrasparenza se la squadra blu è dentro)
+    if (typeof updateArenaBushes3D === 'function') updateArenaBushes3D(dt, t, bs.fighters);
 
     // Logica Cattura la Bandiera
     if (bs.ctf) {
