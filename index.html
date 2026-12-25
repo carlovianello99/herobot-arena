@@ -558,10 +558,18 @@
   <script type="module" src="js/firebase.js"></script>
 
   <!-- Logica Completa + Motore 3D HD di Herobot Arena -->
-  <script src="js/data.js?v=9"></script>
+  <script src="js/data.js?v=10"></script>
   <script src="js/state.js?v=3"></script>
-  <script src="js/engine3d.js?v=12"></script>
+  <script src="js/calibration_config.js?v=1"></script>
+  <script src="js/engine3d.js?v=13"></script>
   <script src="js/ui.js?v=3"></script>
   <script src="js/battle.js?v=9"></script>
+  <script>
+    if (/[?&]calibra=1(&|$)/.test(location.search)) {
+      var _calScript = document.createElement('script');
+      _calScript.src = 'js/calibra.js?v=1';
+      document.body.appendChild(_calScript);
+    }
+  </script>
 </body>
 </html>
