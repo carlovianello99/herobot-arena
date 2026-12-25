@@ -75,6 +75,9 @@ function createFighter({ id, team, isPlayer, charId, loadout, x, y, diff, isCtf 
     maxAmmo: { leftArm: armL.magSize, rightArm: armR.magSize },
     reload: { leftArm: 0, rightArm: 0 },
     reloadMax: { leftArm: 0, rightArm: 0 },
+    autoReloadProg: { leftArm: 0, rightArm: 0 },
+    autoReloadIdle: { leftArm: 0, rightArm: 0 },
+    autoReloadUiSpan: { leftArm: 0, rightArm: 0 },
     overrideCharge: 0,
     dashTimer: 0, dashVx: 0, dashVy: 0, dashInvuln: false,
     turboTimer: 0, shieldTimer: 0, stealthTimer: 0, flyTimer: 0, overclockTimer: 0,
@@ -794,6 +797,9 @@ function getArmMuzzlePos2D(f, slotKey, aimAngle) {
 
 function fireArm(f, slotKey, aimOpts = null) {
   if (f.hp <= 0 || f.reload[slotKey] > 0 || f.cd[slotKey] > 0 || f.ammo[slotKey] <= 0) return;
+  f.autoReloadProg[slotKey] = 0;
+  f.autoReloadIdle[slotKey] = 0;
+  f.autoReloadUiSpan[slotKey] = 0;
   revealFighterInBush(f);
   f.minimapFireTimer = 0.65;
   const item = ITEMS[f.loadout[slotKey]] || ITEMS.blaster;
@@ -1066,6 +1072,11 @@ function damageFighter(target, amount, attacker) {
 
   if (target.hp <= 0) {
     target.minimapFireTimer = 0;
+    ['leftArm', 'rightArm'].forEach(k => {
+      target.autoReloadProg[k] = 0;
+      target.autoReloadIdle[k] = 0;
+      target.autoReloadUiSpan[k] = 0;
+    });
     if (target.anim3d) target.anim3d.root.visible = false;
     spawnExplosion(target.x, target.y, target.color);
     if (battleState?.ctf) {
@@ -1509,6 +1520,9 @@ function updateBattle(dt) {
               f.maxAmmo[k] = w.magSize;
               f.reload[k] = 0;
               f.reloadMax[k] = 0;
+              f.autoReloadProg[k] = 0;
+              f.autoReloadIdle[k] = 0;
+              f.autoReloadUiSpan[k] = 0;
               f.cd[k] = 0;
             });
             if (f.anim3d) f.anim3d.root.visible = true;
@@ -1557,6 +1571,7 @@ function updateBattle(dt) {
         const nearestTgt = findNearestEnemy(f);
         const wantL = isActionActive('leftArm');
         const wantR = isActionActive('rightArm');
+        f._wantFire = { leftArm: !!wantL, rightArm: !!wantR };
 
         // Risoluzione mira per singolo braccio:
         // - Mobile: tap/centro = mira automatica al centro del nemico più vicino; trascinamento = manuale immediata nella direzione puntata
@@ -1684,8 +1699,35 @@ function updateBattle(dt) {
         f._pendingAimL = aimL;
         f._pendingAimR = aimR;
       } else {
+        f._wantFire = { leftArm: false, rightArm: false };
         updateAI(f, dt);
       }
+
+      // Ricarica automatica parziale dopo inattività pari a reloadTime (grafica dopo 0.5s)
+      ['leftArm', 'rightArm'].forEach(k => {
+        const w = ITEMS[f.loadout[k]] || ITEMS.blaster;
+        const holding = !!(f._wantFire && f._wantFire[k]);
+        const canAutoReload = f.reload[k] <= 0 && f.ammo[k] > 0 && f.ammo[k] < f.maxAmmo[k];
+        if (!canAutoReload || holding) {
+          f.autoReloadProg[k] = 0;
+          f.autoReloadIdle[k] = 0;
+          f.autoReloadUiSpan[k] = 0;
+          return;
+        }
+        const prevIdle = f.autoReloadIdle[k];
+        f.autoReloadIdle[k] += dt;
+        f.autoReloadProg[k] += dt * reloadRate;
+        if (prevIdle < 0.5 && f.autoReloadIdle[k] >= 0.5) {
+          f.autoReloadUiSpan[k] = Math.max(0.1, w.reloadTime - f.autoReloadProg[k]);
+        }
+        if (f.autoReloadProg[k] >= w.reloadTime) {
+          f.ammo[k] = w.magSize;
+          f.maxAmmo[k] = w.magSize;
+          f.autoReloadProg[k] = 0;
+          f.autoReloadIdle[k] = 0;
+          f.autoReloadUiSpan[k] = 0;
+        }
+      });
 
       if (f.dashTimer > 0) {
         f.dashTimer -= dt;
@@ -2204,25 +2246,41 @@ function updateBattle(dt) {
     const ocSpeed = p.overclockTimer > 0 ? 2 : 1;
     ['leftArm', 'rightArm'].forEach(id => {
       const w = ITEMS[p.loadout[id]] || ITEMS.blaster;
-      const isReloading = p.reload[id] > 0;
+      const isEmptyReload = p.reload[id] > 0;
+      const isAutoReloadUi = !isEmptyReload && p.autoReloadIdle[id] >= 0.5 && p.autoReloadProg[id] > 0;
       const effCdMax = w.cooldown / ocSpeed;
-      const pctCd = isReloading
-        ? (p.reloadMax[id] > 0 ? clamp((p.reload[id] / p.reloadMax[id]) * 100, 0, 100) : 0)
-        : (effCdMax > 0 ? clamp((p.cd[id] / effCdMax) * 100, 0, 100) : 0);
+
+      let pctCd = 0;
+      if (isEmptyReload) {
+        pctCd = p.reloadMax[id] > 0 ? clamp((p.reload[id] / p.reloadMax[id]) * 100, 0, 100) : 0;
+      } else if (isAutoReloadUi) {
+        const rem = Math.max(0, w.reloadTime - p.autoReloadProg[id]);
+        const visSpan = p.autoReloadUiSpan[id] > 0 ? p.autoReloadUiSpan[id] : Math.max(0.1, w.reloadTime - 0.5);
+        pctCd = clamp((rem / visSpan) * 100, 0, 100);
+      } else {
+        pctCd = effCdMax > 0 ? clamp((p.cd[id] / effCdMax) * 100, 0, 100) : 0;
+      }
+
       const el = document.getElementById(`mcd-${id}`);
       const btnEl = document.getElementById(`mbtn-${id}`);
       const lblEl = document.getElementById(`mlbl-${id}`);
       if (el) {
         el.style.height = `${pctCd}%`;
         el.style.borderTop = pctCd > 1
-          ? (isReloading ? '2px solid rgba(250,204,21,0.85)' : '2px solid rgba(255,255,255,0.45)')
+          ? (isEmptyReload
+              ? '2px solid rgba(250,204,21,0.85)'
+              : (isAutoReloadUi ? '2px solid rgba(56,189,248,0.9)' : '2px solid rgba(255,255,255,0.45)'))
           : 'none';
       }
-      if (btnEl) btnEl.classList.toggle('on-cd', isReloading);
+      // Il pomello resta pienamente attivo durante la ricarica automatica interrompibile
+      if (btnEl) btnEl.classList.toggle('on-cd', isEmptyReload);
       if (lblEl) {
-        if (isReloading) {
+        if (isEmptyReload) {
           lblEl.textContent = `${(p.reload[id] / ocSpeed).toFixed(1)}s`;
           lblEl.style.color = '#fde047';
+        } else if (isAutoReloadUi) {
+          lblEl.textContent = `↻ ${p.ammo[id]}/${p.maxAmmo[id]}`;
+          lblEl.style.color = '#7dd3fc';
         } else {
           lblEl.textContent = `${p.ammo[id]}/${p.maxAmmo[id]}`;
           lblEl.style.color = '#ffffff';
@@ -2338,8 +2396,28 @@ function drawPcSkillBar(ctx, p) {
   const armL = ITEMS[p.loadout.leftArm] || ITEMS.blaster;
   const armR = ITEMS[p.loadout.rightArm] || ITEMS.blaster;
   const slots = [
-    { id: 'leftArm', isArm: true, label: 'SX', cd: p.cd.leftArm, max: armL.cooldown / ocSpeed, ammo: p.ammo.leftArm, maxAmmo: p.maxAmmo.leftArm, reload: p.reload.leftArm, reloadMax: p.reloadMax.leftArm, key: formatKeyCode(state.keybinds.leftArm), col: '#0ea5e9' },
-    { id: 'rightArm', isArm: true, label: 'DX', cd: p.cd.rightArm, max: armR.cooldown / ocSpeed, ammo: p.ammo.rightArm, maxAmmo: p.maxAmmo.rightArm, reload: p.reload.rightArm, reloadMax: p.reloadMax.rightArm, key: formatKeyCode(state.keybinds.rightArm), col: '#3b82f6' },
+    {
+      id: 'leftArm', isArm: true, label: 'SX',
+      cd: p.cd.leftArm, max: armL.cooldown / ocSpeed,
+      ammo: p.ammo.leftArm, maxAmmo: p.maxAmmo.leftArm,
+      reload: p.reload.leftArm, reloadMax: p.reloadMax.leftArm,
+      reloadTime: armL.reloadTime,
+      autoReloadProg: p.autoReloadProg ? p.autoReloadProg.leftArm : 0,
+      autoReloadIdle: p.autoReloadIdle ? p.autoReloadIdle.leftArm : 0,
+      autoReloadUiSpan: p.autoReloadUiSpan ? p.autoReloadUiSpan.leftArm : 0,
+      key: formatKeyCode(state.keybinds.leftArm), col: '#0ea5e9'
+    },
+    {
+      id: 'rightArm', isArm: true, label: 'DX',
+      cd: p.cd.rightArm, max: armR.cooldown / ocSpeed,
+      ammo: p.ammo.rightArm, maxAmmo: p.maxAmmo.rightArm,
+      reload: p.reload.rightArm, reloadMax: p.reloadMax.rightArm,
+      reloadTime: armR.reloadTime,
+      autoReloadProg: p.autoReloadProg ? p.autoReloadProg.rightArm : 0,
+      autoReloadIdle: p.autoReloadIdle ? p.autoReloadIdle.rightArm : 0,
+      autoReloadUiSpan: p.autoReloadUiSpan ? p.autoReloadUiSpan.rightArm : 0,
+      key: formatKeyCode(state.keybinds.rightArm), col: '#3b82f6'
+    },
     { id: 'legs', label: 'GAMBE', cd: p.cd.legs, max: ITEMS[p.loadout.legs].cooldown, key: formatKeyCode(state.keybinds.legs), col: '#10b981' },
     { id: 'core', label: 'NUCLEO', cd: p.cd.core, max: ITEMS[p.loadout.core].cooldown, key: formatKeyCode(state.keybinds.core), col: '#8b5cf6' },
     { id: 'override', label: 'SUPER', charge: p.overrideCharge, key: formatKeyCode(state.keybinds.override), col: '#eab308' }
@@ -2353,8 +2431,11 @@ function drawPcSkillBar(ctx, p) {
   slots.forEach((s, idx) => {
     const x = startX + idx * (boxW + gap);
     const isReloading = !!(s.isArm && s.reload > 0);
+    const isAutoReloadUi = !!(s.isArm && !isReloading && s.autoReloadIdle >= 0.5 && s.autoReloadProg > 0);
     ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-    ctx.strokeStyle = (s.id === 'override' && s.charge >= 100) ? '#fde047' : (isReloading ? '#f59e0b' : '#090d1a');
+    ctx.strokeStyle = (s.id === 'override' && s.charge >= 100)
+      ? '#fde047'
+      : (isReloading ? '#f59e0b' : (isAutoReloadUi ? '#38bdf8' : '#090d1a'));
     ctx.lineWidth = (s.id === 'override' && s.charge >= 100) ? 3 : 2.5;
     ctx.beginPath(); ctx.roundRect(x, y, boxW, boxH, 9); ctx.fill(); ctx.stroke();
 
@@ -2365,6 +2446,14 @@ function drawPcSkillBar(ctx, p) {
     } else if (isReloading && s.reloadMax > 0) {
       const frac = clamp(s.reload / s.reloadMax, 0, 1);
       ctx.fillStyle = 'rgba(245, 158, 11, 0.26)';
+      ctx.beginPath(); ctx.roundRect(x + 2, y + 2 + (boxH - 4) * (1 - frac), boxW - 4, (boxH - 4) * frac, 7); ctx.fill();
+    } else if (isAutoReloadUi) {
+      const rem = Math.max(0, s.reloadTime - s.autoReloadProg);
+      const visSpan = s.autoReloadUiSpan > 0 ? s.autoReloadUiSpan : Math.max(0.1, s.reloadTime - 0.5);
+      const frac = clamp(rem / visSpan, 0, 1);
+      ctx.fillStyle = s.col + '22';
+      ctx.beginPath(); ctx.roundRect(x + 2, y + 2, boxW - 4, boxH - 4, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.32)';
       ctx.beginPath(); ctx.roundRect(x + 2, y + 2 + (boxH - 4) * (1 - frac), boxW - 4, (boxH - 4) * frac, 7); ctx.fill();
     } else if (s.cd > 0 && s.max > 0) {
       const frac = clamp(s.cd / s.max, 0, 1);
@@ -2384,12 +2473,14 @@ function drawPcSkillBar(ctx, p) {
 
     if (s.isArm) {
       ctx.font = '900 11px Nunito, sans-serif';
-      ctx.fillStyle = isReloading ? '#fde047' : '#ffffff';
-      const midText = isReloading ? `${(s.reload / ocSpeed).toFixed(1)}s` : `${s.ammo}/${s.maxAmmo}`;
+      ctx.fillStyle = isReloading ? '#fde047' : (isAutoReloadUi ? '#7dd3fc' : '#ffffff');
+      const midText = isReloading
+        ? `${(s.reload / ocSpeed).toFixed(1)}s`
+        : (isAutoReloadUi ? `↻ ${s.ammo}/${s.maxAmmo}` : `${s.ammo}/${s.maxAmmo}`);
       ctx.fillText(midText, x + boxW / 2, y + 29);
 
       ctx.font = '900 7.5px Nunito, sans-serif';
-      ctx.fillStyle = isReloading ? '#fbbf24' : '#94a3b8';
+      ctx.fillStyle = isReloading ? '#fbbf24' : (isAutoReloadUi ? '#7dd3fc' : '#94a3b8');
       ctx.fillText(isReloading ? 'RICARICA' : s.key, x + boxW / 2, y + 41);
     } else {
       ctx.font = '900 10px Nunito, sans-serif';
