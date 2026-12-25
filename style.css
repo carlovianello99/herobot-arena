@@ -96,12 +96,40 @@ body {
   flex-shrink: 0;
 }
 
-.jet-svg {
+.jet-svg,
+.mod-icon-svg {
   display: inline-block;
-  width: 1em;
-  height: 1em;
-  vertical-align: -0.15em;
+  width: 1.42em;
+  height: 1.42em;
+  vertical-align: -0.26em;
   flex-shrink: 0;
+}
+
+#garageItemList .mod-icon-svg {
+  width: 1.65em;
+  height: 1.65em;
+  vertical-align: middle;
+}
+
+#garageBtn-leftArm .mod-icon-svg,
+#garageBtn-rightArm .mod-icon-svg,
+#garageBtn-legs .mod-icon-svg,
+#garageBtn-core .mod-icon-svg {
+  width: 1.55em;
+  height: 1.55em;
+  vertical-align: middle;
+}
+
+#garageDefaultUltiBox .mod-icon-svg {
+  width: 1.45em;
+  height: 1.45em;
+  vertical-align: middle;
+}
+
+.mobile-btn-icon .mod-icon-svg {
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
 }
 
 .hero-head-svg {
@@ -590,6 +618,9 @@ body {
   z-index: 10;
   font-size: 21px;
   line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   filter: drop-shadow(0 1.5px 0 #090d1a);
 }
 
