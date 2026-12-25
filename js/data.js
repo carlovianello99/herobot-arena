@@ -62,7 +62,7 @@ const MODEL_REGISTRY = {
     },
     speedster: {
       head: 'assets/speedster_testa.glb',
-      torso: 'assets/speedster_torso.glb',
+      torso: 'assets/speedster_torso.glb?v=2',
       arm: 'assets/speedster_braccio.glb',
       thigh: 'assets/speedster_coscia.glb',
       tail: null

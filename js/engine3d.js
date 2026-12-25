@@ -124,6 +124,336 @@ function scheduleArenaPropsGlbRefresh() {
   }, 60);
 }
 
+// --- Sistema Calibrazione Universale Modelli .GLB ---
+const IS_CALIBRA_MODE = typeof location !== 'undefined' && /[?&]calibra=1(&|$)/.test(location.search);
+const CALIBRA_STORAGE_KEY = 'herobot_calibra_v1';
+
+const DEFAULT_GLB_CALIBRATION = {
+  herobots: {
+    base: {
+      bodyY: 0.62, bodyYNoLegs: 0.92, rootScale: 1, nameplateY: 1.54,
+      torso: { pos: [0, 0.56, 0], rot: [0, 0, 0], scale: [1.24, 1.24, 1.24] },
+      head: { pos: [0.06, -0.02, 0.05], rot: [0, 0, 0], scale: [1.66, 1.66, 1.66] },
+      arm: { pos: [0.145, -0.7, -0.01], rot: [0, 0, 0], scale: [0.82, 0.82, 0.82] },
+      thigh: { pos: [0, -0.59, 0], rot: [0, 0, 0], scale: [0.62, 0.62, 0.62] },
+      tail: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] },
+      joints: {
+        head: [0, 1.76, -0.02], shoulder: [0.51, 1.62, -0.02], armSocket: [0.145, -0.56, -0.04],
+        hip: [0.23, 0.69, 0.01], legSocket: [0, -0.51, 0],
+        coreSocket: [0, 1.33, 0.33], backSocket: [0, 1.38, -0.34], tail: [0, 0.72, -0.22]
+      },
+      modScales: { arm: 1, legXZ: 1, legY: 1, core: 1 }
+    },
+    speedster: {
+      bodyY: 0.62, bodyYNoLegs: 0.92, rootScale: 1, nameplateY: 1.46,
+      torso: { pos: [0.015, 0.56, 0], rot: [0, 0, 0], scale: [1.22, 1.22, 1.22] },
+      head: { pos: [0, -0.08, 0.06], rot: [0, 0, 0], scale: [1.25, 1.25, 1.25] },
+      arm: { pos: [0.11, -0.68, -0.01], rot: [0, 0, 0], scale: [0.8, 0.8, 0.8] },
+      thigh: { pos: [0, -0.59, 0], rot: [0, 0, 0], scale: [0.61, 0.61, 0.61] },
+      tail: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] },
+      joints: {
+        head: [0, 1.8, -0.01], shoulder: [0.48, 1.6, -0.01], armSocket: [0.11, -0.55, -0.02],
+        hip: [0.23, 0.69, 0.01], legSocket: [0, -0.51, 0],
+        coreSocket: [0, 1.44, 0.35], backSocket: [0, 1.44, -0.31], tail: [0, 0.72, -0.22]
+      },
+      modScales: { arm: 0.9, legXZ: 0.92, legY: 1, core: 0.88 }
+    },
+    tank: {
+      bodyY: 0.62, bodyYNoLegs: 0.92, rootScale: 1, nameplateY: 1.04,
+      torso: { pos: [0, 0.58, 0], rot: [0, 0, 0], scale: [1.44, 1.44, 1.44] },
+      head: { pos: [0, -0.06, 0.02], rot: [0, 0, 0], scale: [0.9, 0.9, 0.9] },
+      arm: { pos: [0.14, -0.84, -0.01], rot: [0, 0, 0], scale: [1.02, 1.02, 1.02] },
+      thigh: { pos: [0, -0.6, 0], rot: [0, 0, 0], scale: [0.68, 0.68, 0.68] },
+      tail: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] },
+      joints: {
+        head: [0, 1.88, 0.01], shoulder: [0.56, 1.58, -0.01], armSocket: [0.2, -0.73, -0.01],
+        hip: [0.27, 0.69, 0.01], legSocket: [0, -0.51, 0],
+        coreSocket: [0, 1.37, 0.34], backSocket: [0, 1.42, -0.32], tail: [0, 0.72, -0.22]
+      },
+      modScales: { arm: 1.15, legXZ: 1.1, legY: 1, core: 1.18 }
+    }
+  },
+  arms: {
+    blaster: { pos: [0, -0.15, 0.5], rot: [0, 0, 0], scale: [0.97, 0.97, 0.97], muzzle: [0, 0.24, 1.11], flashScale: 0.88, mirrorR: false },
+    minigun: { pos: [0, -0.39, 0.54], rot: [0, 0, 0], scale: [1.13, 1.13, 1.13], muzzle: [0, 0.05, 1.28], flashScale: 1.05, mirrorR: false },
+    pulse_rifle: { pos: [0, -0.5, 0.66], rot: [0, 0, 0], scale: [1.08, 1.08, 1.08], muzzle: [0, 0.05, 1.23], flashScale: 0.95, mirrorR: false },
+    triple: { pos: [0, -0.19, 0.7], rot: [0, 0, 0], scale: [1.12, 1.12, 1.12], muzzle: [0, 0, 1.15], flashScale: 1.05, mirrorR: false },
+    bomber: { pos: [0, -0.21, 0.54], rot: [0, 0, 0], scale: [1.12, 1.12, 1.12], muzzle: [0, 0.02, 1.14], flashScale: 1.05, mirrorR: false },
+    charged_fist: { pos: [0, -0.21, 0.54], rot: [0, 0, 0], scale: [1.1, 1.1, 1.1], muzzle: [0, 0, 1.12], flashScale: 1.15, mirrorR: false },
+    cannon: { pos: [0, -0.22, 0.36], rot: [0, 0, 0], scale: [0.9, 0.9, 0.9], muzzle: [0, 0.12, 0.85], flashScale: 0.92, mirrorR: false }
+  },
+  legs: {
+    dash: { pos: [0, -0.73, 0.01], rot: [0, 0, 0], scale: [0.9, 0.9, 0.9], mirrorR: false },
+    turbo: { pos: [0, -0.73, 0.01], rot: [0, 0, 0], scale: [0.86, 0.78, 0.86], mirrorR: false },
+    harvesting_boots: { pos: [0, -0.73, 0.01], rot: [0, 0, 0], scale: [0.9, 0.9, 0.9], mirrorR: false },
+    agile_boots: { pos: [0, -0.73, 0.01], rot: [0, 0, 0], scale: [0.9, 0.9, 0.9], mirrorR: false },
+    longdash: { pos: [0, -0.73, 0.01], rot: [0, 0, 0], scale: [0.9, 0.9, 0.9], mirrorR: false }
+  },
+  cores: {
+    shield: { pos: [0, -0.16, -0.07], rot: [0, 0, 0], scale: [0.34, 0.34, 0.34], socket: 'front' },
+    stealth: { pos: [0, -0.16, -0.09], rot: [0, 0, 0], scale: [0.34, 0.34, 0.34], socket: 'front' },
+    repair_core: { pos: [0, -0.16, -0.07], rot: [0, 0, 0], scale: [0.34, 0.34, 0.34], socket: 'front' },
+    jetwings: { pos: [0, -0.16, -0.07], rot: [0, 0, 0], scale: [0.34, 0.34, 0.34], socket: 'back' }
+  },
+  heroOverrides: {
+    base: { arms: {}, legs: {}, cores: {} },
+    speedster: { arms: {}, legs: {}, cores: {} },
+    tank: { arms: {}, legs: {}, cores: {} }
+  }
+};
+
+function deepCloneCalib(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function mergeCalibObj(target, src) {
+  if (!src || typeof src !== 'object') return target;
+  for (const k of Object.keys(src)) {
+    const val = src[k];
+    if (val === undefined || val === null) continue;
+    if (Array.isArray(val)) {
+      target[k] = val.slice();
+    } else if (typeof val === 'object') {
+      if (!target[k] || typeof target[k] !== 'object' || Array.isArray(target[k])) target[k] = {};
+      mergeCalibObj(target[k], val);
+    } else {
+      target[k] = val;
+    }
+  }
+  return target;
+}
+
+function normCalibVec3(v, defVal) {
+  if (Array.isArray(v) && v.length >= 3) {
+    return [Number(v[0]) || 0, Number(v[1]) || 0, Number(v[2]) || 0];
+  }
+  if (typeof v === 'number' && !isNaN(v)) return [v, v, v];
+  return defVal ? defVal.slice() : [0, 0, 0];
+}
+
+function getBaseGlbCalibration() {
+  const base = deepCloneCalib(DEFAULT_GLB_CALIBRATION);
+  if (typeof window !== 'undefined' && window.GLB_CALIBRATION) {
+    mergeCalibObj(base, window.GLB_CALIBRATION);
+  }
+  return base;
+}
+
+function getActiveGlbCalibration() {
+  if (window.__activeGlbCalibration) return window.__activeGlbCalibration;
+  const cal = getBaseGlbCalibration();
+  if (IS_CALIBRA_MODE) {
+    try {
+      const raw = localStorage.getItem(CALIBRA_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') mergeCalibObj(cal, parsed);
+      }
+    } catch (e) {
+      console.warn('Errore lettura bozza calibrazione:', e);
+    }
+  }
+  window.__activeGlbCalibration = cal;
+  return cal;
+}
+
+function getFallbackModCalib(category) {
+  if (category === 'arms') return { pos: [0, -0.22, 0.36], rot: [0, 0, 0], scale: [0.9, 0.9, 0.9], muzzle: [0, 0.12, 0.85], flashScale: 0.92, mirrorR: false };
+  if (category === 'legs') return { pos: [0, -0.73, 0.01], rot: [0, 0, 0], scale: [0.9, 0.9, 0.9], mirrorR: false };
+  return { pos: [0, -0.16, -0.07], rot: [0, 0, 0], scale: [0.34, 0.34, 0.34], socket: 'front' };
+}
+
+function getHeroCalib(heroKey) {
+  const cal = getActiveGlbCalibration();
+  if (!cal.herobots) cal.herobots = {};
+  if (!cal.herobots[heroKey]) {
+    cal.herobots[heroKey] = deepCloneCalib(DEFAULT_GLB_CALIBRATION.herobots[heroKey] || DEFAULT_GLB_CALIBRATION.herobots.base);
+  }
+  return cal.herobots[heroKey];
+}
+
+function getModCalibInfo(heroKey, category, modId) {
+  const cal = getActiveGlbCalibration();
+  if (!cal[category]) cal[category] = {};
+  if (!cal[category][modId]) cal[category][modId] = getFallbackModCalib(category);
+  const ov = cal.heroOverrides && cal.heroOverrides[heroKey] && cal.heroOverrides[heroKey][category] && cal.heroOverrides[heroKey][category][modId];
+  if (ov) return { cfg: ov, isOverride: true };
+  return { cfg: cal[category][modId], isOverride: false };
+}
+
+function getModCalib(heroKey, category, modId) {
+  return getModCalibInfo(heroKey, category, modId).cfg;
+}
+
+function applyGlbCalibrationToAnim(anim) {
+  if (!anim || !anim._cal) return;
+  const calRef = anim._cal;
+  const heroKey = calRef.heroKey;
+  const hCfg = getHeroCalib(heroKey);
+
+  // Altezze generali, scala radice e targhetta
+  anim.baseYWithLegs = typeof hCfg.bodyY === 'number' ? hCfg.bodyY : 0.62;
+  anim.baseYNoLegs = typeof hCfg.bodyYNoLegs === 'number' ? hCfg.bodyYNoLegs : 0.92;
+  anim.bodyGroup.position.y = anim.hasLegs ? anim.baseYWithLegs : anim.baseYNoLegs;
+  const rootMult = typeof hCfg.rootScale === 'number' ? hCfg.rootScale : 1.0;
+  anim.root.scale.setScalar((calRef.baseScale3d || 1.0) * rootMult);
+  if (anim.nameplateAnchor && anim.isGlbHero && typeof hCfg.nameplateY === 'number') {
+    anim.nameplateAnchor.position.y = hCfg.nameplateY;
+  }
+
+  // Corpo & Giunti del personaggio .GLB
+  if (anim.isGlbHero) {
+    const j = hCfg.joints || {};
+    const setMeshTr = (mesh, tr, mirrorX) => {
+      if (!mesh || !tr) return;
+      const p = normCalibVec3(tr.pos, [0, 0, 0]);
+      const r = normCalibVec3(tr.rot, [0, 0, 0]);
+      const s = normCalibVec3(tr.scale, [1, 1, 1]);
+      if (mirrorX === -1) {
+        mesh.position.set(-p[0], p[1], p[2]);
+        mesh.rotation.set(r[0], r[1], r[2]);
+        mesh.scale.set(s[0], s[1], s[2]);
+      } else if (mirrorX === 1) {
+        mesh.position.set(p[0], p[1], p[2]);
+        mesh.rotation.set(r[0], -r[1], -r[2]);
+        mesh.scale.set(-s[0], s[1], s[2]);
+      } else if (mirrorX === 'symL') {
+        mesh.position.set(-p[0], p[1], p[2]);
+        mesh.rotation.set(r[0], r[1], r[2]);
+        mesh.scale.set(s[0], s[1], s[2]);
+      } else if (mirrorX === 'symR') {
+        mesh.position.set(p[0], p[1], p[2]);
+        mesh.rotation.set(r[0], -r[1], -r[2]);
+        mesh.scale.set(s[0], s[1], s[2]);
+      } else {
+        mesh.position.set(p[0], p[1], p[2]);
+        mesh.rotation.set(r[0], r[1], r[2]);
+        mesh.scale.set(s[0], s[1], s[2]);
+      }
+    };
+
+    setMeshTr(calRef.torsoMesh, hCfg.torso, 0);
+    if (j.coreSocket) anim.sockets.socket_core.position.set(j.coreSocket[0], j.coreSocket[1], j.coreSocket[2]);
+    if (j.backSocket) anim.sockets.socket_back.position.set(j.backSocket[0], j.backSocket[1], j.backSocket[2]);
+
+    if (j.head) anim.headGroup.position.set(j.head[0], j.head[1], j.head[2]);
+    setMeshTr(calRef.headMesh, hCfg.head, 0);
+
+    if (j.shoulder) {
+      anim.shoulderL.position.set(-j.shoulder[0], j.shoulder[1], j.shoulder[2]);
+      anim.shoulderR.position.set( j.shoulder[0], j.shoulder[1], j.shoulder[2]);
+    }
+    setMeshTr(calRef.armMeshL, hCfg.arm, -1);
+    setMeshTr(calRef.armMeshR, hCfg.arm, 1);
+    if (j.armSocket) {
+      anim.sockets.socket_arm_L.position.set(-j.armSocket[0], j.armSocket[1], j.armSocket[2]);
+      anim.sockets.socket_arm_R.position.set( j.armSocket[0], j.armSocket[1], j.armSocket[2]);
+    }
+
+    if (j.hip) {
+      anim.hipL.position.set(-j.hip[0], j.hip[1], j.hip[2]);
+      anim.hipR.position.set( j.hip[0], j.hip[1], j.hip[2]);
+    }
+    setMeshTr(calRef.thighMeshL, hCfg.thigh, 'symL');
+    setMeshTr(calRef.thighMeshR, hCfg.thigh, 'symR');
+    if (j.legSocket) {
+      anim.sockets.socket_leg_L.position.set(-j.legSocket[0], j.legSocket[1], j.legSocket[2]);
+      anim.sockets.socket_leg_R.position.set( j.legSocket[0], j.legSocket[1], j.legSocket[2]);
+    }
+
+    if (calRef.tailGroup && j.tail) {
+      calRef.tailGroup.position.set(j.tail[0], j.tail[1], j.tail[2]);
+    }
+    if (calRef.tailMesh) setMeshTr(calRef.tailMesh, hCfg.tail, 0);
+  }
+
+  // MOD Braccia .GLB
+  const mSc = hCfg.modScales || { arm: 1, legXZ: 1, legY: 1, core: 1 };
+  const hScale = typeof mSc.arm === 'number' ? mSc.arm : 1;
+  [calRef.armModL, calRef.armModR].forEach(entry => {
+    if (!entry || !entry.mesh) return;
+    const mCfg = getModCalib(heroKey, 'arms', entry.modId);
+    const p = normCalibVec3(mCfg.pos, [0, -0.22, 0.36]);
+    const r = normCalibVec3(mCfg.rot, [0, 0, 0]);
+    const s = normCalibVec3(mCfg.scale, [0.9, 0.9, 0.9]);
+    const mz = normCalibVec3(mCfg.muzzle, [0, 0.12, 0.85]);
+    const mirror = entry.side > 0 && !!mCfg.mirrorR;
+    entry.mesh.position.set((mirror ? -p[0] : p[0]) * hScale, p[1] * hScale, p[2] * hScale);
+    entry.mesh.rotation.set(r[0], mirror ? -r[1] : r[1], mirror ? -r[2] : r[2]);
+    entry.mesh.scale.set((mirror ? -s[0] : s[0]) * hScale, s[1] * hScale, s[2] * hScale);
+    if (entry.muzzle) {
+      entry.muzzle.position.set((mirror ? -mz[0] : mz[0]) * hScale, mz[1] * hScale, mz[2] * hScale);
+      const fs = typeof mCfg.flashScale === 'number' ? mCfg.flashScale : 0.92;
+      entry.muzzle.scale.set(fs, fs, 1);
+    }
+  });
+
+  // MOD Gambe .GLB
+  const xzScale = typeof mSc.legXZ === 'number' ? mSc.legXZ : 1;
+  const yScale = typeof mSc.legY === 'number' ? mSc.legY : 1;
+  [calRef.legModL, calRef.legModR].forEach(entry => {
+    if (!entry || !entry.mesh) return;
+    const mCfg = getModCalib(heroKey, 'legs', entry.modId);
+    const p = normCalibVec3(mCfg.pos, [0, -0.73, 0.01]);
+    const r = normCalibVec3(mCfg.rot, [0, 0, 0]);
+    const s = normCalibVec3(mCfg.scale, [0.9, 0.9, 0.9]);
+    const mirror = entry.side > 0 && !!mCfg.mirrorR;
+    entry.mesh.position.set(mirror ? -p[0] : p[0], p[1], p[2]);
+    entry.mesh.rotation.set(r[0], mirror ? -r[1] : r[1], mirror ? -r[2] : r[2]);
+    entry.mesh.scale.set((mirror ? -s[0] : s[0]) * xzScale, s[1] * yScale, s[2] * xzScale);
+  });
+
+  // MOD Nucleo .GLB
+  if (calRef.coreMod && calRef.coreMod.mesh) {
+    const entry = calRef.coreMod;
+    const mCfg = getModCalib(heroKey, 'cores', entry.modId);
+    const cScale = typeof mSc.core === 'number' ? mSc.core : 1;
+    const targetSock = mCfg.socket === 'back' ? entry.backSock : entry.frontSock;
+    if (targetSock && entry.mesh.parent !== targetSock) {
+      targetSock.add(entry.mesh);
+    }
+    const p = normCalibVec3(mCfg.pos, [0, -0.16, -0.07]);
+    const r = normCalibVec3(mCfg.rot, [0, 0, 0]);
+    const s = normCalibVec3(mCfg.scale, [0.34, 0.34, 0.34]);
+    entry.mesh.position.set(p[0] * cScale, p[1] * cScale, p[2] * cScale);
+    entry.mesh.rotation.set(r[0], r[1], r[2]);
+    entry.mesh.scale.set(s[0] * cScale, s[1] * cScale, s[2] * cScale);
+  }
+}
+
+function buildGlbHeroParts(heroKey, glbMap, upperBody, lowerBody, anim, sockets) {
+  anim._cal.torsoMesh = addGlbPart(upperBody, glbMap.torso, {});
+  upperBody.add(sockets.socket_core);
+  upperBody.add(sockets.socket_back);
+
+  if (glbMap.tail && GLB_CACHE.has(glbMap.tail)) {
+    const tailGroup = new THREE.Group();
+    const tailMesh = addGlbPart(tailGroup, glbMap.tail, {});
+    lowerBody.add(tailGroup);
+    anim.tailSegments.push(tailGroup);
+    anim._cal.tailGroup = tailGroup;
+    anim._cal.tailMesh = tailMesh;
+  }
+
+  anim._cal.headMesh = addGlbPart(anim.headGroup, glbMap.head, {});
+
+  [-1, 1].forEach(side => {
+    const sh = side < 0 ? anim.shoulderL : anim.shoulderR;
+    const m = addGlbPart(sh, glbMap.arm, {});
+    if (side < 0) anim._cal.armMeshL = m; else anim._cal.armMeshR = m;
+    const sock = side < 0 ? sockets.socket_arm_L : sockets.socket_arm_R;
+    sh.add(sock);
+  });
+
+  [-1, 1].forEach(side => {
+    const hip = side < 0 ? anim.hipL : anim.hipR;
+    const m = addGlbPart(hip, glbMap.thigh, {});
+    if (side < 0) anim._cal.thighMeshL = m; else anim._cal.thighMeshR = m;
+    const sock = side < 0 ? sockets.socket_leg_L : sockets.socket_leg_R;
+    hip.add(sock);
+  });
+}
+
 function preloadRegisteredModels(attempt = 0) {
   if (typeof THREE === 'undefined') return;
   if (typeof THREE.GLTFLoader !== 'function') {
@@ -141,8 +471,11 @@ function preloadRegisteredModels(attempt = 0) {
   urls.forEach(url => {
     if (GLB_CACHE.has(url) || GLB_INFLIGHT.has(url)) return;
     GLB_INFLIGHT.add(url);
+    const fetchUrl = IS_CALIBRA_MODE
+      ? (url + (url.indexOf('?') >= 0 ? '&' : '?') + '_cb=' + Date.now())
+      : url;
     loader.load(
-      url,
+      fetchUrl,
       (gltf) => {
         GLB_INFLIGHT.delete(url);
         const sceneRoot = gltf.scene || (gltf.scenes && gltf.scenes[0]);
@@ -1431,7 +1764,20 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
     muzzleTimerL: 0, muzzleTimerR: 0,
     hasLegs: !!(loadout && loadout.legs && loadout.legs !== 'none'),
     heroKey, sockets,
-    bodyMeshes: []
+    bodyMeshes: [],
+    baseYWithLegs: 0.62,
+    baseYNoLegs: 0.92,
+    _cal: {
+      heroKey, charId,
+      baseScale3d: (CHARACTERS[charId] && CHARACTERS[charId].scale3d) || 1.0,
+      torsoMesh: null, headMesh: null,
+      armMeshL: null, armMeshR: null,
+      thighMeshL: null, thighMeshR: null,
+      tailGroup: null, tailMesh: null,
+      armModL: null, armModR: null,
+      legModL: null, legModR: null,
+      coreMod: null
+    }
   };
 
   upperBody.add(anim.headGroup);
@@ -1509,45 +1855,7 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
     anim.isGlbHero = useBaseGlb;
 
     if (useBaseGlb) {
-      // =====================================================================
-      // HEROBOT BASE — Modelli 3D .GLB (testa, torso, braccio, coscia)
-      // =====================================================================
-      addGlbPart(upperBody, baseGlb.torso, { pos: [0, 0.56, 0], scale: 1.24 });
-
-      // Socket Nucleo (alloggiamento esagonale frontale) e Schiena (piastra dorsale)
-      sockets.socket_core.position.set(0, 1.33, 0.33);
-      upperBody.add(sockets.socket_core);
-      sockets.socket_back.position.set(0, 1.38, -0.34);
-      upperBody.add(sockets.socket_back);
-
-      // Testa 3D (include già i due nastri scolpiti, centrata sull'asse del viso)
-      anim.headGroup.position.set(0, 1.76, -0.02);
-      addGlbPart(anim.headGroup, baseGlb.head, { pos: [0.06, -0.02, 0.05], scale: 1.66 });
-
-      // Spalle e Braccia superiori (braccio.glb usato a sinistra e specchiato a destra)
-      anim.shoulderL.position.set(-0.51, 1.62, -0.02);
-      anim.shoulderR.position.set(0.51, 1.62, -0.02);
-      [-1, 1].forEach(side => {
-        const sh = side < 0 ? anim.shoulderL : anim.shoulderR;
-        addGlbPart(sh, baseGlb.arm, {
-          pos: [side * 0.145, -0.70, -0.01],
-          scale: [side < 0 ? 0.82 : -0.82, 0.82, 0.82]
-        });
-        const sock = side < 0 ? sockets.socket_arm_L : sockets.socket_arm_R;
-        sock.position.set(side * 0.145, -0.56, -0.04);
-        sh.add(sock);
-      });
-
-      // Anche e Cosce (coscia.glb simmetrica DX/SX, include già il giunto del ginocchio)
-      anim.hipL.position.set(-0.23, 0.69, 0.01);
-      anim.hipR.position.set(0.23, 0.69, 0.01);
-      [-1, 1].forEach(side => {
-        const hip = side < 0 ? anim.hipL : anim.hipR;
-        addGlbPart(hip, baseGlb.thigh, { pos: [0, -0.59, 0], scale: 0.62 });
-        const sock = side < 0 ? sockets.socket_leg_L : sockets.socket_leg_R;
-        sock.position.set(0, -0.51, 0);
-        hip.add(sock);
-      });
+      buildGlbHeroParts('base', baseGlb, upperBody, lowerBody, anim, sockets);
     } else {
 
       // =====================================================================
@@ -1710,54 +2018,7 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
     anim.isGlbHero = useSpdGlb;
 
     if (useSpdGlb) {
-      // =====================================================================
-      // HEROBOT SPEEDSTER — Modelli 3D .GLB (testa, torso, braccio, coscia)
-      // =====================================================================
-      addGlbPart(upperBody, spdGlb.torso, { pos: [0.015, 0.56, 0], scale: 1.22 });
-
-      // Socket Nucleo (alloggiamento esagonale frontale) e Schiena
-      sockets.socket_core.position.set(0, 1.44, 0.35);
-      upperBody.add(sockets.socket_core);
-      sockets.socket_back.position.set(0, 1.44, -0.31);
-      upperBody.add(sockets.socket_back);
-
-      // Hook pronto per la futura speedster_coda.glb (nessuna coda procedurale sul modello 3D)
-      if (spdGlb.tail && GLB_CACHE.has(spdGlb.tail)) {
-        const tailGroup = new THREE.Group();
-        tailGroup.position.set(0, 0.72, -0.22);
-        addGlbPart(tailGroup, spdGlb.tail, { pos: [0, 0, 0], scale: 1.0 });
-        lowerBody.add(tailGroup);
-        anim.tailSegments.push(tailGroup);
-      }
-
-      // Testa 3D Speedster (speedster_testa.glb)
-      anim.headGroup.position.set(0, 1.80, -0.01);
-      addGlbPart(anim.headGroup, spdGlb.head, { pos: [0, -0.08, 0.06], scale: 1.25 });
-
-      // Spalle e Braccia superiori (speedster_braccio.glb a sinistra e specchiato a destra)
-      anim.shoulderL.position.set(-0.48, 1.60, -0.01);
-      anim.shoulderR.position.set(0.48, 1.60, -0.01);
-      [-1, 1].forEach(side => {
-        const sh = side < 0 ? anim.shoulderL : anim.shoulderR;
-        addGlbPart(sh, spdGlb.arm, {
-          pos: [side * 0.11, -0.68, -0.01],
-          scale: [side < 0 ? 0.80 : -0.80, 0.80, 0.80]
-        });
-        const sock = side < 0 ? sockets.socket_arm_L : sockets.socket_arm_R;
-        sock.position.set(side * 0.11, -0.55, -0.02);
-        sh.add(sock);
-      });
-
-      // Anche e Cosce (speedster_coscia.glb simmetrica DX/SX)
-      anim.hipL.position.set(-0.23, 0.69, 0.01);
-      anim.hipR.position.set(0.23, 0.69, 0.01);
-      [-1, 1].forEach(side => {
-        const hip = side < 0 ? anim.hipL : anim.hipR;
-        addGlbPart(hip, spdGlb.thigh, { pos: [0, -0.59, 0], scale: 0.61 });
-        const sock = side < 0 ? sockets.socket_leg_L : sockets.socket_leg_R;
-        sock.position.set(0, -0.51, 0);
-        hip.add(sock);
-      });
+      buildGlbHeroParts('speedster', spdGlb, upperBody, lowerBody, anim, sockets);
     } else {
     // =====================================================================
     // HEROBOT SPEEDSTER (V3 MAX) — Casco conico aerodinamico raked-back,
@@ -1891,45 +2152,7 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
     anim.isGlbHero = useTankGlb;
 
     if (useTankGlb) {
-      // =====================================================================
-      // HEROBOT TANK — Modelli 3D .GLB (testa, torso, braccio, coscia)
-      // =====================================================================
-      addGlbPart(upperBody, tankGlb.torso, { pos: [0, 0.58, 0], scale: 1.44 });
-
-      // Socket Nucleo frontale e Schiena
-      sockets.socket_core.position.set(0, 1.37, 0.34);
-      upperBody.add(sockets.socket_core);
-      sockets.socket_back.position.set(0, 1.42, -0.32);
-      upperBody.add(sockets.socket_back);
-
-      // Testa 3D Tank (tank_testa.glb)
-      anim.headGroup.position.set(0, 1.88, 0.01);
-      addGlbPart(anim.headGroup, tankGlb.head, { pos: [0, -0.06, 0.02], scale: 0.90 });
-
-      // Spalle e Braccia superiori (tank_braccio.glb a sinistra e specchiato a destra)
-      anim.shoulderL.position.set(-0.56, 1.58, -0.01);
-      anim.shoulderR.position.set(0.56, 1.58, -0.01);
-      [-1, 1].forEach(side => {
-        const sh = side < 0 ? anim.shoulderL : anim.shoulderR;
-        addGlbPart(sh, tankGlb.arm, {
-          pos: [side * 0.14, -0.84, -0.01],
-          scale: [side < 0 ? 1.02 : -1.02, 1.02, 1.02]
-        });
-        const sock = side < 0 ? sockets.socket_arm_L : sockets.socket_arm_R;
-        sock.position.set(side * 0.20, -0.73, -0.01);
-        sh.add(sock);
-      });
-
-      // Anche e Cosce (tank_coscia.glb simmetrica DX/SX)
-      anim.hipL.position.set(-0.27, 0.69, 0.01);
-      anim.hipR.position.set(0.27, 0.69, 0.01);
-      [-1, 1].forEach(side => {
-        const hip = side < 0 ? anim.hipL : anim.hipR;
-        addGlbPart(hip, tankGlb.thigh, { pos: [0, -0.60, 0], scale: 0.68 });
-        const sock = side < 0 ? sockets.socket_leg_L : sockets.socket_leg_R;
-        sock.position.set(0, -0.51, 0);
-        hip.add(sock);
-      });
+      buildGlbHeroParts('tank', tankGlb, upperBody, lowerBody, anim, sockets);
     } else {
     // =====================================================================
     // HEROBOT TANK (V3 MAX) — Cranio bronzo scolpito con sopracciglia e
@@ -2080,13 +2303,14 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
 
   const scale3d = (CHARACTERS[charId] && CHARACTERS[charId].scale3d) || 1.0;
   root.scale.setScalar(scale3d);
+  applyGlbCalibrationToAnim(anim);
   return anim;
 }
 
 function attachArmMod3D(socket, modId, side, anim) {
   if (!modId || modId === 'none') return;
 
-  // Modelli 3D .GLB per MOD braccia (P-STL, H-MG e futuri)
+  // Modelli 3D .GLB per MOD braccia (calibrati da GLB_CALIBRATION)
   const armGlbUrl = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.arms && MODEL_REGISTRY.arms[modId]) || null;
   if (armGlbUrl && GLB_CACHE.has(armGlbUrl)) {
     const g = new THREE.Group();
@@ -2095,51 +2319,18 @@ function attachArmMod3D(socket, modId, side, anim) {
     g.rotation.x = 0.44;
     socket.add(g);
 
-    const hScale = anim.heroKey === 'tank' ? 1.15 : (anim.heroKey === 'speedster' ? 0.90 : 1.0);
-    let muzzlePos = [0, 0.12 * hScale, 0.85 * hScale];
-    let flashScale = 0.92;
-    let flashTex = PROC_TEX.muzzleStar || PROC_TEX.glowOrange;
-
-    if (modId === 'blaster') {
-      // P-STL (assets/mod_pstl.glb)
-      addGlbPart(g, armGlbUrl, { pos: [0, -0.15 * hScale, 0.50 * hScale], scale: 0.97 * hScale });
-      muzzlePos = [0, 0.24 * hScale, 1.11 * hScale];
-      flashScale = 0.88;
-    } else if (modId === 'minigun') {
-      // H-MG (assets/mod_hmg.glb)
-      addGlbPart(g, armGlbUrl, { pos: [0, -0.39 * hScale, 0.54 * hScale], scale: 1.13 * hScale });
-      muzzlePos = [0, 0.05 * hScale, 1.28 * hScale];
-      flashScale = 1.05;
-    } else if (modId === 'pulse_rifle') {
-      // Fucile a Impulsi (assets/mod_double_pulse.glb)
-      addGlbPart(g, armGlbUrl, { pos: [0, -0.50 * hScale, 0.66 * hScale], scale: 1.08 * hScale });
-      muzzlePos = [0, 0.05 * hScale, 1.23 * hScale];
-      flashScale = 0.95;
-      flashTex = PROC_TEX.glowCyan || PROC_TEX.glowOrange;
-    } else if (modId === 'triple') {
-      // Triplo Raggio (assets/mod_trishot_spread.glb)
-      addGlbPart(g, armGlbUrl, { pos: [0, -0.19 * hScale, 0.70 * hScale], scale: 1.12 * hScale });
-      muzzlePos = [0, 0, 1.15 * hScale];
-      flashScale = 1.05;
-      flashTex = PROC_TEX.glowCyan || PROC_TEX.glowOrange;
-    } else if (modId === 'bomber') {
-      // Lancia-Bomba (assets/mod_lancia_bomba.glb)
-      addGlbPart(g, armGlbUrl, { pos: [0, -0.21 * hScale, 0.54 * hScale], scale: 1.12 * hScale });
-      muzzlePos = [0, 0.02 * hScale, 1.14 * hScale];
-      flashScale = 1.05;
-    } else if (modId === 'charged_fist') {
-      // Charged Fist (assets/mod_charged_fist.glb)
-      addGlbPart(g, armGlbUrl, { pos: [0, -0.21 * hScale, 0.54 * hScale], scale: 1.10 * hScale });
-      muzzlePos = [0, 0, 1.12 * hScale];
-      flashScale = 1.15;
-      flashTex = PROC_TEX.glowCyan || PROC_TEX.glowOrange;
-    } else {
-      addGlbPart(g, armGlbUrl, { pos: [0, -0.22 * hScale, 0.36 * hScale], scale: 0.90 * hScale });
-    }
-
-    const flash = addGlowSprite(g, flashTex, flashScale, muzzlePos);
+    const mesh = addGlbPart(g, armGlbUrl, {});
+    const isCyanFlash = (modId === 'pulse_rifle' || modId === 'triple' || modId === 'charged_fist');
+    const flashTex = isCyanFlash ? (PROC_TEX.glowCyan || PROC_TEX.glowOrange) : (PROC_TEX.muzzleStar || PROC_TEX.glowOrange);
+    const flash = addGlowSprite(g, flashTex, 0.92, [0, 0.12, 0.85]);
     flash.visible = false;
-    if (side < 0) anim.muzzleL = flash; else anim.muzzleR = flash;
+    if (side < 0) {
+      anim.muzzleL = flash;
+      if (anim._cal) anim._cal.armModL = { modId, side, group: g, mesh, muzzle: flash };
+    } else {
+      anim.muzzleR = flash;
+      if (anim._cal) anim._cal.armModR = { modId, side, group: g, mesh, muzzle: flash };
+    }
     return;
   }
 
@@ -2229,21 +2420,13 @@ function attachLegMod3D(socket, modId, side, anim) {
   const g = new THREE.Group();
   socket.add(g);
 
-  // Modelli 3D .GLB per MOD gambe (WARBOOTS e futuri)
+  // Modelli 3D .GLB per MOD gambe (calibrati da GLB_CALIBRATION)
   const legGlbUrl = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.legs && MODEL_REGISTRY.legs[modId]) || null;
   if (legGlbUrl && GLB_CACHE.has(legGlbUrl)) {
-    const xzScale = anim.heroKey === 'tank' ? 1.10 : (anim.heroKey === 'speedster' ? 0.92 : 1.0);
-    if (modId === 'dash') {
-      // WARBOOTS (assets/mod_warboots.glb) — altezza Y fissa a 0.90 per appoggiare preciso al suolo su tutti gli Herobot
-      addGlbPart(g, legGlbUrl, { pos: [0, -0.73, 0.01], scale: [0.90 * xzScale, 0.90, 0.90 * xzScale] });
-    } else if (modId === 'turbo') {
-      // TURBOOTS (assets/mod_turboots.glb) — altezza Y fissa a 0.78 per appoggiare preciso sulle ruote al suolo
-      addGlbPart(g, legGlbUrl, { pos: [0, -0.73, 0.01], scale: [0.86 * xzScale, 0.78, 0.86 * xzScale] });
-    } else if (modId === 'harvesting_boots') {
-      // Harvesting Boots (assets/mod_harvesting_boots.glb)
-      addGlbPart(g, legGlbUrl, { pos: [0, -0.73, 0.01], scale: [0.90 * xzScale, 0.90, 0.90 * xzScale] });
-    } else {
-      addGlbPart(g, legGlbUrl, { pos: [0, -0.73, 0.01], scale: [0.90 * xzScale, 0.90, 0.90 * xzScale] });
+    const mesh = addGlbPart(g, legGlbUrl, {});
+    if (anim._cal) {
+      if (side < 0) anim._cal.legModL = { modId, side, group: g, mesh };
+      else anim._cal.legModR = { modId, side, group: g, mesh };
     }
     return;
   }
@@ -2283,34 +2466,9 @@ function attachCoreMod3D(frontSock, backSock, modId, anim) {
   if (!modId || modId === 'none') return;
   const coreGlbUrl = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.cores && MODEL_REGISTRY.cores[modId]) || null;
   if (coreGlbUrl && GLB_CACHE.has(coreGlbUrl)) {
-    const cScale = anim.heroKey === 'tank' ? 1.18 : (anim.heroKey === 'speedster' ? 0.88 : 1.0);
-    if (modId === 'shield') {
-      // Scudo Impulso (assets/mod_scudo.glb)
-      addGlbPart(frontSock, coreGlbUrl, {
-        pos: [0, -0.16 * cScale, -0.07 * cScale],
-        scale: 0.34 * cScale,
-        isBodyPart: true
-      });
-    } else if (modId === 'stealth') {
-      // Manto Stealth (assets/mod_stealth_cloak.glb)
-      addGlbPart(frontSock, coreGlbUrl, {
-        pos: [0, -0.16 * cScale, -0.09 * cScale],
-        scale: 0.34 * cScale,
-        isBodyPart: true
-      });
-    } else if (modId === 'repair_core') {
-      // Regen (assets/mod_regen.glb)
-      addGlbPart(frontSock, coreGlbUrl, {
-        pos: [0, -0.16 * cScale, -0.07 * cScale],
-        scale: 0.34 * cScale,
-        isBodyPart: true
-      });
-    } else {
-      addGlbPart(frontSock, coreGlbUrl, {
-        pos: [0, -0.16 * cScale, -0.07 * cScale],
-        scale: 0.34 * cScale,
-        isBodyPart: true
-      });
+    const mesh = addGlbPart(frontSock, coreGlbUrl, { isBodyPart: true });
+    if (anim._cal) {
+      anim._cal.coreMod = { modId, mesh, frontSock, backSock };
     }
   } else if (modId === 'shield') {
     addToonMesh(frontSock, getCachedGeo('cr_sh_ring', () => new THREE.CylinderGeometry(0.178, 0.178, 0.07, 6)), 0x3a4658, { pos: [0, 0, 0.02], rot: [Math.PI / 2, 0, 0], finish: 'metal', isBodyPart: false });
@@ -2364,7 +2522,24 @@ function animateHerobot3D(anim, t, dt, opts = {}) {
   const stealthOn = !!opts.stealthVisual;
   const hitFlash = !!opts.hitFlash;
 
-  const baseY = anim.hasLegs ? 0.62 : 0.92;
+  const baseY = anim.hasLegs
+    ? (typeof anim.baseYWithLegs === 'number' ? anim.baseYWithLegs : 0.62)
+    : (typeof anim.baseYNoLegs === 'number' ? anim.baseYNoLegs : 0.92);
+
+  if (opts.calibraPose === 'neutral' || opts.calibraPose === 'aim') {
+    anim.bodyGroup.position.y = baseY;
+    anim.upperBody.rotation.set(0, 0, 0);
+    anim.upperBody.scale.set(1, 1, 1);
+    anim.headGroup.rotation.set(0, 0, 0);
+    anim.hipL.rotation.set(0, 0, 0);
+    anim.hipR.rotation.set(0, 0, 0);
+    const armX = opts.calibraPose === 'aim' ? -0.44 : 0;
+    anim.shoulderL.rotation.set(armX, 0, 0);
+    anim.shoulderR.rotation.set(armX, 0, 0);
+    if (anim.muzzleL) anim.muzzleL.visible = !!opts.forceMuzzle;
+    if (anim.muzzleR) anim.muzzleR.visible = !!opts.forceMuzzle;
+    return;
+  }
   const idleSpeed = anim.heroKey === 'tank' ? 2.1 : (anim.heroKey === 'speedster' ? 3.2 : 2.6);
   const idleAmp = anim.heroKey === 'speedster' ? 0.055 : 0.036;
   let targetY = baseY + (isMoving ? Math.abs(Math.sin(t * 11)) * 0.11 : Math.sin(t * idleSpeed) * idleAmp);
@@ -2443,8 +2618,8 @@ function animateHerobot3D(anim, t, dt, opts = {}) {
   const twist = (anim.recoilL - anim.recoilR) * 0.13;
   anim.upperBody.rotation.y = (opts.baseUpperYaw !== undefined ? opts.baseUpperYaw : previewTwist) + twist;
 
-  if (anim.muzzleL) { anim.muzzleTimerL = Math.max(0, anim.muzzleTimerL - dt); anim.muzzleL.visible = anim.muzzleTimerL > 0; }
-  if (anim.muzzleR) { anim.muzzleTimerR = Math.max(0, anim.muzzleTimerR - dt); anim.muzzleR.visible = anim.muzzleTimerR > 0; }
+  if (anim.muzzleL) { anim.muzzleTimerL = Math.max(0, anim.muzzleTimerL - dt); anim.muzzleL.visible = !!opts.forceMuzzle || anim.muzzleTimerL > 0; }
+  if (anim.muzzleR) { anim.muzzleTimerR = Math.max(0, anim.muzzleTimerR - dt); anim.muzzleR.visible = !!opts.forceMuzzle || anim.muzzleTimerR > 0; }
 
   anim.tailSegments.forEach((seg, idx) => {
     const baseY = seg.userData.baseYaw || 0;
@@ -2619,13 +2794,27 @@ function resizeShared3D() {
 }
 window.addEventListener('resize', resizeShared3D);
 
+let _lastRealSelectedChar = null;
+
 function rebuildPreviewHero3D() {
   init3DResources();
   if (!previewScene) return;
+  if (_lastRealSelectedChar !== null && _lastRealSelectedChar !== state.selectedChar) {
+    window.__calibraPreviewChar = null;
+  }
+  _lastRealSelectedChar = state.selectedChar;
+  const activeChar = (IS_CALIBRA_MODE && window.__calibraPreviewChar) ? window.__calibraPreviewChar : state.selectedChar;
+  const baseLoadout = getCharLoadout(activeChar);
+  const activeLoadout = (IS_CALIBRA_MODE && window.__calibraPreviewLoadout)
+    ? Object.assign({}, baseLoadout, window.__calibraPreviewLoadout)
+    : baseLoadout;
   if (previewHeroAnim) previewScene.remove(previewHeroAnim.root);
-  previewHeroAnim = createHerobotModel(state.selectedChar, getCharLoadout(state.selectedChar));
+  previewHeroAnim = createHerobotModel(activeChar, activeLoadout);
   previewScene.add(previewHeroAnim.root);
   if (previewPedestal) previewPedestal.visible = (currentView === 'garage');
+  if (IS_CALIBRA_MODE && typeof window.onCalibraHeroRebuilt === 'function') {
+    window.onCalibraHeroRebuilt(previewHeroAnim, activeChar, activeLoadout);
+  }
 }
 
 function triggerPreviewArmShot(side) {
@@ -2699,7 +2888,16 @@ function startPreviewLoop() {
     const t = now * 0.001;
 
     if (previewHeroAnim) {
-      animateHerobot3D(previewHeroAnim, t, dt, { isMoving: false, isPreview: true });
+      const calPose = IS_CALIBRA_MODE ? (window.__calibraPose || 'idle') : 'idle';
+      const calMuzzle = IS_CALIBRA_MODE && (!!window.__calibraForceMuzzle || calPose === 'aim');
+      animateHerobot3D(previewHeroAnim, t, dt, {
+        isMoving: calPose === 'run',
+        isPreview: calPose === 'idle',
+        calibraPose: calPose,
+        firingL: calPose === 'aim',
+        firingR: calPose === 'aim',
+        forceMuzzle: calMuzzle
+      });
     }
     const isLobby = currentView === 'lobby';
     const distVal = isLobby ? 6.35 : previewCamDist;
