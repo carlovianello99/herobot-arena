@@ -633,7 +633,49 @@ body {
   line-height: 1;
   margin-top: 2px;
   color: #ffffff;
+  text-align: center;
   text-shadow: 0 1.5px 0 #090d1a, 1px 0 0 #090d1a, -1px 0 0 #090d1a, 0 -1px 0 #090d1a;
+}
+
+.mobile-btn-label.mobile-btn-label-mod {
+  max-width: 50px;
+  padding: 0 2px;
+  line-height: 0.98;
+  letter-spacing: 0.01em;
+  word-break: break-word;
+}
+
+.mobile-action-btn.has-mod-name {
+  padding: 2px 2px 3px;
+}
+
+.mobile-action-btn.has-mod-name .mobile-btn-icon {
+  font-size: 17px;
+}
+
+.mobile-action-btn.has-mod-name .mobile-btn-icon .mod-icon-svg {
+  width: 21px;
+  height: 21px;
+}
+
+.mobile-btn-modname {
+  position: relative;
+  z-index: 10;
+  font-family: 'Lilita One', 'Bangers', cursive;
+  letter-spacing: 0.01em;
+  line-height: 0.96;
+  max-width: 52px;
+  padding: 0 2px;
+  margin-top: 1px;
+  text-align: center;
+  color: #fef9c3;
+  word-break: break-word;
+  text-shadow: 0 1px 0 #090d1a, 1px 0 0 #090d1a, -1px 0 0 #090d1a, 0 -1px 0 #090d1a;
+}
+
+.mobile-action-btn.has-mod-name .mobile-btn-label {
+  font-size: 8.5px;
+  margin-top: 1px;
 }
 
 .mobile-btn-cd {
