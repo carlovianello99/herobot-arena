@@ -188,6 +188,29 @@ const MOBILE_CONTROL_META = {
 
 const JOYSTICK_RING_SVG = `<svg class="joystick-ring-svg" viewBox="0 0 112 112" aria-hidden="true"><circle cx="56" cy="56" r="38" fill="none" stroke="rgba(125,211,252,0.28)" stroke-width="1.8" stroke-dasharray="6 5"/><path d="M56 10 L61 18 L51 18 Z" fill="rgba(186,230,253,0.68)"/><path d="M56 102 L61 94 L51 94 Z" fill="rgba(186,230,253,0.68)"/><path d="M10 56 L18 51 L18 61 Z" fill="rgba(186,230,253,0.68)"/><path d="M102 56 L94 51 L94 61 Z" fill="rgba(186,230,253,0.68)"/></svg>`;
 
+function getModCtrlName(ctrlId, itemId) {
+  const item = itemId && ITEMS[itemId];
+  if (item && item.name) return item.name.toUpperCase();
+  const meta = MOBILE_CONTROL_META[ctrlId];
+  return (meta && meta.short) ? meta.short : '';
+}
+
+function getMobileLabelFontSize(text, compact = false) {
+  const s = String(text || '').trim().toUpperCase();
+  const total = s.length;
+  if (total <= 5) return compact ? 8.2 : 9.5;
+  if (total <= 8) return compact ? 7.4 : 8.4;
+  const words = s.replace(/-/g, ' ').split(/\s+/).filter(Boolean);
+  const longest = words.reduce((m, w) => Math.max(m, w.length), total);
+  if (words.length <= 1) {
+    return compact ? 6.6 : 7.5;
+  }
+  if (total <= 11) return compact ? 6.6 : 7.6;
+  if (total <= 13) return compact ? (longest <= 7 ? 6.2 : 5.8) : (longest <= 7 ? 7.2 : 6.7);
+  if (total <= 16) return compact ? 5.7 : 6.5;
+  return compact ? 5.3 : 5.9;
+}
+
 function buildMobileCtrlMarkup(ctrlId, itemId, isSelected = false, isBattle = false) {
   const meta = MOBILE_CONTROL_META[ctrlId] || MOBILE_CONTROL_META.joystick;
   const selRing = isSelected ? 'ring-4 ring-yellow-300' : '';
@@ -196,19 +219,26 @@ function buildMobileCtrlMarkup(ctrlId, itemId, isSelected = false, isBattle = fa
   }
   const fallbackIcons = { leftArm: '🔫', rightArm: '🔫', legs: '👟', core: '🛡️', override: '⚡' };
   const iconHtml = (itemId && ITEMS[itemId]?.icon) || fallbackIcons[ctrlId] || '⚡';
-  let labelTxt = meta.short;
-  if (isBattle) {
-    if (ctrlId === 'override') {
-      labelTxt = '0%';
-    } else if (ctrlId === 'leftArm' || ctrlId === 'rightArm') {
-      const mag = (itemId && ITEMS[itemId]?.magSize) || ITEMS.blaster.magSize;
-      labelTxt = `${mag}/${mag}`;
-    }
-  }
+  const modName = getModCtrlName(ctrlId, itemId);
   const idAttr = isBattle ? ` id="mbtn-${ctrlId}"` : '';
   const cdHtml = isBattle ? `<div id="mcd-${ctrlId}" class="mobile-btn-cd" style="height:${ctrlId === 'override' ? '100%' : '0%'}"></div>` : '';
   const lblIdAttr = isBattle ? ` id="mlbl-${ctrlId}"` : '';
-  return `<div${idAttr} class="mobile-action-btn ${selRing}" style="background:${meta.grad}">${cdHtml}<div class="mobile-btn-icon">${iconHtml}</div><div${lblIdAttr} class="mobile-btn-label">${labelTxt}</div></div>`;
+
+  const showDualNameAndStat = isBattle && (ctrlId === 'leftArm' || ctrlId === 'rightArm' || ctrlId === 'override');
+  if (showDualNameAndStat) {
+    let statusTxt = '0%';
+    if (ctrlId === 'leftArm' || ctrlId === 'rightArm') {
+      const mag = (itemId && ITEMS[itemId]?.magSize) || ITEMS.blaster.magSize;
+      statusTxt = `${mag}/${mag}`;
+    }
+    const nameFs = getMobileLabelFontSize(modName, true);
+    const nowrapCls = modName.length <= 8 ? ' whitespace-nowrap' : '';
+    return `<div${idAttr} class="mobile-action-btn has-mod-name ${selRing}" style="background:${meta.grad}">${cdHtml}<div class="mobile-btn-icon">${iconHtml}</div><div class="mobile-btn-modname${nowrapCls}" style="font-size:${nameFs}px">${modName}</div><div${lblIdAttr} class="mobile-btn-label">${statusTxt}</div></div>`;
+  }
+
+  const lblFs = getMobileLabelFontSize(modName, false);
+  const nowrapCls = modName.length <= 8 ? ' whitespace-nowrap' : '';
+  return `<div${idAttr} class="mobile-action-btn ${selRing}" style="background:${meta.grad}">${cdHtml}<div class="mobile-btn-icon">${iconHtml}</div><div${lblIdAttr} class="mobile-btn-label mobile-btn-label-mod${nowrapCls}" style="font-size:${lblFs}px">${modName}</div></div>`;
 }
 
 function cloneDefaultMobileLayout() {

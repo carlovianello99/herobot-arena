@@ -2301,7 +2301,19 @@ function updateBattle(dt) {
       }
       if (btnEl) btnEl.classList.toggle('on-cd', c > 0.05);
       if (lblEl) {
-        lblEl.textContent = c > 0.05 ? `${c.toFixed(1)}s` : MOBILE_CONTROL_META[id].short;
+        const onCd = c > 0.05;
+        if (onCd) {
+          lblEl.textContent = `${c.toFixed(1)}s`;
+          lblEl.style.fontSize = '9.5px';
+          lblEl.classList.remove('mobile-btn-label-mod', 'whitespace-nowrap');
+        } else {
+          const modName = typeof getModCtrlName === 'function' ? getModCtrlName(id, p.loadout[id]) : (ITEMS[p.loadout[id]]?.name || MOBILE_CONTROL_META[id].short).toUpperCase();
+          const modFs = typeof getMobileLabelFontSize === 'function' ? getMobileLabelFontSize(modName, false) : 8.5;
+          lblEl.textContent = modName;
+          lblEl.style.fontSize = `${modFs}px`;
+          lblEl.classList.add('mobile-btn-label-mod');
+          lblEl.classList.toggle('whitespace-nowrap', modName.length <= 8);
+        }
       }
     });
     const pct = Math.round(p.overrideCharge);
@@ -2395,9 +2407,12 @@ function drawPcSkillBar(ctx, p) {
   const ocSpeed = p.overclockTimer > 0 ? 2 : 1;
   const armL = ITEMS[p.loadout.leftArm] || ITEMS.blaster;
   const armR = ITEMS[p.loadout.rightArm] || ITEMS.blaster;
+  const legItem = ITEMS[p.loadout.legs] || ITEMS.dash;
+  const coreItem = ITEMS[p.loadout.core] || ITEMS.shield;
+  const ovItem = ITEMS[p.loadout.override] || ITEMS.superlaser;
   const slots = [
     {
-      id: 'leftArm', isArm: true, label: 'SX',
+      id: 'leftArm', isArm: true, label: armL.name.toUpperCase(),
       cd: p.cd.leftArm, max: armL.cooldown / ocSpeed,
       ammo: p.ammo.leftArm, maxAmmo: p.maxAmmo.leftArm,
       reload: p.reload.leftArm, reloadMax: p.reloadMax.leftArm,
@@ -2408,7 +2423,7 @@ function drawPcSkillBar(ctx, p) {
       key: formatKeyCode(state.keybinds.leftArm), col: '#0ea5e9'
     },
     {
-      id: 'rightArm', isArm: true, label: 'DX',
+      id: 'rightArm', isArm: true, label: armR.name.toUpperCase(),
       cd: p.cd.rightArm, max: armR.cooldown / ocSpeed,
       ammo: p.ammo.rightArm, maxAmmo: p.maxAmmo.rightArm,
       reload: p.reload.rightArm, reloadMax: p.reloadMax.rightArm,
@@ -2418,11 +2433,11 @@ function drawPcSkillBar(ctx, p) {
       autoReloadUiSpan: p.autoReloadUiSpan ? p.autoReloadUiSpan.rightArm : 0,
       key: formatKeyCode(state.keybinds.rightArm), col: '#3b82f6'
     },
-    { id: 'legs', label: 'GAMBE', cd: p.cd.legs, max: ITEMS[p.loadout.legs].cooldown, key: formatKeyCode(state.keybinds.legs), col: '#10b981' },
-    { id: 'core', label: 'NUCLEO', cd: p.cd.core, max: ITEMS[p.loadout.core].cooldown, key: formatKeyCode(state.keybinds.core), col: '#8b5cf6' },
-    { id: 'override', label: 'SUPER', charge: p.overrideCharge, key: formatKeyCode(state.keybinds.override), col: '#eab308' }
+    { id: 'legs', label: legItem.name.toUpperCase(), cd: p.cd.legs, max: legItem.cooldown, key: formatKeyCode(state.keybinds.legs), col: '#10b981' },
+    { id: 'core', label: coreItem.name.toUpperCase(), cd: p.cd.core, max: coreItem.cooldown, key: formatKeyCode(state.keybinds.core), col: '#8b5cf6' },
+    { id: 'override', label: ovItem.name.toUpperCase(), charge: p.overrideCharge, key: formatKeyCode(state.keybinds.override), col: '#eab308' }
   ];
-  const boxW = 58, boxH = 48, gap = 6;
+  const boxW = 76, boxH = 48, gap = 6;
   const totalW = slots.length * boxW + (slots.length - 1) * gap;
   const startX = (arenaHudW - totalW) / 2;
   const y = arenaHudH - boxH - 10;
@@ -2466,10 +2481,16 @@ function drawPcSkillBar(ctx, p) {
       ctx.beginPath(); ctx.roundRect(x + 2, y + 2, boxW - 4, boxH - 4, 7); ctx.fill();
     }
 
-    ctx.font = '900 8.5px Nunito, sans-serif';
+    const maxLabelW = boxW - 8;
+    let labelFontSize = 8.5;
+    ctx.font = `900 ${labelFontSize}px Nunito, sans-serif`;
+    while (labelFontSize > 5.5 && ctx.measureText(s.label).width > maxLabelW) {
+      labelFontSize -= 0.5;
+      ctx.font = `900 ${labelFontSize}px Nunito, sans-serif`;
+    }
     ctx.textAlign = 'center';
     ctx.fillStyle = '#e2e8f0';
-    ctx.fillText(s.label, x + boxW / 2, y + 13);
+    ctx.fillText(s.label, x + boxW / 2, y + 13, maxLabelW);
 
     if (s.isArm) {
       ctx.font = '900 11px Nunito, sans-serif';
