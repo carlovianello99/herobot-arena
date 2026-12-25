@@ -70,6 +70,9 @@ function createFighter({ id, team, isPlayer, charId, loadout, x, y, diff, isCtf 
     hp: maxHp, maxHp,
     baseSpeed: ch.speed * (ITEMS[loadout.legs]?.speedBonus || 1) * (team === 'red' ? diff.speedMult : 1),
     dmgMult: ch.dmgMult * (team === 'red' ? diff.dmgMult : 1),
+    dmgReduction: ITEMS[loadout.legs]?.dmgReduction || 0,
+    slowTimer: 0,
+    slowMult: 1,
     cd: { leftArm: 0, rightArm: 0, legs: 0, core: 0 },
     ammo: { leftArm: armL.magSize, rightArm: armR.magSize },
     maxAmmo: { leftArm: armL.magSize, rightArm: armR.magSize },
@@ -907,6 +910,8 @@ function fireArm(f, slotKey, aimOpts = null) {
       color: item.color,
       lob: !!item.lob,
       splash: item.splash || 0,
+      slowMult: item.slowMult || 1,
+      slowDur: item.slowDur || 0,
       homing: false,
       maxRange: item.lob ? travelDist : item.range,
       traveled: 0,
@@ -1053,22 +1058,30 @@ function activateOverride(f) {
   }
 }
 
-function damageFighter(target, amount, attacker) {
+function damageFighter(target, amount, attacker, opts = null) {
   if (target.hp <= 0 || (target.dashTimer > 0 && target.dashInvuln)) return;
   if (target.shieldTimer > 0) {
     spawnParticles(target.x, target.y, '#7dd3fc', 5, 110);
     spawnFloatingText(target.x, target.y - 26, 'BLOCCATO', '#7dd3fc', 13);
     return;
   }
-  target.hp = Math.max(0, target.hp - amount);
+  const finalAmount = Math.max(1, Math.round(amount * (1 - (target.dmgReduction || 0))));
+  target.hp = Math.max(0, target.hp - finalAmount);
   target.hitFlash = 0.14;
-  target.overrideCharge = Math.min(100, target.overrideCharge + amount * 0.06);
+  target.overrideCharge = Math.min(100, target.overrideCharge + finalAmount * 0.06);
   if (attacker && attacker.hp > 0) {
-    attacker.overrideCharge = Math.min(100, attacker.overrideCharge + amount * 0.11);
+    attacker.overrideCharge = Math.min(100, attacker.overrideCharge + finalAmount * 0.11);
   }
   playSound('hit');
   spawnParticles(target.x, target.y, target.color, 6, 130);
-  spawnFloatingText(target.x, target.y - 28, `-${amount}`, target.team === 'red' ? '#fde047' : '#fb7185', 16);
+  spawnFloatingText(target.x, target.y - 28, `-${finalAmount}`, target.team === 'red' ? '#fde047' : '#fb7185', 16);
+
+  if (opts && opts.slowDur > 0 && target.hp > 0) {
+    target.slowTimer = Math.max(target.slowTimer || 0, opts.slowDur);
+    target.slowMult = Math.min(target.slowMult || 1, opts.slowMult || 0.8);
+    spawnParticles(target.x, target.y, '#38bdf8', 5, 95);
+    spawnFloatingText(target.x, target.y - 46, '🐌 -20% VEL', '#7dd3fc', 12);
+  }
 
   if (target.hp <= 0) {
     target.minimapFireTimer = 0;
@@ -1417,11 +1430,14 @@ function updateAI(f, dt) {
   const ang = Math.atan2(target.y - f.y, target.x - f.x);
   f.angle = ang;
 
+  const minArmRange = Math.min(ITEMS[f.loadout.leftArm]?.range || 600, ITEMS[f.loadout.rightArm]?.range || 600);
+  const retreatDist = minArmRange < 240 ? 75 : 160;
+  const strafeDist = minArmRange < 240 ? 150 : 300;
   let gx = target.x, gy = target.y;
-  if (d < 160) {
+  if (d < retreatDist) {
     gx = clamp(f.x - Math.cos(ang) * 180, 64, ARENA_W - 64);
     gy = clamp(f.y - Math.sin(ang) * 180, 64, ARENA_H - 64);
-  } else if (d <= 300) {
+  } else if (d <= strafeDist) {
     gx = clamp(f.x + Math.cos(ang + Math.PI / 2) * 160 * f.aiStrafeDir, 64, ARENA_W - 64);
     gy = clamp(f.y + Math.sin(ang + Math.PI / 2) * 160 * f.aiStrafeDir, 64, ARENA_H - 64);
   }
@@ -1511,6 +1527,8 @@ function updateBattle(dt) {
             f.x = f.spawnX;
             f.y = f.spawnY;
             f.shieldTimer = 1.4;
+            f.slowTimer = 0;
+            f.slowMult = 1;
             f.inBush = false;
             f.bushStayTimer = 0;
             f.bushRevealTimer = 0;
@@ -1547,6 +1565,8 @@ function updateBattle(dt) {
         }
       });
       f.turboTimer = Math.max(0, f.turboTimer - dt);
+      f.slowTimer = Math.max(0, (f.slowTimer || 0) - dt);
+      if (f.slowTimer <= 0) f.slowMult = 1;
       f.shieldTimer = Math.max(0, f.shieldTimer - dt);
       f.stealthTimer = Math.max(0, f.stealthTimer - dt);
       f.flyTimer = Math.max(0, f.flyTimer - dt);
@@ -1736,8 +1756,9 @@ function updateBattle(dt) {
         if (Math.random() < 0.65) spawnParticles(f.x, f.y, ITEMS[f.loadout.legs]?.color || '#38bdf8', 1, 45, { life: 0.2, size: 2.8, y3d: 0.7 });
       } else {
         const tm = f.turboTimer > 0 ? (ITEMS[f.loadout.legs]?.turboMult || 1.6) : 1;
-        f.x += f.vx * f.baseSpeed * tm * dt;
-        f.y += f.vy * f.baseSpeed * tm * dt;
+        const sm = f.slowTimer > 0 ? (f.slowMult || 0.8) : 1;
+        f.x += f.vx * f.baseSpeed * tm * sm * dt;
+        f.y += f.vy * f.baseSpeed * tm * sm * dt;
         if (f.turboTimer > 0 && Math.random() < 0.5) {
           spawnParticles(f.x, f.y, '#fb923c', 1, 60, { life: 0.22, size: 3.2, y3d: 0.7 });
         }
@@ -2086,7 +2107,7 @@ function updateBattle(dt) {
         triggerSplashExplosion(p);
       } else if (hitFighter) {
         spawnDirectionalSparks(p.x, p.y, p.vx, p.vy, p.color, 6, { speed: 190, life: 0.22 });
-        damageFighter(hitFighter, p.damage, p.owner);
+        damageFighter(hitFighter, p.damage, p.owner, p.slowDur > 0 ? { slowMult: p.slowMult, slowDur: p.slowDur } : null);
       } else if (hitWall) {
         if (typeof triggerWallHit3D === 'function') triggerWallHit3D(p.x, p.y, p.vx, p.vy);
         spawnDirectionalSparks(p.x, p.y, -p.vx, -p.vy, '#fef08a', 5, { speed: 165, life: 0.2 });

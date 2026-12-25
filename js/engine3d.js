@@ -1886,6 +1886,51 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
     });
     }
   } else {
+    const tankGlb = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.herobots && MODEL_REGISTRY.herobots.tank) || null;
+    const useTankGlb = !!(tankGlb && GLB_CACHE.has(tankGlb.head) && GLB_CACHE.has(tankGlb.torso) && GLB_CACHE.has(tankGlb.arm) && GLB_CACHE.has(tankGlb.thigh));
+    anim.isGlbHero = useTankGlb;
+
+    if (useTankGlb) {
+      // =====================================================================
+      // HEROBOT TANK — Modelli 3D .GLB (testa, torso, braccio, coscia)
+      // =====================================================================
+      addGlbPart(upperBody, tankGlb.torso, { pos: [0, 0.58, 0], scale: 1.44 });
+
+      // Socket Nucleo frontale e Schiena
+      sockets.socket_core.position.set(0, 1.37, 0.34);
+      upperBody.add(sockets.socket_core);
+      sockets.socket_back.position.set(0, 1.42, -0.32);
+      upperBody.add(sockets.socket_back);
+
+      // Testa 3D Tank (tank_testa.glb)
+      anim.headGroup.position.set(0, 1.88, 0.01);
+      addGlbPart(anim.headGroup, tankGlb.head, { pos: [0, -0.06, 0.02], scale: 0.90 });
+
+      // Spalle e Braccia superiori (tank_braccio.glb a sinistra e specchiato a destra)
+      anim.shoulderL.position.set(-0.56, 1.58, -0.01);
+      anim.shoulderR.position.set(0.56, 1.58, -0.01);
+      [-1, 1].forEach(side => {
+        const sh = side < 0 ? anim.shoulderL : anim.shoulderR;
+        addGlbPart(sh, tankGlb.arm, {
+          pos: [side * 0.14, -0.84, -0.01],
+          scale: [side < 0 ? 1.02 : -1.02, 1.02, 1.02]
+        });
+        const sock = side < 0 ? sockets.socket_arm_L : sockets.socket_arm_R;
+        sock.position.set(side * 0.20, -0.73, -0.01);
+        sh.add(sock);
+      });
+
+      // Anche e Cosce (tank_coscia.glb simmetrica DX/SX)
+      anim.hipL.position.set(-0.27, 0.69, 0.01);
+      anim.hipR.position.set(0.27, 0.69, 0.01);
+      [-1, 1].forEach(side => {
+        const hip = side < 0 ? anim.hipL : anim.hipR;
+        addGlbPart(hip, tankGlb.thigh, { pos: [0, -0.60, 0], scale: 0.68 });
+        const sock = side < 0 ? sockets.socket_leg_L : sockets.socket_leg_R;
+        sock.position.set(0, -0.51, 0);
+        hip.add(sock);
+      });
+    } else {
     // =====================================================================
     // HEROBOT TANK (V3 MAX) — Cranio bronzo scolpito con sopracciglia e
     // mascella corazzata, petto e spallacci multi-strato avorio con viti,
@@ -2009,6 +2054,7 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
       hip.add(sock);
       addPomello(sock, 0.22);
     });
+    }
   }
 
   // Attach MODs (Braccio SX, Braccio DX, Gambe, Nucleo)
@@ -2026,7 +2072,7 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
   });
 
   const nameplateAnchor = new THREE.Object3D();
-  const anchorY = heroKey === 'base' ? (anim.isGlbHero ? 1.54 : 1.48) : (heroKey === 'speedster' ? (anim.isGlbHero ? 1.46 : 1.32) : 1.00);
+  const anchorY = heroKey === 'base' ? (anim.isGlbHero ? 1.54 : 1.48) : (heroKey === 'speedster' ? (anim.isGlbHero ? 1.46 : 1.32) : (anim.isGlbHero ? 1.04 : 1.00));
   nameplateAnchor.position.set(0, anchorY, 0);
   anim.headGroup.add(nameplateAnchor);
   anim.nameplateAnchor = nameplateAnchor;
@@ -2075,6 +2121,17 @@ function attachArmMod3D(socket, modId, side, anim) {
       addGlbPart(g, armGlbUrl, { pos: [0, -0.19 * hScale, 0.70 * hScale], scale: 1.12 * hScale });
       muzzlePos = [0, 0, 1.15 * hScale];
       flashScale = 1.05;
+      flashTex = PROC_TEX.glowCyan || PROC_TEX.glowOrange;
+    } else if (modId === 'bomber') {
+      // Lancia-Bomba (assets/mod_lancia_bomba.glb)
+      addGlbPart(g, armGlbUrl, { pos: [0, -0.21 * hScale, 0.54 * hScale], scale: 1.12 * hScale });
+      muzzlePos = [0, 0.02 * hScale, 1.14 * hScale];
+      flashScale = 1.05;
+    } else if (modId === 'charged_fist') {
+      // Charged Fist (assets/mod_charged_fist.glb)
+      addGlbPart(g, armGlbUrl, { pos: [0, -0.21 * hScale, 0.54 * hScale], scale: 1.10 * hScale });
+      muzzlePos = [0, 0, 1.12 * hScale];
+      flashScale = 1.15;
       flashTex = PROC_TEX.glowCyan || PROC_TEX.glowOrange;
     } else {
       addGlbPart(g, armGlbUrl, { pos: [0, -0.22 * hScale, 0.36 * hScale], scale: 0.90 * hScale });
@@ -2155,6 +2212,11 @@ function attachArmMod3D(socket, modId, side, anim) {
     addToonMesh(g, getCachedGeo('bm_rim', () => new THREE.CylinderGeometry(0.288, 0.288, 0.13, 16)), 0x212836, { pos: [0, -0.68, 0], finish: 'metal' });
     addToonMesh(g, getCachedGeo('bm_orb', () => new THREE.SphereGeometry(0.17, 14, 12)), 0xfacc15, { pos: [0, -0.73, 0], emissive: 0xf59e0b, emissiveIntensity: 0.92, finish: 'glow', outline: false, isBodyPart: false });
     muzzleY = -0.84;
+  } else if (modId === 'charged_fist') {
+    addToonMesh(g, makeBeveledBox(0.36, 0.42, 0.36, 0.06, 0.03), 0x3d3b3f, { pos: [0, -0.34, 0], texName: 'metalPanel', finish: 'metal' });
+    addToonMesh(g, makeBeveledBox(0.46, 0.42, 0.44, 0.08, 0.04), 0x693c28, { pos: [0, -0.70, 0], texName: 'tankBronze', finish: 'armor' });
+    addToonMesh(g, makeBeveledBox(0.38, 0.14, 0.14, 0.03, 0.015), 0x38e8ff, { pos: [0, -0.90, 0], emissive: 0x38e8ff, emissiveIntensity: 0.95, finish: 'glow', outline: false, isBodyPart: false });
+    muzzleY = -0.98;
   }
 
   const flash = addGlowSprite(g, PROC_TEX.muzzleStar || PROC_TEX.glowOrange, 0.98, [0, muzzleY, 0]);
@@ -2177,6 +2239,9 @@ function attachLegMod3D(socket, modId, side, anim) {
     } else if (modId === 'turbo') {
       // TURBOOTS (assets/mod_turboots.glb) — altezza Y fissa a 0.78 per appoggiare preciso sulle ruote al suolo
       addGlbPart(g, legGlbUrl, { pos: [0, -0.73, 0.01], scale: [0.86 * xzScale, 0.78, 0.86 * xzScale] });
+    } else if (modId === 'harvesting_boots') {
+      // Harvesting Boots (assets/mod_harvesting_boots.glb)
+      addGlbPart(g, legGlbUrl, { pos: [0, -0.73, 0.01], scale: [0.90 * xzScale, 0.90, 0.90 * xzScale] });
     } else {
       addGlbPart(g, legGlbUrl, { pos: [0, -0.73, 0.01], scale: [0.90 * xzScale, 0.90, 0.90 * xzScale] });
     }
@@ -2207,6 +2272,10 @@ function attachLegMod3D(socket, modId, side, anim) {
     addToonMesh(g, makeTaperedPlate(0.30, 0.24, 0.46, 0.32, 0.04), 0x7c3aed, { pos: [0, -0.28, 0], texName: 'metalPanel', finish: 'armor' });
     addToonMesh(g, makeBeveledBox(0.31, 0.20, 0.50, 0.06, 0.025), 0x232a38, { pos: [0, -0.58, 0.09], finish: 'metal' });
     addToonMesh(g, makeTaperedPlate(0.05, 0.08, 0.38, 0.28, 0.015), 0x4ce8ff, { pos: [side * 0.18, -0.32, -0.14], rot: [0.25, side * 0.24, 0], emissive: 0x38e8ff, emissiveIntensity: 0.76, finish: 'glow', isBodyPart: false });
+  } else if (modId === 'harvesting_boots') {
+    addToonMesh(g, makeTaperedPlate(0.36, 0.32, 0.46, 0.36, 0.045), 0x434a54, { pos: [0, -0.28, 0], texName: 'metalPanel', finish: 'metal' });
+    addToonMesh(g, makeBeveledBox(0.38, 0.23, 0.54, 0.06, 0.03), 0x242328, { pos: [0, -0.58, 0.08], finish: 'metal' });
+    addToonMesh(g, makeBeveledBox(0.30, 0.10, 0.18, 0.02, 0.012), 0x6a6053, { pos: [0, -0.52, 0.26], finish: 'armor' });
   }
 }
 
@@ -2226,6 +2295,13 @@ function attachCoreMod3D(frontSock, backSock, modId, anim) {
       // Manto Stealth (assets/mod_stealth_cloak.glb)
       addGlbPart(frontSock, coreGlbUrl, {
         pos: [0, -0.16 * cScale, -0.09 * cScale],
+        scale: 0.34 * cScale,
+        isBodyPart: true
+      });
+    } else if (modId === 'repair_core') {
+      // Regen (assets/mod_regen.glb)
+      addGlbPart(frontSock, coreGlbUrl, {
+        pos: [0, -0.16 * cScale, -0.07 * cScale],
         scale: 0.34 * cScale,
         isBodyPart: true
       });
@@ -3514,6 +3590,13 @@ function createProjectileVisual3D(weaponId, colorHex, r3d, opts = {}) {
     arcCore.scale.set(r3d * 1.25, r3d * 0.65, r3d * 0.85);
     grp.add(arcOuter, arcCore);
     addCachedGlowSprite(grp, glowKey, r3d * 3.8, [0, 0, 0]);
+  } else if (weaponId === 'charged_fist') {
+    const waveOuter = new THREE.Mesh(SHARED_GEO.projCrescent, outerMat);
+    waveOuter.scale.set(r3d * 1.15, r3d * 0.95, r3d * 1.15);
+    const waveCore = new THREE.Mesh(SHARED_GEO.projCrescent, coreMat);
+    waveCore.scale.set(r3d * 0.95, r3d * 0.55, r3d * 0.72);
+    grp.add(waveOuter, waveCore);
+    addCachedGlowSprite(grp, 'glowOrange', r3d * 3.6, [0, 0, 0]);
   } else if (weaponId === 'pulse_rifle') {
     const outer = new THREE.Mesh(SHARED_GEO.projBolt, outerMat);
     outer.scale.set(r3d * 1.1, r3d * 1.1, r3d * 1.45);
