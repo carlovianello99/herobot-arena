@@ -469,12 +469,15 @@
 
       <div>
         <div class="text-[10px] font-black text-sky-300 mb-1">TIPO DI PARTITA</div>
-        <div class="grid grid-cols-2 gap-2">
-          <button onclick="setGameType('elimination')" id="gtype-elimination" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33] ring-2 ring-white">
-            ⚔️ ELIMINAZIONE<br><span class="text-[9px] font-sans font-bold opacity-95">Elimina gli avversari</span>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button onclick="setGameType('elimination')" id="gtype-elimination" class="brawl-btn py-1.5 px-1.5 text-[11px] bg-[#151c33] ring-2 ring-white">
+            ⚔️ ELIMINAZIONE<br><span class="text-[8.5px] font-sans font-bold opacity-95">Elimina i rivali</span>
           </button>
-          <button onclick="setGameType('ctf')" id="gtype-ctf" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33]">
-            🚩 CATTURA LA BANDIERA<br><span class="text-[9px] font-sans font-bold opacity-95">2 min o 5 bandiere</span>
+          <button onclick="setGameType('ctf')" id="gtype-ctf" class="brawl-btn py-1.5 px-1.5 text-[11px] bg-[#151c33]">
+            🚩 BANDIERA<br><span class="text-[8.5px] font-sans font-bold opacity-95">2 min o 5 pt</span>
+          </button>
+          <button onclick="setGameType('escort')" id="gtype-escort" class="brawl-btn py-1.5 px-1.5 text-[11px] bg-[#151c33]">
+            🤖 SCORTA<br><span class="text-[8.5px] font-sans font-bold opacity-95">3 min • Robot</span>
           </button>
         </div>
       </div>
@@ -574,9 +577,9 @@
   <script src="js/data.js?v=11"></script>
   <script src="js/state.js?v=3"></script>
   <script src="js/calibration_config.js?v=1"></script>
-  <script src="js/engine3d.js?v=14"></script>
-  <script src="js/ui.js?v=4"></script>
-  <script src="js/battle.js?v=10"></script>
+  <script src="js/engine3d.js?v=15"></script>
+  <script src="js/ui.js?v=5"></script>
+  <script src="js/battle.js?v=11"></script>
   <script>
     if (/[?&]calibra=1(&|$)/.test(location.search)) {
       var _calScript = document.createElement('script');
