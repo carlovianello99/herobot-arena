@@ -116,9 +116,11 @@ function startMatch() {
   stopPreviewLoop();
   switchView('battle');
 
+  const activeMap = applyActiveArenaMap(selectedMapId);
+  navGridReady = false;
   mount3DRenderer('arena3dHost');
   clearArena3DDynamic();
-
+  if (typeof rebuildArenaEnvironment3D === 'function') rebuildArenaEnvironment3D(activeMap);
   if (typeof ensureArenaPropsGlb3D === 'function') ensureArenaPropsGlb3D();
   arenaBush3dGroups.forEach(bg => {
     bg.alpha = 1.0;
@@ -132,48 +134,52 @@ function startMatch() {
   const charKeys = Object.keys(CHARACTERS);
   const isCtf = selectedGameType === 'ctf';
 
+  const blueSpawns = selectedBattleMode === '3v3' ? activeMap.spawns.blue3v3 : activeMap.spawns.blue1v1;
+  const redSpawns  = selectedBattleMode === '3v3' ? activeMap.spawns.red3v3  : activeMap.spawns.red1v1;
+
   const player = createFighter({
     id: 'player', team: 'blue', isPlayer: true, charId: state.selectedChar,
     loadout: { ...getCharLoadout(state.selectedChar), override: getEffectiveOverride(state.selectedChar) },
-    x: ARENA_W / 2, y: ARENA_H - 145, diff, isCtf
+    x: blueSpawns[0].x, y: blueSpawns[0].y, diff, isCtf
   });
   const fighters = [player];
 
   if (selectedBattleMode === '3v3') {
-    [-220, 220].forEach((ox, idx) => {
+    blueSpawns.slice(1).forEach((sp, idx) => {
       const cid = charKeys[Math.floor(Math.random() * charKeys.length)];
       fighters.push(createFighter({
         id: `ally_${idx}`, team: 'blue', isPlayer: false, charId: cid,
-        loadout: randomLoadout(cid), x: ARENA_W / 2 + ox, y: ARENA_H - 175, diff, isCtf
+        loadout: randomLoadout(cid), x: sp.x, y: sp.y, diff, isCtf
       }));
     });
-    [-220, 0, 220].forEach((ox, idx) => {
+    redSpawns.forEach((sp, idx) => {
       const cid = charKeys[Math.floor(Math.random() * charKeys.length)];
       fighters.push(createFighter({
         id: `enemy_${idx}`, team: 'red', isPlayer: false, charId: cid,
-        loadout: randomLoadout(cid), x: ARENA_W / 2 + ox, y: 165, diff, isCtf
+        loadout: randomLoadout(cid), x: sp.x, y: sp.y, diff, isCtf
       }));
     });
   } else {
     const cid = charKeys[Math.floor(Math.random() * charKeys.length)];
     fighters.push(createFighter({
       id: 'enemy_0', team: 'red', isPlayer: false, charId: cid,
-      loadout: randomLoadout(cid), x: ARENA_W / 2, y: 155, diff, isCtf
+      loadout: randomLoadout(cid), x: redSpawns[0].x, y: redSpawns[0].y, diff, isCtf
     }));
   }
 
+  const ctfB = activeMap.ctfBases || { blue: { x: ARENA_W / 2, y: ARENA_H - 84 }, red: { x: ARENA_W / 2, y: 84 } };
   const ctfObj = isCtf ? {
     scores: { blue: 0, red: 0 },
     targetScore: 5,
     timeLeft: 120,
     goldenFlag: false,
     bases: {
-      blue: { x: ARENA_W / 2, y: ARENA_H - 84 },
-      red: { x: ARENA_W / 2, y: 84 }
+      blue: { x: ctfB.blue.x, y: ctfB.blue.y },
+      red: { x: ctfB.red.x, y: ctfB.red.y }
     },
     flags: {
-      blue: { team: 'blue', x: ARENA_W / 2, y: ARENA_H - 84, state: 'home', carrier: null },
-      red: { team: 'red', x: ARENA_W / 2, y: 84, state: 'home', carrier: null }
+      blue: { team: 'blue', x: ctfB.blue.x, y: ctfB.blue.y, state: 'home', carrier: null },
+      red: { team: 'red', x: ctfB.red.x, y: ctfB.red.y, state: 'home', carrier: null }
     }
   } : null;
 
@@ -458,22 +464,34 @@ function setupBattleMinimap(fighters) {
   const iconsLayer = document.getElementById('battleMinimapIcons');
   if (!box || !bgCanvas || !iconsLayer) return;
 
+  const isSq = ARENA_W === ARENA_H;
+  bgCanvas.width = isSq ? 78 : 66;
+  bgCanvas.height = isSq ? 78 : 110;
+  box.style.aspectRatio = isSq ? '1 / 1' : '66 / 110';
+  box.style.height = isSq ? (box.clientWidth ? box.clientWidth + 'px' : '64px') : '';
+
   const ctx = bgCanvas.getContext('2d');
   const w = bgCanvas.width, h = bgCanvas.height;
   const sx = w / ARENA_W, sy = h / ARENA_H;
   ctx.clearRect(0, 0, w, h);
 
   // Sfondo arena
-  ctx.fillStyle = '#131d36';
+  ctx.fillStyle = isSq ? '#0f172a' : '#131d36';
   ctx.fillRect(0, 0, w, h);
 
   // Linea metà campo
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
+  ctx.strokeStyle = isSq ? 'rgba(74, 222, 34, 0.45)' : 'rgba(56, 189, 248, 0.6)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(0, h / 2);
   ctx.lineTo(w, h / 2);
   ctx.stroke();
+
+  // Vasche di acido radioattivo
+  ctx.fillStyle = '#4ade22';
+  for (const hz of (ARENA_HAZARDS || [])) {
+    ctx.fillRect(hz.x * sx, hz.y * sy, Math.max(3, hz.w * sx), Math.max(3, hz.h * sy));
+  }
 
   // Cespugli blu
   ctx.fillStyle = 'rgba(56, 189, 248, 0.72)';
@@ -481,7 +499,14 @@ function setupBattleMinimap(fighters) {
     ctx.fillRect(b.x * sx, b.y * sy, Math.max(2, b.w * sx), Math.max(2, b.h * sy));
   }
 
-  // Muri / casse
+  // Casse di legno distruttibili
+  ctx.fillStyle = '#c68b4b';
+  for (const d of (ARENA_DESTRUCTIBLES || [])) {
+    if (d.destroyed) continue;
+    ctx.fillRect(d.x * sx, d.y * sy, Math.max(2, d.w * sx), Math.max(2, d.h * sy));
+  }
+
+  // Muri / casse metalliche
   ctx.fillStyle = '#64748b';
   ctx.strokeStyle = '#090d1a';
   ctx.lineWidth = 0.9;
@@ -743,6 +768,30 @@ function triggerSplashExplosion(p) {
         damageFighter(f, p.damage, p.owner);
       }
     }
+    for (const d of (ARENA_DESTRUCTIBLES || [])) {
+      if (d.destroyed) continue;
+      const cx = d.x + d.w / 2, cy = d.y + d.h / 2;
+      if (dist(p.x, p.y, cx, cy) <= p.splash + Math.max(d.w, d.h) * 0.5) {
+        damageDestructibleCrate(d, p.damage);
+      }
+    }
+  }
+}
+
+function damageDestructibleCrate(crate, amount) {
+  if (!crate || crate.destroyed) return;
+  crate.hp = Math.max(0, crate.hp - Math.round(amount));
+  const cx = crate.x + crate.w / 2, cy = crate.y + crate.h / 2;
+  spawnParticles(cx, cy, '#c68b4b', 5, 110, { life: 0.25, size: 2.8 });
+  if (crate.hp <= 0) {
+    crate.destroyed = true;
+    if (typeof destroyDestructible3D === 'function') destroyDestructible3D(crate);
+    spawnParticles(cx, cy, '#a86f38', 14, 175, { life: 0.45, size: 3.6 });
+    spawnParticles(cx, cy, '#f5d0a9', 8, 140, { life: 0.35, size: 2.6 });
+    playSound('heavy');
+    navGridReady = false;
+  } else {
+    if (typeof damageDestructible3D === 'function') damageDestructible3D(crate);
   }
 }
 
@@ -1114,15 +1163,20 @@ function resolveWallCollision(f) {
   f.x = clamp(f.x, f.radius + 8, ARENA_W - f.radius - 8);
   f.y = clamp(f.y, f.radius + 8, ARENA_H - f.radius - 8);
   if (f.flyTimer > 0) return;
-  for (const w of ARENA_WALLS) {
-    const cx = clamp(f.x, w.x, w.x + w.w);
-    const cy = clamp(f.y, w.y, w.y + w.h);
+  const pushOut = (rect) => {
+    const cx = clamp(f.x, rect.x, rect.x + rect.w);
+    const cy = clamp(f.y, rect.y, rect.y + rect.h);
     const dx = f.x - cx, dy = f.y - cy, d = Math.hypot(dx, dy);
     if (d < f.radius) {
       const p = f.radius - d;
       f.x += (dx / (d || 1)) * p;
       f.y += (dy / (d || 1)) * p;
     }
+  };
+  for (const w of ARENA_WALLS) pushOut(w);
+  for (const h of (ARENA_HAZARDS || [])) pushOut(h);
+  for (const d of (ARENA_DESTRUCTIBLES || [])) {
+    if (!d.destroyed) pushOut(d);
   }
 }
 
@@ -1148,17 +1202,17 @@ function segmentHitsRectT(x1, y1, x2, y2, rx, ry, rw, rh) {
   return t0 <= t1 ? t0 : -1;
 }
 
-// Griglia di navigazione A* (30x50 celle da 32px) per aggirare tutti i muri senza blocchi
+// Griglia di navigazione A* dinamica per aggirare muri, vasche di acido e casse distruttibili
 const NAV_CELL = 32;
-const NAV_COLS = Math.floor(ARENA_W / NAV_CELL);
-const NAV_ROWS = Math.floor(ARENA_H / NAV_CELL);
-const NAV_TOTAL = NAV_COLS * NAV_ROWS;
-const NAV_WALKABLE = new Uint8Array(NAV_TOTAL);
-const _navG = new Float32Array(NAV_TOTAL);
-const _navF = new Float32Array(NAV_TOTAL);
-const _navFrom = new Int32Array(NAV_TOTAL);
-const _navClosed = new Uint8Array(NAV_TOTAL);
-const _navInOpen = new Uint8Array(NAV_TOTAL);
+let NAV_COLS = Math.floor(ARENA_W / NAV_CELL);
+let NAV_ROWS = Math.floor(ARENA_H / NAV_CELL);
+let NAV_TOTAL = NAV_COLS * NAV_ROWS;
+let NAV_WALKABLE = new Uint8Array(NAV_TOTAL);
+let _navG = new Float32Array(NAV_TOTAL);
+let _navF = new Float32Array(NAV_TOTAL);
+let _navFrom = new Int32Array(NAV_TOTAL);
+let _navClosed = new Uint8Array(NAV_TOTAL);
+let _navInOpen = new Uint8Array(NAV_TOTAL);
 const _navOpen = [];
 const _navDirs = [
   [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
@@ -1169,17 +1223,41 @@ let navGridReady = false;
 function initNavGrid() {
   if (navGridReady) return;
   navGridReady = true;
-  const wallPad = 34;
+  NAV_COLS = Math.floor(ARENA_W / NAV_CELL);
+  NAV_ROWS = Math.floor(ARENA_H / NAV_CELL);
+  NAV_TOTAL = NAV_COLS * NAV_ROWS;
+  if (NAV_WALKABLE.length !== NAV_TOTAL) {
+    NAV_WALKABLE = new Uint8Array(NAV_TOTAL);
+    _navG = new Float32Array(NAV_TOTAL);
+    _navF = new Float32Array(NAV_TOTAL);
+    _navFrom = new Int32Array(NAV_TOTAL);
+    _navClosed = new Uint8Array(NAV_TOTAL);
+    _navInOpen = new Uint8Array(NAV_TOTAL);
+  }
+  const wallPad = 30;
   for (let r = 0; r < NAV_ROWS; r++) {
     const cy = (r + 0.5) * NAV_CELL;
     for (let c = 0; c < NAV_COLS; c++) {
       const cx = (c + 0.5) * NAV_CELL;
-      let ok = cx >= 32 && cx <= ARENA_W - 32 && cy >= 32 && cy <= ARENA_H - 32;
+      let ok = cx >= 28 && cx <= ARENA_W - 28 && cy >= 28 && cy <= ARENA_H - 28;
       if (ok) {
         for (const w of ARENA_WALLS) {
           if (cx > w.x - wallPad && cx < w.x + w.w + wallPad && cy > w.y - wallPad && cy < w.y + w.h + wallPad) {
-            ok = false;
-            break;
+            ok = false; break;
+          }
+        }
+      }
+      if (ok) {
+        for (const h of (ARENA_HAZARDS || [])) {
+          if (cx > h.x - wallPad && cx < h.x + h.w + wallPad && cy > h.y - wallPad && cy < h.y + h.h + wallPad) {
+            ok = false; break;
+          }
+        }
+      }
+      if (ok) {
+        for (const d of (ARENA_DESTRUCTIBLES || [])) {
+          if (!d.destroyed && cx > d.x - wallPad && cx < d.x + d.w + wallPad && cy > d.y - wallPad && cy < d.y + d.h + wallPad) {
+            ok = false; break;
           }
         }
       }
@@ -1190,9 +1268,13 @@ function initNavGrid() {
 
 function hasClearPath(x1, y1, x2, y2, pad) {
   for (const w of ARENA_WALLS) {
-    if (segmentHitsRectT(x1, y1, x2, y2, w.x - pad, w.y - pad, w.w + pad * 2, w.h + pad * 2) >= 0) {
-      return false;
-    }
+    if (segmentHitsRectT(x1, y1, x2, y2, w.x - pad, w.y - pad, w.w + pad * 2, w.h + pad * 2) >= 0) return false;
+  }
+  for (const h of (ARENA_HAZARDS || [])) {
+    if (segmentHitsRectT(x1, y1, x2, y2, h.x - pad, h.y - pad, h.w + pad * 2, h.h + pad * 2) >= 0) return false;
+  }
+  for (const d of (ARENA_DESTRUCTIBLES || [])) {
+    if (!d.destroyed && segmentHitsRectT(x1, y1, x2, y2, d.x - pad, d.y - pad, d.w + pad * 2, d.h + pad * 2) >= 0) return false;
   }
   return true;
 }
@@ -1490,6 +1572,7 @@ function updateBattle(dt) {
     }
   }
   if (typeof updateArenaWallHits3D === 'function') updateArenaWallHits3D(dt);
+  if (typeof updateArenaDynamicProps3D === 'function') updateArenaDynamicProps3D(dt, t);
 
   if (bs.countdown > 0) {
     bs.countdown -= dt;
@@ -2084,16 +2167,24 @@ function updateBattle(dt) {
     const expired = p.life <= 0 || reachedRange;
     const outOfBounds = p.x < 0 || p.x > ARENA_W || p.y < 0 || p.y > ARENA_H;
     let hitWall = false;
+    let hitCrate = null;
     if (!outOfBounds && !p.lob) {
       for (const w of ARENA_WALLS) {
         if (p.x + p.radius > w.x && p.x - p.radius < w.x + w.w && p.y + p.radius > w.y && p.y - p.radius < w.y + w.h) {
           hitWall = true; break;
         }
       }
+      if (!hitWall) {
+        for (const d of (ARENA_DESTRUCTIBLES || [])) {
+          if (!d.destroyed && p.x + p.radius > d.x && p.x - p.radius < d.x + d.w && p.y + p.radius > d.y && p.y - p.radius < d.y + d.h) {
+            hitCrate = d; break;
+          }
+        }
+      }
     }
 
     let hitFighter = null;
-    if (!outOfBounds && !hitWall && bs.pendingVictory === null) {
+    if (!outOfBounds && !hitWall && !hitCrate && bs.pendingVictory === null) {
       for (const f of bs.fighters) {
         if (f.team !== p.team && f.hp > 0 && dist(p.x, p.y, f.x, f.y) < f.radius + p.radius) {
           hitFighter = f; break;
@@ -2101,13 +2192,15 @@ function updateBattle(dt) {
       }
     }
 
-    if (hitFighter || hitWall || expired || outOfBounds) {
-      if (p.splash && (hitFighter || hitWall || expired)) {
+    if (hitFighter || hitWall || hitCrate || expired || outOfBounds) {
+      if (p.splash && (hitFighter || hitWall || hitCrate || expired)) {
         if (hitWall && typeof triggerWallHit3D === 'function') triggerWallHit3D(p.x, p.y, p.vx, p.vy);
         triggerSplashExplosion(p);
       } else if (hitFighter) {
         spawnDirectionalSparks(p.x, p.y, p.vx, p.vy, p.color, 6, { speed: 190, life: 0.22 });
         damageFighter(hitFighter, p.damage, p.owner, p.slowDur > 0 ? { slowMult: p.slowMult, slowDur: p.slowDur } : null);
+      } else if (hitCrate) {
+        damageDestructibleCrate(hitCrate, p.damage);
       } else if (hitWall) {
         if (typeof triggerWallHit3D === 'function') triggerWallHit3D(p.x, p.y, p.vx, p.vy);
         spawnDirectionalSparks(p.x, p.y, -p.vx, -p.vy, '#fef08a', 5, { speed: 165, life: 0.2 });
@@ -2246,8 +2339,11 @@ function updateBattle(dt) {
   // Camera 3D stile Brawl Stars che segue il giocatore + screen shake
   const px3 = toWorldX(bs.player.x);
   const pz3 = toWorldZ(bs.player.y);
-  const targetCamX = clamp(px3 * 0.72, -10.5, 10.5);
-  const targetCamZ = clamp(pz3 + 16.5, -18.5, 45.0);
+  const maxCamX = Math.max(10.5, (ARENA_W * WORLD_SCALE) * 0.36);
+  const minCamZ = -(ARENA_H * WORLD_SCALE) * 0.32;
+  const maxCamZ = (ARENA_H * WORLD_SCALE) * 0.48 + 14.5;
+  const targetCamX = clamp(px3 * 0.78, -maxCamX, maxCamX);
+  const targetCamZ = clamp(pz3 + 16.5, minCamZ, maxCamZ);
   bs.cam3x += (targetCamX - bs.cam3x) * Math.min(1, dt * 6.5);
   bs.cam3z += (targetCamZ - bs.cam3z) * Math.min(1, dt * 6.5);
   const sx = bs.shake > 0 ? (Math.random() - 0.5) * bs.shake : 0;
@@ -2694,7 +2790,8 @@ function drawArenaHudOverlay(ctx, bs) {
 
 function renderArena() {
   if (sharedRenderer && arenaScene && arenaCamera) {
-    sharedRenderer.setClearColor(0x1462b3, 1);
+    const bgHex = (typeof getActiveArenaMap === 'function' && getActiveArenaMap().theme === 'factory_night') ? 0x090f1d : 0x1462b3;
+    sharedRenderer.setClearColor(bgHex, 1);
     sharedRenderer.render(arenaScene, arenaCamera);
   }
   const hudCanvas = document.getElementById('arenaHudCanvas');

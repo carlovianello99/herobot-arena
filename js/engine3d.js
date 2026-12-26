@@ -1,7 +1,7 @@
 // =========================================================================
 // 4. MOTORE 3D HD CONDIVISO (THREE.JS + TEXTURE PROCEDURALI + POMELLI)
 // =========================================================================
-const VIEW_W = 480, VIEW_H = 800, CAM_ZOOM = 0.82, ARENA_W = 960, ARENA_H = 1600;
+const VIEW_W = 480, VIEW_H = 800, CAM_ZOOM = 0.82;
 let arenaHudW = VIEW_W, arenaHudH = VIEW_H, arenaHudScale = 1;
 let battleMobileScaleFactor = 1;
 const WORLD_SCALE = 0.04; // 25 px logici = 1.0 unità 3D
@@ -24,6 +24,14 @@ const arenaAimSlots = { leftArm: null, rightArm: null };
 let arenaCtf3d = null;
 let arenaDynamicGroup = null;
 let arenaKeyLight = null;
+let arenaHemiLight = null;
+let arenaRimLight = null;
+let arenaEnvGroup = null;
+let arenaHazardsGroup = null;
+let arenaDestructiblesGroup = null;
+let arenaDestructible3dList = [];
+let arenaAcidTextures = [];
+let arenaExternalFloorTex = null;
 let arenaWall3dTiles = [];
 let arenaWallsGroup = null;
 let arenaBushesGroup = null;
@@ -904,6 +912,69 @@ function init3DResources() {
       ctx.fillRect(x, y, 20, 20);
     });
   });
+
+  PROC_TEX.factoryFloor = makeCanvasTex((ctx, w, h) => {
+    ctx.fillStyle = '#1e2736'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#253042'; ctx.fillRect(10, 10, w - 20, h - 20);
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, w - 10, h - 10);
+    // Subtle industrial grate lines
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(w / 2, 12); ctx.lineTo(w / 2, h - 12);
+    ctx.moveTo(12, h / 2); ctx.lineTo(w - 12, h / 2);
+    ctx.stroke();
+    // Corner bolts
+    ctx.fillStyle = '#0f172a';
+    [[26, 26], [w - 26, 26], [26, h - 26], [w - 26, h - 26]].forEach(([x, y]) => {
+      ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+    });
+  }, 12, 12);
+
+  PROC_TEX.woodCrate = makeCanvasTex((ctx, w, h) => {
+    // Stylized wooden planks
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#c68b4b');
+    g.addColorStop(0.5, '#a86f38');
+    g.addColorStop(1, '#855326');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    // Horizontal plank seams
+    ctx.strokeStyle = '#4a2b11'; ctx.lineWidth = 6;
+    for (let y = 52; y < h - 20; y += 50) {
+      ctx.beginPath(); ctx.moveTo(16, y); ctx.lineTo(w - 16, y); ctx.stroke();
+    }
+    // Outer wooden frame + diagonal brace
+    ctx.strokeStyle = '#5c3616'; ctx.lineWidth = 24;
+    ctx.beginPath(); ctx.moveTo(26, 26); ctx.lineTo(w - 26, h - 26); ctx.stroke();
+    ctx.strokeStyle = '#b97d42'; ctx.lineWidth = 16;
+    ctx.beginPath(); ctx.moveTo(26, 26); ctx.lineTo(w - 26, h - 26); ctx.stroke();
+    ctx.strokeStyle = '#6b3f1a'; ctx.lineWidth = 28;
+    ctx.strokeRect(14, 14, w - 28, h - 28);
+    ctx.strokeStyle = '#241408'; ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, w - 10, h - 10);
+    // Nails
+    ctx.fillStyle = '#1f2937';
+    [[22, 22], [w - 22, 22], [22, h - 22], [w - 22, h - 22], [w / 2, 22], [w / 2, h - 22]].forEach(([x, y]) => {
+      ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.fill();
+    });
+  });
+
+  PROC_TEX.acidVat = makeCanvasTex((ctx, w, h) => {
+    const g = ctx.createRadialGradient(w * 0.5, h * 0.5, 16, w * 0.5, h * 0.5, w * 0.65);
+    g.addColorStop(0, '#84ff2e');
+    g.addColorStop(0.45, '#4ade22');
+    g.addColorStop(0.82, '#1f9d24');
+    g.addColorStop(1, '#115e1b');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    // Toxic bubbles & swirls
+    const bubbles = [[48, 56, 18], [190, 72, 22], [116, 142, 26], [204, 196, 16], [62, 202, 20], [148, 42, 12], [38, 134, 13]];
+    bubbles.forEach(([bx, by, br]) => {
+      ctx.fillStyle = 'rgba(217, 255, 130, 0.45)';
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(236, 255, 186, 0.85)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(bx, by, br * 0.72, -0.4, 1.4); ctx.stroke();
+    });
+  }, 2, 2);
 
   function makeRadial(inner, mid, outer) {
     return makeCanvasTex((ctx, w, h) => {
@@ -3349,102 +3420,307 @@ function buildArenaStadium3D(scene, arenaW3, arenaH3) {
 
 let arenaStadium3d = null;
 
-// --- Costruzione Scena Arena 3D ---
-function initArena3DScene() {
-  arenaScene = new THREE.Scene();
-  arenaScene.background = new THREE.Color(0x1462b3);
-  if (studioEnvMap) arenaScene.environment = studioEnvMap;
-  arenaScene.fog = new THREE.Fog(0x1b74cc, 72, 158);
+// --- Perimetro Industriale Notturno per Fabbrica Herobot ---
+function buildArenaFactoryPerimeter3D(parent, arenaW3, arenaH3) {
+  const g = new THREE.Group();
+  const halfW = arenaW3 / 2;
+  const halfH = arenaH3 / 2;
 
-  arenaCamera = new THREE.PerspectiveCamera(50, VIEW_W / VIEW_H, 0.5, 190);
+  const outerGround = new THREE.Mesh(
+    new THREE.PlaneGeometry(arenaW3 + 84, arenaH3 + 84),
+    new THREE.MeshBasicMaterial({ color: 0x080d19 })
+  );
+  outerGround.rotation.x = -Math.PI / 2;
+  outerGround.position.y = -0.18;
+  g.add(outerGround);
 
-  // Illuminazione stadio futuristico blu/ardesia ad alto contrasto (stile Brawl Stars)
-  arenaScene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.72));
+  const wallMat = new THREE.MeshToonMaterial({ color: 0x263245, gradientMap: TOON_GRADIENT });
+  const darkMat = new THREE.MeshToonMaterial({ color: 0x131b2b, gradientMap: TOON_GRADIENT });
+  const hazardMat = new THREE.MeshBasicMaterial({ map: cloneCanvasTex(PROC_TEX.hazard, 16, 1) });
+  const neonGreenMat = new THREE.MeshBasicMaterial({ color: 0x4ade22 });
+  const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
 
-  arenaKeyLight = new THREE.DirectionalLight(0xfff6e5, 0.96);
-  arenaKeyLight.position.set(16, 32, 18);
-  arenaKeyLight.castShadow = (state.quality3d === 'hd');
-  arenaKeyLight.shadow.mapSize.set(1024, 1024);
-  arenaKeyLight.shadow.camera.left = -22;
-  arenaKeyLight.shadow.camera.right = 22;
-  arenaKeyLight.shadow.camera.top = 35;
-  arenaKeyLight.shadow.camera.bottom = -35;
-  arenaKeyLight.shadow.camera.near = 6;
-  arenaKeyLight.shadow.camera.far = 85;
-  arenaKeyLight.shadow.bias = -0.0008;
-  arenaScene.add(arenaKeyLight);
+  const wallH = 3.2;
+  const thick = 1.6;
+  // Muri perimetrali della fabbrica
+  [
+    [0, wallH / 2, -halfH - thick / 2, arenaW3 + thick * 2, wallH, thick],
+    [0, wallH / 2,  halfH + thick / 2, arenaW3 + thick * 2, 1.5, thick],
+    [-halfW - thick / 2, wallH / 2, 0, thick, wallH, arenaH3],
+    [ halfW + thick / 2, wallH / 2, 0, thick, wallH, arenaH3]
+  ].forEach(([x, y, z, w, h, d]) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+    m.position.set(x, h / 2, z);
+    g.add(m);
+  });
 
-  const aRim = new THREE.DirectionalLight(0x38e8ff, 0.56);
-  aRim.position.set(-16, 18, -22);
-  arenaScene.add(aRim);
+  // Fasce giallo/nere industriali lungo i 4 bordi interni
+  [
+    [0, 0.03, -halfH + 0.16, arenaW3, 0.32],
+    [0, 0.03,  halfH - 0.16, arenaW3, 0.32],
+    [-halfW + 0.16, 0.03, 0, 0.32, arenaH3],
+    [ halfW - 0.16, 0.03, 0, 0.32, arenaH3]
+  ].forEach(([x, y, z, w, d]) => {
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(w, d), hazardMat);
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.set(x, y, z);
+    g.add(strip);
+  });
 
+  // Pilastri industriali e lampioni notturni sul perimetro Nord, Ovest, Est
+  const pillarCoords = [
+    [-halfW - 0.8, -halfH - 0.8], [halfW + 0.8, -halfH - 0.8],
+    [-halfW - 0.8,  halfH + 0.8], [halfW + 0.8,  halfH + 0.8],
+    [-halfW - 0.8, 0], [halfW + 0.8, 0],
+    [0, -halfH - 0.8]
+  ];
+  pillarCoords.forEach(([px, pz]) => {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(2.2, 6.2, 2.2), darkMat);
+    pil.position.set(px, 3.1, pz);
+    g.add(pil);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.28, 2.4), neonGreenMat);
+    cap.position.set(px, 6.25, pz);
+    g.add(cap);
+    if (pz <= 0) {
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 0.6), lampGlowMat);
+      lamp.position.set(px, 5.5, pz + (pz < 0 ? 1.2 : 0));
+      g.add(lamp);
+    }
+  });
+
+  parent.add(g);
+  return g;
+}
+
+// --- Vasche di Acido / Scorie Radioattive 3D ---
+function buildArenaHazards3D() {
+  if (!arenaHazardsGroup) return;
+  clearGroupChildren(arenaHazardsGroup);
+  arenaAcidTextures = [];
+  if (!ARENA_HAZARDS || ARENA_HAZARDS.length === 0) return;
+
+  const rimMat = new THREE.MeshToonMaterial({ color: 0x1e293b, gradientMap: TOON_GRADIENT });
+  const hazStripeMat = new THREE.MeshBasicMaterial({ map: cloneCanvasTex(PROC_TEX.hazard, 4, 1) });
+
+  for (const h of ARENA_HAZARDS) {
+    const w3 = h.w * WORLD_SCALE;
+    const d3 = h.h * WORLD_SCALE;
+    const cx = toWorldX(h.x + h.w / 2);
+    const cz = toWorldZ(h.y + h.h / 2);
+
+    const vatGrp = new THREE.Group();
+    vatGrp.position.set(cx, 0, cz);
+
+    // Superficie acido radioattivo luminoso animato
+    const acidTex = cloneCanvasTex(PROC_TEX.acidVat, 2, 2);
+    arenaAcidTextures.push(acidTex);
+    const acidMat = new THREE.MeshBasicMaterial({ map: acidTex, color: 0xd9ff70 });
+    const acidPlane = new THREE.Mesh(new THREE.PlaneGeometry(w3 - 0.36, d3 - 0.36), acidMat);
+    acidPlane.rotation.x = -Math.PI / 2;
+    acidPlane.position.y = 0.06;
+    vatGrp.add(acidPlane);
+
+    // Alone verde radioattivo sopra la vasca
+    const glow = new THREE.Mesh(
+      new THREE.PlaneGeometry(w3 + 1.4, d3 + 1.4),
+      new THREE.MeshBasicMaterial({ map: PROC_TEX.glowGreen, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.y = 0.12;
+    vatGrp.add(glow);
+
+    // Bordo rialzato di contenimento giallo/nero sui 4 lati
+    const rimH = 0.34, rimT = 0.32;
+    [
+      [0, rimH / 2, -d3 / 2 + rimT / 2, w3, rimH, rimT],
+      [0, rimH / 2,  d3 / 2 - rimT / 2, w3, rimH, rimT],
+      [-w3 / 2 + rimT / 2, rimH / 2, 0, rimT, rimH, d3 - rimT * 2],
+      [ w3 / 2 - rimT / 2, rimH / 2, 0, rimT, rimH, d3 - rimT * 2]
+    ].forEach(([rx, ry, rz, rw, rh, rd]) => {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(rw, rh, rd), rimMat);
+      bar.position.set(rx, ry, rz);
+      vatGrp.add(bar);
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(rw, rd), hazStripeMat);
+      top.rotation.x = -Math.PI / 2;
+      top.position.set(rx, rh + 0.01, rz);
+      vatGrp.add(top);
+    });
+
+    arenaHazardsGroup.add(vatGrp);
+  }
+}
+
+// --- Casse di Legno Distruttibili 3D ---
+function buildArenaDestructibles3D() {
+  if (!arenaDestructiblesGroup) return;
+  clearGroupChildren(arenaDestructiblesGroup);
+  arenaDestructible3dList = [];
+  if (!ARENA_DESTRUCTIBLES || ARENA_DESTRUCTIBLES.length === 0) return;
+
+  const shadowMat = new THREE.MeshBasicMaterial({
+    map: PROC_TEX.crateShadow, transparent: true, depthWrite: false, opacity: 0.78
+  });
+
+  for (const d of ARENA_DESTRUCTIBLES) {
+    const tw = d.w * WORLD_SCALE;
+    const td = d.h * WORLD_SCALE;
+    const h3 = 1.82;
+    const cx = toWorldX(d.x + d.w / 2);
+    const cz = toWorldZ(d.y + d.h / 2);
+
+    const grp = new THREE.Group();
+    grp.position.set(cx, 0, cz);
+
+    const ao = new THREE.Mesh(new THREE.PlaneGeometry(tw * 1.38, td * 1.38), shadowMat);
+    ao.rotation.x = -Math.PI / 2;
+    ao.position.set(0.10, 0.024, 0.12);
+    grp.add(ao);
+
+    const mesh = addToonMesh(grp, new THREE.BoxGeometry(tw * 0.94, h3, td * 0.94), 0xffffff, {
+      pos: [0, h3 / 2, 0], texName: 'woodCrate', unique: true, outlineScale: 1.045
+    });
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+
+    arenaDestructiblesGroup.add(grp);
+    const entry = { data: d, grp, mesh, baseY: h3 / 2, hitTimer: 0 };
+    d._mesh3d = entry;
+    arenaDestructible3dList.push(entry);
+  }
+}
+
+function damageDestructible3D(crateData) {
+  const entry = crateData && crateData._mesh3d;
+  if (!entry) return;
+  entry.hitTimer = 0.16;
+  const ratio = clamp(crateData.hp / (crateData.maxHp || 260), 0.25, 1);
+  if (entry.mesh && entry.mesh.material && entry.mesh.material.color) {
+    entry.mesh.material.color.setRGB(0.65 + 0.35 * ratio, 0.55 + 0.45 * ratio, 0.50 + 0.50 * ratio);
+  }
+}
+
+function destroyDestructible3D(crateData) {
+  const entry = crateData && crateData._mesh3d;
+  if (!entry) return;
+  entry.grp.visible = false;
+}
+
+function updateArenaDynamicProps3D(dt, t) {
+  // Animazione scorrimento acido radioattivo
+  if (arenaAcidTextures && arenaAcidTextures.length > 0) {
+    for (const tex of arenaAcidTextures) {
+      tex.offset.x = (t * 0.07) % 1;
+      tex.offset.y = Math.sin(t * 0.8) * 0.06;
+    }
+  }
+  // Vibrazione casse di legno colpite
+  for (const entry of arenaDestructible3dList) {
+    if (!entry.grp.visible) continue;
+    if (entry.hitTimer > 0) {
+      entry.hitTimer = Math.max(0, entry.hitTimer - dt);
+      const p = entry.hitTimer / 0.16;
+      const s = 1 + Math.sin(p * Math.PI * 3) * 0.08 * p;
+      entry.mesh.scale.set(s, 1 - 0.06 * p, s);
+    } else if (entry.mesh.scale.x !== 1) {
+      entry.mesh.scale.set(1, 1, 1);
+    }
+  }
+}
+
+// --- Ricostruzione Ambiente 3D per la Mappa Attiva (Stadio o Fabbrica) ---
+function rebuildArenaEnvironment3D(mapCfg) {
+  if (!arenaScene || !arenaEnvGroup) return;
+  const m = mapCfg || (typeof getActiveArenaMap === 'function' ? getActiveArenaMap() : { theme: 'stadium', w: 960, h: 1600 });
+  const isFactory = m.theme === 'factory_night';
   const arenaW3 = ARENA_W * WORLD_SCALE;
   const arenaH3 = ARENA_H * WORLD_SCALE;
 
-  // Pavimento stadio leggermente desaturato per far risaltare Herobot e colpi saturi
+  clearGroupChildren(arenaEnvGroup);
+  arenaStadium3d = null;
+
+  // Illuminazione & Atmosfera
+  if (isFactory) {
+    arenaScene.background = new THREE.Color(0x090f1d);
+    arenaScene.fog = new THREE.Fog(0x0b1324, 62, 148);
+    if (arenaHemiLight) { arenaHemiLight.color.setHex(0x64748b); arenaHemiLight.groundColor.setHex(0x0f172a); arenaHemiLight.intensity = 0.62; }
+    if (arenaKeyLight) { arenaKeyLight.color.setHex(0xffe6b3); arenaKeyLight.intensity = 0.88; }
+    if (arenaRimLight) { arenaRimLight.color.setHex(0x4ade22); arenaRimLight.intensity = 0.62; }
+  } else {
+    arenaScene.background = new THREE.Color(0x1462b3);
+    arenaScene.fog = new THREE.Fog(0x1b74cc, 72, 158);
+    if (arenaHemiLight) { arenaHemiLight.color.setHex(0xdbeafe); arenaHemiLight.groundColor.setHex(0x1e293b); arenaHemiLight.intensity = 0.72; }
+    if (arenaKeyLight) { arenaKeyLight.color.setHex(0xfff6e5); arenaKeyLight.intensity = 0.96; }
+    if (arenaRimLight) { arenaRimLight.color.setHex(0x38e8ff); arenaRimLight.intensity = 0.56; }
+  }
+
+  // Pavimento
+  const floorTex = isFactory ? PROC_TEX.factoryFloor : (arenaExternalFloorTex || PROC_TEX.stadiumFloor);
   arenaFloorMat = new THREE.MeshToonMaterial({
-    color: 0xe6edf5,
-    map: PROC_TEX.stadiumFloor,
+    color: isFactory ? 0xdbe4f0 : 0xe6edf5,
+    map: floorTex,
     gradientMap: TOON_GRADIENT
   });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(arenaW3, arenaH3), arenaFloorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  arenaScene.add(floor);
+  arenaEnvGroup.add(floor);
 
-  // --- Decal tattici nitidi sul terreno (centrocampo, corsie, spawn blu/rosso, AO bordi) ---
+  // Decal tattici sul pavimento
   const decalGroup = new THREE.Group();
-  const cyanLineMat = new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.42, depthWrite: false });
-  const softLineMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.18, depthWrite: false });
+  const lineCol = isFactory ? 0x4ade22 : 0x38e8ff;
+  const cyanLineMat = new THREE.MeshBasicMaterial({ color: lineCol, transparent: true, opacity: isFactory ? 0.26 : 0.42, depthWrite: false });
+  const softLineMat = new THREE.MeshBasicMaterial({ color: isFactory ? 0x94a3b8 : 0xbae6fd, transparent: true, opacity: 0.16, depthWrite: false });
 
-  // Linea di metà campo
   const midLine = new THREE.Mesh(new THREE.PlaneGeometry(arenaW3 - 0.8, 0.24), cyanLineMat);
   midLine.rotation.x = -Math.PI / 2;
   midLine.position.y = 0.016;
   decalGroup.add(midLine);
 
-  // Cerchio di centrocampo doppio
-  const centerOuter = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.5, 40), cyanLineMat);
-  centerOuter.rotation.x = -Math.PI / 2;
-  centerOuter.position.y = 0.017;
-  const centerInner = new THREE.Mesh(
-    new THREE.CircleGeometry(4.2, 40),
-    new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.09, depthWrite: false })
-  );
-  centerInner.rotation.x = -Math.PI / 2;
-  centerInner.position.y = 0.014;
-  decalGroup.add(centerOuter, centerInner);
+  if (!isFactory) {
+    const centerOuter = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.5, 40), cyanLineMat);
+    centerOuter.rotation.x = -Math.PI / 2;
+    centerOuter.position.y = 0.017;
+    const centerInner = new THREE.Mesh(
+      new THREE.CircleGeometry(4.2, 40),
+      new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.09, depthWrite: false })
+    );
+    centerInner.rotation.x = -Math.PI / 2;
+    centerInner.position.y = 0.014;
+    decalGroup.add(centerOuter, centerInner);
 
-  // Linee corsie laterali (sx / dx)
-  [-arenaW3 * 0.27, arenaW3 * 0.27].forEach(lx => {
-    const lane = new THREE.Mesh(new THREE.PlaneGeometry(0.14, arenaH3 - 5.0), softLineMat);
-    lane.rotation.x = -Math.PI / 2;
-    lane.position.set(lx, 0.014, 0);
-    decalGroup.add(lane);
-  });
+    [-arenaW3 * 0.27, arenaW3 * 0.27].forEach(lx => {
+      const lane = new THREE.Mesh(new THREE.PlaneGeometry(0.14, arenaH3 - 5.0), softLineMat);
+      lane.rotation.x = -Math.PI / 2;
+      lane.position.set(lx, 0.014, 0);
+      decalGroup.add(lane);
+    });
+  }
 
   // Pedane di spawn Blu (Sud) e Rossa (Nord)
+  const padZ = isFactory ? arenaH3 * 0.455 : arenaH3 * 0.415;
+  const padW = isFactory ? arenaW3 * 0.34 : arenaW3 * 0.56;
+  const padD = isFactory ? 2.2 : 3.6;
   [
-    { z:  arenaH3 * 0.415, col: 0x38bdf8 },
-    { z: -arenaH3 * 0.415, col: 0xf43f5e }
+    { z:  padZ, col: 0x38bdf8 },
+    { z: -padZ, col: 0xf43f5e }
   ].forEach(pad => {
     const padFill = new THREE.Mesh(
-      new THREE.PlaneGeometry(arenaW3 * 0.56, 3.6),
-      new THREE.MeshBasicMaterial({ color: pad.col, transparent: true, opacity: 0.13, depthWrite: false })
+      new THREE.PlaneGeometry(padW, padD),
+      new THREE.MeshBasicMaterial({ color: pad.col, transparent: true, opacity: 0.16, depthWrite: false })
     );
     padFill.rotation.x = -Math.PI / 2;
     padFill.position.set(0, 0.015, pad.z);
     const padBorder = new THREE.Mesh(
-      new THREE.PlaneGeometry(arenaW3 * 0.56, 0.16),
-      new THREE.MeshBasicMaterial({ color: pad.col, transparent: true, opacity: 0.55, depthWrite: false })
+      new THREE.PlaneGeometry(padW, 0.16),
+      new THREE.MeshBasicMaterial({ color: pad.col, transparent: true, opacity: 0.58, depthWrite: false })
     );
     padBorder.rotation.x = -Math.PI / 2;
-    padBorder.position.set(0, 0.017, pad.z + (pad.z > 0 ? -1.8 : 1.8));
+    padBorder.position.set(0, 0.017, pad.z + (pad.z > 0 ? -padD / 2 : padD / 2));
     decalGroup.add(padFill, padBorder);
   });
 
-  // Leggera fascia AO scura lungo i 4 bordi del campo
-  const edgeAoMat = new THREE.MeshBasicMaterial({ color: 0x09111f, transparent: true, opacity: 0.28, depthWrite: false });
+  // Fascia AO lungo i 4 bordi
+  const edgeAoMat = new THREE.MeshBasicMaterial({ color: 0x09111f, transparent: true, opacity: 0.32, depthWrite: false });
   [
     [0, -arenaH3 / 2 + 0.55, arenaW3, 1.1],
     [0,  arenaH3 / 2 - 0.55, arenaW3, 1.1],
@@ -3456,18 +3732,62 @@ function initArena3DScene() {
     ao.position.set(ex, 0.012, ez);
     decalGroup.add(ao);
   });
-  arenaScene.add(decalGroup);
+  arenaEnvGroup.add(decalGroup);
 
-  // Spalti 3D completi in stile Lobby attorno a tutta l'arena
-  arenaStadium3d = buildArenaStadium3D(arenaScene, arenaW3, arenaH3);
+  if (isFactory) {
+    buildArenaFactoryPerimeter3D(arenaEnvGroup, arenaW3, arenaH3);
+  } else {
+    arenaStadium3d = buildArenaStadium3D(arenaEnvGroup, arenaW3, arenaH3);
+  }
 
-  // Gruppi dedicati per Muri/Casse e Cespugli 3D (aggiornati automaticamente a .glb + InstancedMesh appena caricati)
+  buildArenaWalls3D();
+  buildArenaBushes3D();
+  buildArenaHazards3D();
+  buildArenaDestructibles3D();
+}
+
+// --- Costruzione Scena Arena 3D ---
+function initArena3DScene() {
+  arenaScene = new THREE.Scene();
+  arenaScene.background = new THREE.Color(0x1462b3);
+  if (studioEnvMap) arenaScene.environment = studioEnvMap;
+  arenaScene.fog = new THREE.Fog(0x1b74cc, 72, 158);
+
+  arenaCamera = new THREE.PerspectiveCamera(50, VIEW_W / VIEW_H, 0.5, 190);
+
+  arenaHemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.72);
+  arenaScene.add(arenaHemiLight);
+
+  arenaKeyLight = new THREE.DirectionalLight(0xfff6e5, 0.96);
+  arenaKeyLight.position.set(16, 32, 18);
+  arenaKeyLight.castShadow = (state.quality3d === 'hd');
+  arenaKeyLight.shadow.mapSize.set(1024, 1024);
+  arenaKeyLight.shadow.camera.left = -28;
+  arenaKeyLight.shadow.camera.right = 28;
+  arenaKeyLight.shadow.camera.top = 35;
+  arenaKeyLight.shadow.camera.bottom = -35;
+  arenaKeyLight.shadow.camera.near = 6;
+  arenaKeyLight.shadow.camera.far = 90;
+  arenaKeyLight.shadow.bias = -0.0008;
+  arenaScene.add(arenaKeyLight);
+
+  arenaRimLight = new THREE.DirectionalLight(0x38e8ff, 0.56);
+  arenaRimLight.position.set(-16, 18, -22);
+  arenaScene.add(arenaRimLight);
+
+  arenaEnvGroup = new THREE.Group();
+  arenaScene.add(arenaEnvGroup);
+
   arenaWallsGroup = new THREE.Group();
   arenaScene.add(arenaWallsGroup);
   arenaBushesGroup = new THREE.Group();
   arenaScene.add(arenaBushesGroup);
-  buildArenaWalls3D();
-  buildArenaBushes3D();
+  arenaHazardsGroup = new THREE.Group();
+  arenaScene.add(arenaHazardsGroup);
+  arenaDestructiblesGroup = new THREE.Group();
+  arenaScene.add(arenaDestructiblesGroup);
+
+  rebuildArenaEnvironment3D(typeof getActiveArenaMap === 'function' ? getActiveArenaMap() : null);
 
   // Mirino Lock-On rotante ai piedi del nemico bersagliato
   arenaLockReticle = new THREE.Group();
@@ -3574,9 +3894,13 @@ function tryLoadExternalArenaFloor() {
       tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.magFilter = THREE.LinearFilter;
       tex.needsUpdate = true;
-      arenaFloorMat.color.setHex(0xe4ecf4);
-      arenaFloorMat.map = tex;
-      arenaFloorMat.needsUpdate = true;
+      arenaExternalFloorTex = tex;
+      const curMap = typeof getActiveArenaMap === 'function' ? getActiveArenaMap() : null;
+      if (!curMap || curMap.theme === 'stadium') {
+        arenaFloorMat.color.setHex(0xe4ecf4);
+        arenaFloorMat.map = tex;
+        arenaFloorMat.needsUpdate = true;
+      }
     } catch (err) {
       // In caso di errore (es. apertura da file:// locale), mantiene la texture procedurale HD
       console.warn('Fallback pavimento procedurale:', err);

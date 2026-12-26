@@ -374,6 +374,10 @@ function closeModePickerModal() {
   renderLobby();
 }
 function syncModePickerButtons() {
+  ['stadium', 'fabbrica'].forEach(mid => {
+    const btn = document.getElementById(`map-${mid}`);
+    if (btn) { btn.classList.toggle('ring-2', mid === selectedMapId); btn.classList.toggle('ring-white', mid === selectedMapId); }
+  });
   ['elimination', 'ctf'].forEach(t => {
     const btn = document.getElementById(`gtype-${t}`);
     if (btn) { btn.classList.toggle('ring-2', t === selectedGameType); btn.classList.toggle('ring-white', t === selectedGameType); }
@@ -387,6 +391,7 @@ function syncModePickerButtons() {
     if (btn) { btn.classList.toggle('ring-2', d === selectedDifficulty); btn.classList.toggle('ring-white', d === selectedDifficulty); }
   });
 }
+function setArenaMap(mapId) { selectedMapId = ARENA_MAPS[mapId] ? mapId : 'stadium'; playSound('click'); syncModePickerButtons(); renderLobby(); }
 function setGameType(type) { selectedGameType = type; playSound('click'); syncModePickerButtons(); renderLobby(); }
 function setBattleMode(mode) { selectedBattleMode = mode; playSound('click'); syncModePickerButtons(); renderLobby(); }
 function setDifficulty(diff) { selectedDifficulty = diff; playSound('click'); syncModePickerButtons(); renderLobby(); }
@@ -414,6 +419,9 @@ function renderLobby() {
     thumb.className = `w-8 h-8 rounded-lg ${isCtf ? 'bg-rose-600' : 'bg-emerald-600'} border-2 border-[#090d1a] flex items-center justify-center text-base shrink-0`;
   }
   if (title) title.textContent = isCtf ? 'CATTURA LA BANDIERA' : 'ELIMINAZIONE';
+  const mapEl = document.getElementById('lobbyModeMap');
+  const activeMap = typeof getActiveArenaMap === 'function' ? getActiveArenaMap() : { icon: '🏟️', shortName: 'STADIO' };
+  if (mapEl) mapEl.textContent = `${activeMap.icon} ${activeMap.shortName}`;
   if (fmt) fmt.textContent = selectedBattleMode === '3v3' ? '3 vs 3' : '1 vs 1';
   if (diffEl) diffEl.textContent = diffCfg.label;
 
