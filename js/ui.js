@@ -378,7 +378,7 @@ function syncModePickerButtons() {
     const btn = document.getElementById(`map-${mid}`);
     if (btn) { btn.classList.toggle('ring-2', mid === selectedMapId); btn.classList.toggle('ring-white', mid === selectedMapId); }
   });
-  ['elimination', 'ctf'].forEach(t => {
+  ['elimination', 'ctf', 'escort'].forEach(t => {
     const btn = document.getElementById(`gtype-${t}`);
     if (btn) { btn.classList.toggle('ring-2', t === selectedGameType); btn.classList.toggle('ring-white', t === selectedGameType); }
   });
@@ -408,6 +408,7 @@ function renderLobby() {
   document.getElementById('lobbyLevelVal').textContent = prog.level;
 
   const isCtf = selectedGameType === 'ctf';
+  const isEscort = selectedGameType === 'escort';
   const thumb = document.getElementById('lobbyModeThumb');
   const title = document.getElementById('lobbyModeTitle');
   const fmt = document.getElementById('lobbyModeFormat');
@@ -415,10 +416,11 @@ function renderLobby() {
   const diffCfg = DIFFICULTIES[selectedDifficulty] || DIFFICULTIES.normal;
 
   if (thumb) {
-    thumb.textContent = isCtf ? '🚩' : '⚔️';
-    thumb.className = `w-8 h-8 rounded-lg ${isCtf ? 'bg-rose-600' : 'bg-emerald-600'} border-2 border-[#090d1a] flex items-center justify-center text-base shrink-0`;
+    thumb.textContent = isCtf ? '🚩' : (isEscort ? '🤖' : '⚔️');
+    const bgCls = isCtf ? 'bg-rose-600' : (isEscort ? 'bg-amber-500' : 'bg-emerald-600');
+    thumb.className = `w-8 h-8 rounded-lg ${bgCls} border-2 border-[#090d1a] flex items-center justify-center text-base shrink-0`;
   }
-  if (title) title.textContent = isCtf ? 'CATTURA LA BANDIERA' : 'ELIMINAZIONE';
+  if (title) title.textContent = isCtf ? 'CATTURA LA BANDIERA' : (isEscort ? 'SCORTA' : 'ELIMINAZIONE');
   const mapEl = document.getElementById('lobbyModeMap');
   const activeMap = typeof getActiveArenaMap === 'function' ? getActiveArenaMap() : { icon: '🏟️', shortName: 'STADIO' };
   if (mapEl) mapEl.textContent = `${activeMap.icon} ${activeMap.shortName}`;

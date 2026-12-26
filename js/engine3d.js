@@ -22,6 +22,7 @@ let arenaLockReticle = null, arenaLockOuter = null;
 let arenaAimPreviewGroup = null;
 const arenaAimSlots = { leftArm: null, rightArm: null };
 let arenaCtf3d = null;
+let arenaEscort3d = null;
 let arenaDynamicGroup = null;
 let arenaKeyLight = null;
 let arenaHemiLight = null;
@@ -3864,6 +3865,107 @@ function buildArenaCtf3D(ctf) {
     obj.flags[team] = fl;
   });
   return obj;
+}
+
+function buildArenaEscort3D(escort) {
+  if (!escort || !arenaDynamicGroup) return null;
+  const teamCol = escort.escortTeam === 'blue' ? 0x38bdf8 : 0xf43f5e;
+  const trackGrp = new THREE.Group();
+
+  // Binario / linea luminosa a terra lungo i waypoint del percorso
+  const railMat = new THREE.MeshBasicMaterial({ color: teamCol, transparent: true, opacity: 0.55, depthWrite: false });
+  const coreRailMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.72, depthWrite: false });
+  const pts = escort.path || [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const x1 = toWorldX(pts[i].x), z1 = toWorldZ(pts[i].y);
+    const x2 = toWorldX(pts[i + 1].x), z2 = toWorldZ(pts[i + 1].y);
+    const dx = x2 - x1, dz = z2 - z1;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.05) continue;
+    const ang = Math.atan2(dx, dz);
+
+    const seg = new THREE.Mesh(new THREE.PlaneGeometry(0.55, len), railMat);
+    seg.rotation.x = -Math.PI / 2;
+    seg.rotation.z = -ang;
+    seg.position.set((x1 + x2) / 2, 0.032, (z1 + z2) / 2);
+    trackGrp.add(seg);
+
+    const inner = new THREE.Mesh(new THREE.PlaneGeometry(0.16, len), coreRailMat);
+    inner.rotation.x = -Math.PI / 2;
+    inner.rotation.z = -ang;
+    inner.position.set((x1 + x2) / 2, 0.036, (z1 + z2) / 2);
+    trackGrp.add(inner);
+  }
+
+  // Pedana di arrivo allo spawn avversario
+  const endPt = pts[pts.length - 1];
+  if (endPt) {
+    const goalGrp = new THREE.Group();
+    goalGrp.position.set(toWorldX(endPt.x), 0.04, toWorldZ(endPt.y));
+    const goalRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.75, 2.15, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+    );
+    goalRing.rotation.x = -Math.PI / 2;
+    const goalFill = new THREE.Mesh(
+      new THREE.CircleGeometry(1.75, 28),
+      new THREE.MeshBasicMaterial({ color: teamCol, side: THREE.DoubleSide, transparent: true, opacity: 0.25 })
+    );
+    goalFill.rotation.x = -Math.PI / 2;
+    goalGrp.add(goalFill, goalRing);
+    trackGrp.add(goalGrp);
+  }
+  arenaDynamicGroup.add(trackGrp);
+
+  // Modello 3D del Robot di Scorta (chassis cingolato + nucleo luminoso + beacon)
+  const robotGrp = new THREE.Group();
+  robotGrp.position.set(toWorldX(escort.x), 0, toWorldZ(escort.y));
+
+  // Anello zona di controllo a terra
+  const ctrlR3 = escort.controlRadius * WORLD_SCALE;
+  const zoneRingMat = new THREE.MeshBasicMaterial({ color: teamCol, side: THREE.DoubleSide, transparent: true, opacity: 0.78, depthWrite: false });
+  const zoneFillMat = new THREE.MeshBasicMaterial({ color: teamCol, side: THREE.DoubleSide, transparent: true, opacity: 0.14, depthWrite: false });
+  const zoneRing = new THREE.Mesh(new THREE.RingGeometry(ctrlR3 - 0.18, ctrlR3, 36), zoneRingMat);
+  zoneRing.rotation.x = -Math.PI / 2;
+  zoneRing.position.y = 0.045;
+  const zoneFill = new THREE.Mesh(new THREE.CircleGeometry(ctrlR3 - 0.18, 36), zoneFillMat);
+  zoneFill.rotation.x = -Math.PI / 2;
+  zoneFill.position.y = 0.04;
+  robotGrp.add(zoneFill, zoneRing);
+
+  // Corpo orientabile del robot
+  const body = new THREE.Group();
+  robotGrp.add(body);
+  // Cingoli laterali
+  [-0.92, 0.92].forEach(sx => {
+    addToonMesh(body, new THREE.BoxGeometry(0.42, 0.65, 2.2), 0x1e293b, { pos: [sx, 0.36, 0], finish: 'metal' });
+  });
+  // Scafo centrale corazzato
+  addToonMesh(body, makeBeveledBox(1.55, 0.95, 1.85, 0.12, 0.05), 0xe2e8f0, { pos: [0, 0.88, 0], texName: 'metalPanel', finish: 'armor' });
+  addToonMesh(body, makeBeveledBox(1.25, 0.35, 1.45, 0.08, 0.03), teamCol, { pos: [0, 1.48, -0.05], finish: 'armor' });
+  // Visiera frontale e nucleo energetico
+  addToonMesh(body, makeBeveledBox(0.95, 0.32, 0.18, 0.05, 0.02), 0x0f172a, { pos: [0, 1.02, 0.92], outline: false });
+  const coreBeacon = addToonMesh(body, new THREE.SphereGeometry(0.28, 12, 10), teamCol, {
+    pos: [0, 1.88, -0.05], emissive: teamCol, emissiveIntensity: 0.9, finish: 'glow', outline: false
+  });
+  addToonMesh(body, new THREE.CylinderGeometry(0.08, 0.12, 0.32, 10), 0x475569, { pos: [0, 1.66, -0.05], finish: 'metal' });
+
+  // Scudo di rigenerazione (visibile solo quando è a 0 HP e recupera +200 HP/s)
+  const shieldGrp = new THREE.Group();
+  shieldGrp.position.y = 1.1;
+  shieldGrp.add(new THREE.Mesh(
+    new THREE.IcosahedronGeometry(1.75, 1),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+  ));
+  shieldGrp.add(new THREE.Mesh(
+    new THREE.IcosahedronGeometry(1.78, 1),
+    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.78, wireframe: true })
+  ));
+  shieldGrp.visible = false;
+  robotGrp.add(shieldGrp);
+
+  arenaDynamicGroup.add(robotGrp);
+  return { trackGrp, robotGrp, body, coreBeacon, zoneRingMat, zoneFillMat, shieldGrp };
 }
 
 // Caricamento opzionale pavimento.png dalla cartella assets/ (ricampionato 512x512 POT per evitare texture nere in WebGL/Safari)

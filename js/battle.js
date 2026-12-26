@@ -10,6 +10,7 @@ function clearArena3DDynamic() {
     }
   }
   arenaCtf3d = null;
+  arenaEscort3d = null;
   if (arenaLockReticle) arenaLockReticle.visible = false;
   if (typeof hideArmAimPreviews3D === 'function') hideArmAimPreviews3D();
 }
@@ -101,6 +102,77 @@ function createFighter({ id, team, isPlayer, charId, loadout, x, y, diff, isCtf 
   };
 }
 
+function buildEscortPath(activeMap, escortTeam) {
+  const bSp = activeMap.spawns.blue1v1[0];
+  const rSp = activeMap.spawns.red1v1[0];
+  const start = escortTeam === 'blue' ? { x: bSp.x, y: bSp.y - 36 } : { x: rSp.x, y: rSp.y + 36 };
+  const end   = escortTeam === 'blue' ? { x: rSp.x, y: rSp.y + 36 } : { x: bSp.x, y: bSp.y - 36 };
+
+  // Calcola un percorso A* garantito libero da muri, vasche d'acido e casse, poi lo smussa
+  const raw = computeNavPath(start.x, start.y, end.x, end.y);
+  const full = [start, ...raw, end];
+  const smooth = [full[0]];
+  let idx = 0;
+  while (idx < full.length - 1) {
+    let next = idx + 1;
+    for (let k = full.length - 1; k > idx + 1; k--) {
+      if (hasClearPath(full[idx].x, full[idx].y, full[k].x, full[k].y, 32)) {
+        next = k;
+        break;
+      }
+    }
+    smooth.push(full[next]);
+    idx = next;
+  }
+
+  let totalLen = 0;
+  const segLens = [];
+  for (let i = 0; i < smooth.length - 1; i++) {
+    const l = dist(smooth[i].x, smooth[i].y, smooth[i + 1].x, smooth[i + 1].y);
+    segLens.push(l);
+    totalLen += l;
+  }
+  return { points: smooth, segLens, totalLen };
+}
+
+function sampleEscortPath(esc, dAlong) {
+  const pts = esc.path;
+  if (!pts || pts.length < 2) return { x: esc.x, y: esc.y, angle: esc.angle };
+  let rem = clamp(dAlong, 0, esc.totalLen);
+  for (let i = 0; i < esc.segLens.length; i++) {
+    const l = esc.segLens[i] || 1;
+    if (rem <= l || i === esc.segLens.length - 1) {
+      const t = clamp(rem / l, 0, 1);
+      const a = pts[i], b = pts[i + 1];
+      return {
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t,
+        angle: Math.atan2(b.y - a.y, b.x - a.x)
+      };
+    }
+    rem -= l;
+  }
+  const last = pts[pts.length - 1];
+  return { x: last.x, y: last.y, angle: esc.angle };
+}
+
+function damageEscortRobot(amount, attacker) {
+  const esc = battleState?.escort;
+  if (!esc || esc.recovering || !attacker || attacker.team !== esc.defendTeam) return;
+  const dmg = Math.max(1, Math.round(amount));
+  esc.hp = Math.max(0, esc.hp - dmg);
+  esc.hitFlash = 0.12;
+  playSound('hit');
+  spawnParticles(esc.x, esc.y, '#facc15', 5, 120);
+  spawnFloatingText(esc.x, esc.y - 34, `-${dmg}`, '#fde047', 15);
+  if (esc.hp <= 0) {
+    esc.recovering = true;
+    esc.moveState = 'recovering';
+    spawnExplosion(esc.x, esc.y, '#facc15');
+    spawnFloatingText(esc.x, esc.y - 46, '🔧 BLOCCATO! +200 HP/s', '#fde047', 17);
+  }
+}
+
 function startMatch() {
   const missingSlots = getMissingModSlots(state.selectedChar);
   if (missingSlots.length > 0) {
@@ -133,6 +205,8 @@ function startMatch() {
   const diff = DIFFICULTIES[selectedDifficulty] || DIFFICULTIES.normal;
   const charKeys = Object.keys(CHARACTERS);
   const isCtf = selectedGameType === 'ctf';
+  const isEscort = selectedGameType === 'escort';
+  const hasRespawn = isCtf || isEscort;
 
   const blueSpawns = selectedBattleMode === '3v3' ? activeMap.spawns.blue3v3 : activeMap.spawns.blue1v1;
   const redSpawns  = selectedBattleMode === '3v3' ? activeMap.spawns.red3v3  : activeMap.spawns.red1v1;
@@ -140,7 +214,7 @@ function startMatch() {
   const player = createFighter({
     id: 'player', team: 'blue', isPlayer: true, charId: state.selectedChar,
     loadout: { ...getCharLoadout(state.selectedChar), override: getEffectiveOverride(state.selectedChar) },
-    x: blueSpawns[0].x, y: blueSpawns[0].y, diff, isCtf
+    x: blueSpawns[0].x, y: blueSpawns[0].y, diff, isCtf: hasRespawn
   });
   const fighters = [player];
 
@@ -149,21 +223,21 @@ function startMatch() {
       const cid = charKeys[Math.floor(Math.random() * charKeys.length)];
       fighters.push(createFighter({
         id: `ally_${idx}`, team: 'blue', isPlayer: false, charId: cid,
-        loadout: randomLoadout(cid), x: sp.x, y: sp.y, diff, isCtf
+        loadout: randomLoadout(cid), x: sp.x, y: sp.y, diff, isCtf: hasRespawn
       }));
     });
     redSpawns.forEach((sp, idx) => {
       const cid = charKeys[Math.floor(Math.random() * charKeys.length)];
       fighters.push(createFighter({
         id: `enemy_${idx}`, team: 'red', isPlayer: false, charId: cid,
-        loadout: randomLoadout(cid), x: sp.x, y: sp.y, diff, isCtf
+        loadout: randomLoadout(cid), x: sp.x, y: sp.y, diff, isCtf: hasRespawn
       }));
     });
   } else {
     const cid = charKeys[Math.floor(Math.random() * charKeys.length)];
     fighters.push(createFighter({
       id: 'enemy_0', team: 'red', isPlayer: false, charId: cid,
-      loadout: randomLoadout(cid), x: redSpawns[0].x, y: redSpawns[0].y, diff, isCtf
+      loadout: randomLoadout(cid), x: redSpawns[0].x, y: redSpawns[0].y, diff, isCtf: hasRespawn
     }));
   }
 
@@ -185,11 +259,38 @@ function startMatch() {
 
   if (ctfObj) arenaCtf3d = buildArenaCtf3D(ctfObj);
 
+  let escortObj = null;
+  if (isEscort) {
+    const escortTeam = Math.random() < 0.5 ? 'blue' : 'red';
+    const defendTeam = escortTeam === 'blue' ? 'red' : 'blue';
+    const pData = buildEscortPath(activeMap, escortTeam);
+    const p0 = pData.points[0];
+    escortObj = {
+      escortTeam, defendTeam,
+      path: pData.points, segLens: pData.segLens, totalLen: pData.totalLen,
+      distAlong: 0,
+      x: p0.x, y: p0.y,
+      angle: escortTeam === 'blue' ? -Math.PI / 2 : Math.PI / 2,
+      radius: 30, controlRadius: 118,
+      hp: 2000, maxHp: 2000,
+      recovering: false, recoverRate: 200,
+      speedFwd: 74, speedBack: 48,
+      moveState: 'idle',
+      timeLeft: 180,
+      hitFlash: 0
+    };
+    arenaEscort3d = buildArenaEscort3D(escortObj);
+    showToast(escortTeam === 'blue'
+      ? '🤖 Ruolo: <b>ATTACCO</b> — Scorta il robot allo spawn nemico!'
+      : '🛡️ Ruolo: <b>DIFESA</b> — Ferma il robot per 3 minuti!');
+  }
+
   const startX3 = toWorldX(player.x);
   const startZ3 = toWorldZ(player.y);
   battleState = {
     diff, mode: selectedBattleMode, gameType: selectedGameType,
     ctf: ctfObj,
+    escort: escortObj,
     player, fighters,
     projectiles: [], beams: [], particles: [], explosions: [], texts: [], scorchMarks: [], smokePuffs: [],
     cam3x: startX3 * 0.72,
@@ -441,7 +542,7 @@ function updateBattleRosterBanner(bs) {
   if (!bs || !bs.fighters) return;
   for (const f of bs.fighters) {
     const isDead = f.hp <= 0;
-    const respSec = isDead && bs.ctf && f.respawnTimer > 0 ? Math.ceil(f.respawnTimer) : 0;
+    const respSec = isDead && (bs.ctf || bs.escort) && f.respawnTimer > 0 ? Math.ceil(f.respawnTimer) : 0;
     const hasRespawn = respSec > 0;
     const key = isDead ? `dead_${respSec}` : 'alive';
     if (f._rosterKey === key) continue;
@@ -775,6 +876,11 @@ function triggerSplashExplosion(p) {
         damageDestructibleCrate(d, p.damage);
       }
     }
+    if (battleState.escort && p.team === battleState.escort.defendTeam && !battleState.escort.recovering) {
+      if (dist(p.x, p.y, battleState.escort.x, battleState.escort.y) <= p.splash + battleState.escort.radius) {
+        damageEscortRobot(p.damage, p.owner);
+      }
+    }
   }
 }
 
@@ -1064,6 +1170,13 @@ function activateOverride(f) {
         }
       }
     }
+    if (battleState.escort && f.team === battleState.escort.defendTeam && !battleState.escort.recovering) {
+      const esc = battleState.escort;
+      const t = clamp(((esc.x - f.x) * (x2 - f.x) + (esc.y - f.y) * (y2 - f.y)) / (760 * 760), 0, 1);
+      if (dist(esc.x, esc.y, f.x + t * (x2 - f.x), f.y + t * (y2 - f.y)) < esc.radius + 24) {
+        damageEscortRobot(Math.round(item.damage * f.dmgMult), f);
+      }
+    }
   } else if (item.type === 'shockwave') {
     spawnBeam3D({ ring: true, x1: f.x, y1: f.y, r: item.radius, color: '#2dd4bf', life: 0.36, maxLife: 0.36 });
     spawnParticles(f.x, f.y, '#2dd4bf', 18, 220);
@@ -1077,6 +1190,11 @@ function activateOverride(f) {
           o.y += Math.sin(pushAng) * 44;
           resolveWallCollision(o);
         }
+      }
+    }
+    if (battleState.escort && f.team === battleState.escort.defendTeam && !battleState.escort.recovering) {
+      if (dist(f.x, f.y, battleState.escort.x, battleState.escort.y) <= item.radius + battleState.escort.radius) {
+        damageEscortRobot(Math.round(item.damage * f.dmgMult), f);
       }
     }
   } else if (item.type === 'missiles') {
@@ -1150,6 +1268,8 @@ function damageFighter(target, amount, attacker, opts = null) {
         c.y = target.y;
         spawnFloatingText(target.x, target.y - 40, '🚩 BANDIERA CADUTA!', '#fbbf24', 15);
       }
+    }
+    if (battleState?.ctf || battleState?.escort) {
       target.respawnTimer = 5.0;
     }
     if (attacker?.isPlayer && target.team !== attacker.team) {
@@ -1495,6 +1615,30 @@ function updateAI(f, dt) {
     return;
   }
 
+  if (bs.escort) {
+    const esc = bs.escort;
+    const dRobot = dist(f.x, f.y, esc.x, esc.y);
+    const mv = steerAroundWalls(f, esc.x, esc.y);
+    f.vx = dRobot > 48 ? mv.vx : 0;
+    f.vy = dRobot > 48 ? mv.vy : 0;
+
+    // Chi difende può sparare al robot (se non sta già rigenerando) o ai nemici vicini
+    const canShootRobot = f.team === esc.defendTeam && !esc.recovering && dRobot < 380;
+    if (target && (!canShootRobot || dist(f.x, f.y, target.x, target.y) < dRobot + 60)) {
+      const d = dist(f.x, f.y, target.x, target.y);
+      f.angle = Math.atan2(target.y - f.y, target.x - f.x);
+      tryAiFireArms(f, d);
+      if (f.overrideCharge >= 100 && d < 500) activateOverride(f);
+    } else if (canShootRobot) {
+      f.angle = Math.atan2(esc.y - f.y, esc.x - f.x);
+      tryAiFireArms(f, dRobot);
+    } else if (Math.hypot(f.vx, f.vy) > 0.1) {
+      f.angle = Math.atan2(f.vy, f.vx);
+    }
+    if (f.hp < f.maxHp * 0.45 && f.cd.core <= 0) activateCore(f);
+    return;
+  }
+
   if (!target) {
     // Pattuglia verso i cespugli / centro arena quando tutti i nemici sono nascosti
     if (dist(f.x, f.y, f.aiPatrolX, f.aiPatrolY) < 42) {
@@ -1603,7 +1747,7 @@ function updateBattle(dt) {
       if (f.hp <= 0) {
         if (f.isPlayer && typeof hideArmAimPreviews3D === 'function') hideArmAimPreviews3D();
         if (f.anim3d) f.anim3d.root.visible = false;
-        if (bs.ctf && f.respawnTimer > 0) {
+        if ((bs.ctf || bs.escort) && f.respawnTimer > 0) {
           f.respawnTimer -= dt;
           if (f.respawnTimer <= 0) {
             f.hp = f.maxHp;
@@ -2093,6 +2237,72 @@ function updateBattle(dt) {
         });
       }
     }
+
+    // Logica Modalità Scorta
+    if (bs.escort) {
+      const esc = bs.escort;
+      esc.timeLeft = Math.max(0, esc.timeLeft - dt);
+      esc.hitFlash = Math.max(0, esc.hitFlash - dt);
+
+      if (esc.timeLeft <= 0) {
+        bs.pendingVictory = (esc.defendTeam === 'blue');
+        bs.pendingEndTimer = 1.2;
+      } else if (esc.recovering) {
+        esc.moveState = 'recovering';
+        esc.hp = Math.min(esc.maxHp, esc.hp + esc.recoverRate * dt);
+        if (esc.hp >= esc.maxHp) {
+          esc.recovering = false;
+          esc.hp = esc.maxHp;
+          playSound('super');
+          spawnParticles(esc.x, esc.y, '#4ade80', 16, 150);
+          spawnFloatingText(esc.x, esc.y - 44, '🤖 ROBOT RIPARTITO!', '#4ade80', 17);
+        }
+      } else {
+        const hasEscort = bs.fighters.some(f => f.hp > 0 && f.team === esc.escortTeam && dist(f.x, f.y, esc.x, esc.y) <= esc.controlRadius);
+        const hasDefend = bs.fighters.some(f => f.hp > 0 && f.team === esc.defendTeam && dist(f.x, f.y, esc.x, esc.y) <= esc.controlRadius);
+
+        if (hasEscort && !hasDefend) {
+          esc.moveState = 'forward';
+          esc.distAlong = Math.min(esc.totalLen, esc.distAlong + esc.speedFwd * dt);
+        } else if (hasDefend && !hasEscort) {
+          esc.moveState = 'backward';
+          esc.distAlong = Math.max(0, esc.distAlong - esc.speedBack * dt);
+        } else if (hasEscort && hasDefend) {
+          esc.moveState = 'contested';
+        } else {
+          esc.moveState = 'idle';
+        }
+
+        const pose = sampleEscortPath(esc, esc.distAlong);
+        esc.x = pose.x;
+        esc.y = pose.y;
+        esc.angle = pose.angle;
+
+        if (esc.distAlong >= esc.totalLen - 1) {
+          bs.pendingVictory = (esc.escortTeam === 'blue');
+          bs.pendingEndTimer = 1.2;
+          spawnParticles(esc.x, esc.y, '#facc15', 24, 210);
+          playSound('win');
+        }
+      }
+
+      // Sincronizza modello 3D del Robot di Scorta
+      if (arenaEscort3d) {
+        arenaEscort3d.robotGrp.position.set(toWorldX(esc.x), 0, toWorldZ(esc.y));
+        arenaEscort3d.body.rotation.y = angle2dToYaw3d(esc.angle);
+        arenaEscort3d.body.position.y = (esc.moveState === 'forward' || esc.moveState === 'backward')
+          ? Math.abs(Math.sin(t * 10)) * 0.08 : 0;
+        arenaEscort3d.shieldGrp.visible = esc.recovering;
+        if (esc.recovering) arenaEscort3d.shieldGrp.rotation.y += dt * 2.2;
+
+        const ringCol = esc.recovering ? 0xfacc15
+          : (esc.moveState === 'forward' ? (esc.escortTeam === 'blue' ? 0x38bdf8 : 0xf43f5e)
+            : (esc.moveState === 'backward' ? (esc.defendTeam === 'blue' ? 0x38bdf8 : 0xf43f5e)
+              : (esc.moveState === 'contested' ? 0xf59e0b : 0x94a3b8)));
+        arenaEscort3d.zoneRingMat.color.setHex(ringCol);
+        arenaEscort3d.zoneFillMat.color.setHex(ringCol);
+      }
+    }
   }
 
   // Proiettili 3D
@@ -2192,13 +2402,23 @@ function updateBattle(dt) {
       }
     }
 
-    if (hitFighter || hitWall || hitCrate || expired || outOfBounds) {
-      if (p.splash && (hitFighter || hitWall || hitCrate || expired)) {
+    let hitEscort = false;
+    if (!outOfBounds && !hitWall && !hitCrate && !hitFighter && bs.pendingVictory === null && bs.escort && !bs.escort.recovering) {
+      if (p.team === bs.escort.defendTeam && dist(p.x, p.y, bs.escort.x, bs.escort.y) < bs.escort.radius + p.radius) {
+        hitEscort = true;
+      }
+    }
+
+    if (hitFighter || hitEscort || hitWall || hitCrate || expired || outOfBounds) {
+      if (p.splash && (hitFighter || hitEscort || hitWall || hitCrate || expired)) {
         if (hitWall && typeof triggerWallHit3D === 'function') triggerWallHit3D(p.x, p.y, p.vx, p.vy);
         triggerSplashExplosion(p);
       } else if (hitFighter) {
         spawnDirectionalSparks(p.x, p.y, p.vx, p.vy, p.color, 6, { speed: 190, life: 0.22 });
         damageFighter(hitFighter, p.damage, p.owner, p.slowDur > 0 ? { slowMult: p.slowMult, slowDur: p.slowDur } : null);
+      } else if (hitEscort) {
+        spawnDirectionalSparks(p.x, p.y, p.vx, p.vy, p.color, 5, { speed: 175, life: 0.2 });
+        damageEscortRobot(p.damage, p.owner);
       } else if (hitCrate) {
         damageDestructibleCrate(hitCrate, p.damage);
       } else if (hitWall) {
@@ -2456,7 +2676,7 @@ function updateBattle(dt) {
     return;
   }
 
-  if (!bs.ctf) {
+  if (!bs.ctf && !bs.escort) {
     const b = bs.fighters.filter(f => f.team === 'blue' && f.hp > 0).length;
     const r = bs.fighters.filter(f => f.team === 'red' && f.hp > 0).length;
     if (r === 0 || b === 0) {
@@ -2487,7 +2707,11 @@ function endMatch(victory) {
   document.getElementById('matchEndTitle').textContent = victory ? 'VITTORIA!' : 'SCONFITTA';
   document.getElementById('matchEndSubtitle').textContent = battleState.ctf
     ? `Punteggio finale: Blu ${battleState.ctf.scores.blue} - ${battleState.ctf.scores.red} Rossi`
-    : (victory ? 'Hai dominato l\'arena!' : 'Riprova con una nuova strategia!');
+    : (battleState.escort
+        ? (battleState.escort.distAlong >= battleState.escort.totalLen - 1
+            ? 'Il robot di scorta ha raggiunto lo spawn avversario!'
+            : 'Tempo scaduto: la difesa ha fermato il robot!')
+        : (victory ? 'Hai dominato l\'arena!' : 'Riprova con una nuova strategia!'));
   document.getElementById('matchEndReward').innerHTML = `+${reward} ${COIN_SVG}`;
   document.getElementById('matchEndXp').innerHTML = `${renderCharLevelHtml(battleState.player.charId, { hideMaxOverrideMsg: wasAlreadyMax })}${xpRes.unlockedOverride ? '<div class="mt-1 text-amber-300 font-black">🔓 CHIP OVERRIDE SBLOCCATO!</div>' : ''}`;
   document.getElementById('matchEndOverlay').classList.remove('hidden');
@@ -2717,7 +2941,7 @@ function drawArenaHudOverlay(ctx, bs) {
     const ang = Math.atan2(sy - cy, sx - cx);
     const pad = 22;
     const ax = clamp(cx + Math.cos(ang) * 900, pad, arenaHudW - pad);
-    const ay = clamp(cy + Math.sin(ang) * 900, pad + (bs.ctf ? 86 : 46), arenaHudH - pad);
+    const ay = clamp(cy + Math.sin(ang) * 900, pad + ((bs.ctf || bs.escort) ? 86 : 46), arenaHudH - pad);
     ctx.save();
     ctx.translate(ax, ay);
     ctx.rotate(ang);
@@ -2771,8 +2995,69 @@ function drawArenaHudOverlay(ctx, bs) {
     ctx.restore();
   }
 
-  // 5. Countdown Respawn Giocatore (in CTF)
-  if (bs.ctf && bs.player.hp <= 0 && bs.player.respawnTimer > 0 && !bs.ended) {
+  // 4b. HUD Scorta: barra vita sopra il robot + banner progresso e timer 3:00
+  if (bs.escort) {
+    const esc = bs.escort;
+    // Barra HP sopra il robot 3D
+    const rpt = project3DtoHud(toWorldX(esc.x), 3.35, toWorldZ(esc.y));
+    if (rpt && rpt.inFront) {
+      const bw = 82, bh = 12;
+      const bx = rpt.x - bw / 2, by = rpt.y - 14;
+      const pct = clamp(esc.hp / esc.maxHp, 0, 1);
+      ctx.save();
+      ctx.fillStyle = '#090d1a';
+      ctx.beginPath(); ctx.roundRect(bx - 2, by - 2, bw + 4, bh + 4, 5); ctx.fill();
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 3); ctx.fill();
+      ctx.fillStyle = esc.recovering ? '#facc15' : (esc.escortTeam === 'blue' ? '#38bdf8' : '#f43f5e');
+      if (pct > 0) { ctx.beginPath(); ctx.roundRect(bx, by, Math.max(4, bw * pct), bh, 3); ctx.fill(); }
+      ctx.font = '900 9px Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 2.6; ctx.strokeStyle = '#090d1a'; ctx.fillStyle = '#ffffff';
+      const hpTxt = esc.recovering ? `🔧 ${Math.ceil(esc.hp)}/${esc.maxHp}` : `${Math.ceil(esc.hp)}/${esc.maxHp}`;
+      ctx.strokeText(hpTxt, rpt.x, by + 9.5);
+      ctx.fillText(hpTxt, rpt.x, by + 9.5);
+      ctx.restore();
+    }
+
+    // Freccia fuori schermo verso il robot
+    drawArrow(esc.x, esc.y, esc.escortTeam === 'blue' ? '#38bdf8' : '#f43f5e', '🤖');
+
+    // Banner superiore Scorta
+    const progPct = esc.totalLen > 0 ? Math.round((esc.distAlong / esc.totalLen) * 100) : 0;
+    const totalSec = Math.ceil(esc.timeLeft);
+    const min = Math.floor(totalSec / 60);
+    const sec = String(totalSec % 60).padStart(2, '0');
+    const roleTxt = esc.escortTeam === 'blue' ? '🤖 SCORTA' : '🛡️ DIFESA';
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.strokeStyle = esc.recovering ? '#facc15' : '#090d1a';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(arenaHudW / 2 - 144, 56, 288, 36, 11); ctx.fill(); ctx.stroke();
+
+    ctx.font = '900 12px Nunito, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = esc.escortTeam === 'blue' ? '#38bdf8' : '#fb7185';
+    ctx.fillText(roleTxt, arenaHudW / 2 - 96, 78);
+
+    // Mini barra progresso percorso
+    const px = arenaHudW / 2 - 46, py = 67, pw = 92, ph = 14;
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 5); ctx.fill();
+    ctx.fillStyle = esc.escortTeam === 'blue' ? '#38bdf8' : '#f43f5e';
+    if (progPct > 0) { ctx.beginPath(); ctx.roundRect(px, py, Math.max(6, (pw * progPct) / 100), ph, 5); ctx.fill(); }
+    ctx.font = '900 9.5px Nunito, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(`${progPct}%`, arenaHudW / 2, 77.5);
+
+    ctx.font = '900 13px Nunito, sans-serif';
+    ctx.fillStyle = esc.timeLeft <= 20 ? '#fde047' : '#ffffff';
+    ctx.fillText(`⏱ ${min}:${sec}`, arenaHudW / 2 + 98, 78);
+    ctx.restore();
+  }
+
+  // 5. Countdown Respawn Giocatore (in CTF / Scorta)
+  if ((bs.ctf || bs.escort) && bs.player.hp <= 0 && bs.player.respawnTimer > 0 && !bs.ended) {
     ctx.save();
     ctx.fillStyle = 'rgba(9, 13, 26, 0.80)';
     ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
