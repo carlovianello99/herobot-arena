@@ -32,6 +32,7 @@ let arenaHazardsGroup = null;
 let arenaDestructiblesGroup = null;
 let arenaDestructible3dList = [];
 let arenaAcidTextures = [];
+let arenaFactoryAnim = { conveyors: [], robotArms: [], beacons: [], fans: [] };
 let arenaExternalFloorTex = null;
 let arenaWall3dTiles = [];
 let arenaWallsGroup = null;
@@ -976,6 +977,124 @@ function init3DResources() {
       ctx.beginPath(); ctx.arc(bx, by, br * 0.72, -0.4, 1.4); ctx.stroke();
     });
   }, 2, 2);
+
+  PROC_TEX.factoryWall = makeCanvasTex((ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#1a2333');
+    g.addColorStop(0.55, '#243044');
+    g.addColorStop(1, '#141c29');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    // Corrugated steel vertical ribs
+    for (let x = 0; x < w; x += 16) {
+      ctx.fillStyle = x % 32 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.16)';
+      ctx.fillRect(x, 0, 8, h);
+    }
+    // Horizontal steel girders
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, w, 16);
+    ctx.fillRect(0, h - 22, w, 22);
+    ctx.fillRect(0, h * 0.52, w, 12);
+    // Glowing industrial factory windows (upper row)
+    for (let i = 0; i < 4; i++) {
+      const wx = 26 + i * 124;
+      const wy = 32;
+      const ww = 88, wh = 82;
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(wx - 4, wy - 4, ww + 8, wh + 8);
+      const wg = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+      wg.addColorStop(0, i % 2 === 0 ? '#1e3a5f' : '#1b4332');
+      wg.addColorStop(1, i % 2 === 0 ? '#38bdf8' : '#4ade22');
+      ctx.fillStyle = wg;
+      ctx.fillRect(wx, wy, ww, wh);
+      // Window mullions
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(wx + ww / 2 - 2, wy, 4, wh);
+      ctx.fillRect(wx, wy + wh / 2 - 2, ww, 4);
+    }
+    // Rust / weathering accents
+    ctx.fillStyle = 'rgba(180, 83, 9, 0.22)';
+    ctx.fillRect(40, h - 56, 72, 34);
+    ctx.fillRect(310, h - 64, 96, 42);
+  }, 1, 1, 512, 256);
+
+  PROC_TEX.factorySign = makeCanvasTex((ctx, w, h) => {
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 8; ctx.strokeRect(6, 6, w - 12, h - 12);
+    // Caution stripes on left and right edges
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(14, 14, 18, h - 28);
+    ctx.fillRect(w - 32, 14, 18, h - 28);
+    ctx.fillStyle = '#4ade22';
+    ctx.font = '900 42px Nunito, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('HEROBOT FACTORY', w / 2, h * 0.42);
+    ctx.fillStyle = '#facc15';
+    ctx.font = '900 22px Nunito, sans-serif';
+    ctx.fillText('SETTORE 04 • ZONA SCORIE', w / 2, h * 0.78);
+  }, 1, 1, 512, 128);
+
+  PROC_TEX.conveyorBelt = makeCanvasTex((ctx, w, h) => {
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#334155';
+    for (let y = 0; y < h; y += 32) {
+      ctx.fillRect(10, y + 4, w - 20, 12);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(14, y + 8, 12, 4);
+      ctx.fillRect(w - 26, y + 8, 12, 4);
+      ctx.fillStyle = '#334155';
+    }
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, 10, h);
+    ctx.fillRect(w - 10, 0, 10, h);
+  }, 1, 6, 128, 128);
+  PROC_TEX.conveyorBelt.wrapS = THREE.ClampToEdgeWrapping;
+  PROC_TEX.conveyorBelt.wrapT = THREE.RepeatWrapping;
+
+  PROC_TEX.factoryRoof = makeCanvasTex((ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#263245');
+    g.addColorStop(0.5, '#1b2434');
+    g.addColorStop(1, '#101724');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#090d16'; ctx.lineWidth = 5;
+    for (let x = 0; x <= w; x += 128) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    }
+    // Caution stripe along front edge
+    ctx.fillStyle = '#f59e0b'; ctx.fillRect(0, 0, w, 26);
+    ctx.fillStyle = '#0f172a';
+    for (let x = -30; x < w + 30; x += 40) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 20, 0); ctx.lineTo(x + 6, 26); ctx.lineTo(x - 14, 26); ctx.closePath(); ctx.fill();
+    }
+    // Industrial skylight grates
+    for (let i = 0; i < 4; i++) {
+      const sx = i * 128 + 20;
+      ctx.fillStyle = '#0b1220'; ctx.fillRect(sx, 54, 88, 72);
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 4; ctx.strokeRect(sx, 54, 88, 72);
+      ctx.fillStyle = 'rgba(74, 222, 34, 0.18)'; ctx.fillRect(sx + 6, 60, 76, 60);
+    }
+  }, 1, 1, 512, 256);
+
+  PROC_TEX.factoryNightSky = makeCanvasTex((ctx, w, h) => {
+    const sg = ctx.createLinearGradient(0, 0, 0, h);
+    sg.addColorStop(0, '#040812');
+    sg.addColorStop(0.65, '#0b1426');
+    sg.addColorStop(1, '#122238');
+    ctx.fillStyle = sg; ctx.fillRect(0, 0, w, h);
+    // Faint stars
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
+    [[24, 34, 2], [78, 22, 2.5], [140, 48, 2], [210, 28, 3], [52, 88, 2], [184, 76, 2], [235, 92, 2]].forEach(([x, y, r]) => {
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    });
+    // Distant factory skyline silhouettes
+    ctx.fillStyle = '#070d18';
+    ctx.fillRect(0, h - 64, w, 64);
+    ctx.fillRect(24, h - 108, 38, 44);
+    ctx.fillRect(36, h - 138, 10, 32);
+    ctx.fillRect(118, h - 98, 56, 36);
+    ctx.fillRect(156, h - 144, 12, 48);
+    ctx.fillRect(204, h - 88, 42, 26);
+  }, 6, 1, 256, 256);
 
   function makeRadial(inner, mid, outer) {
     return makeCanvasTex((ctx, w, h) => {
@@ -3421,46 +3540,60 @@ function buildArenaStadium3D(scene, arenaW3, arenaH3) {
 
 let arenaStadium3d = null;
 
-// --- Perimetro Industriale Notturno per Fabbrica Herobot ---
+// --- Perimetro Industriale Notturno Immersivo per Fabbrica Herobot ---
 function buildArenaFactoryPerimeter3D(parent, arenaW3, arenaH3) {
   const g = new THREE.Group();
   const halfW = arenaW3 / 2;
   const halfH = arenaH3 / 2;
+  arenaFactoryAnim = { conveyors: [], robotArms: [], beacons: [], fans: [] };
 
+  // Terreno scuro esterno
   const outerGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(arenaW3 + 84, arenaH3 + 84),
-    new THREE.MeshBasicMaterial({ color: 0x080d19 })
+    new THREE.PlaneGeometry(arenaW3 + 96, arenaH3 + 96),
+    new THREE.MeshBasicMaterial({ color: 0x070c17 })
   );
   outerGround.rotation.x = -Math.PI / 2;
   outerGround.position.y = -0.18;
   g.add(outerGround);
 
-  const wallMat = new THREE.MeshToonMaterial({ color: 0x263245, gradientMap: TOON_GRADIENT });
-  const darkMat = new THREE.MeshToonMaterial({ color: 0x131b2b, gradientMap: TOON_GRADIENT });
-  const hazardMat = new THREE.MeshBasicMaterial({ map: cloneCanvasTex(PROC_TEX.hazard, 16, 1) });
-  const neonGreenMat = new THREE.MeshBasicMaterial({ color: 0x4ade22 });
-  const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  // Materiali condivisi leggeri
+  const steelDarkMat  = new THREE.MeshToonMaterial({ color: 0x131b2b, gradientMap: TOON_GRADIENT });
+  const steelMidMat   = new THREE.MeshToonMaterial({ color: 0x263245, gradientMap: TOON_GRADIENT });
+  const steelLightMat = new THREE.MeshToonMaterial({ color: 0x475569, gradientMap: TOON_GRADIENT });
+  const rustMat       = new THREE.MeshToonMaterial({ color: 0x7c4a2d, gradientMap: TOON_GRADIENT });
+  const yellowIndMat  = new THREE.MeshToonMaterial({ color: 0xeab308, gradientMap: TOON_GRADIENT });
+  const orangeArmMat  = new THREE.MeshToonMaterial({ color: 0xf97316, gradientMap: TOON_GRADIENT });
+  const acidGlowMat   = new THREE.MeshBasicMaterial({ color: 0x4ade22 });
+  const lampWarmMat   = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  const beaconMat     = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  const hazardMat     = new THREE.MeshBasicMaterial({ map: cloneCanvasTex(PROC_TEX.hazard, 14, 1) });
+  const beamWarmMat   = new THREE.MeshBasicMaterial({
+    color: 0xfde68a, transparent: true, opacity: 0.13,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+  });
+  const beamGreenMat  = new THREE.MeshBasicMaterial({
+    color: 0x4ade22, transparent: true, opacity: 0.11,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+  });
 
-  const wallH = 3.2;
-  const thick = 1.6;
-  // Muri perimetrali della fabbrica
+  // 1. Muretto bordo campo + fasce giallo/nere industriali
+  const lowH = 1.9;
   [
-    [0, wallH / 2, -halfH - thick / 2, arenaW3 + thick * 2, wallH, thick],
-    [0, wallH / 2,  halfH + thick / 2, arenaW3 + thick * 2, 1.5, thick],
-    [-halfW - thick / 2, wallH / 2, 0, thick, wallH, arenaH3],
-    [ halfW + thick / 2, wallH / 2, 0, thick, wallH, arenaH3]
+    [0, lowH / 2, -halfH - 0.65, arenaW3 + 2.6, lowH, 1.3],
+    [0, 0.75,      halfH + 0.65, arenaW3 + 2.6, 1.5,  1.3],
+    [-halfW - 0.65, lowH / 2, 0, 1.3, lowH, arenaH3],
+    [ halfW + 0.65, lowH / 2, 0, 1.3, lowH, arenaH3]
   ].forEach(([x, y, z, w, h, d]) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
-    m.position.set(x, h / 2, z);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), steelDarkMat);
+    m.position.set(x, y, z);
     g.add(m);
   });
 
-  // Fasce giallo/nere industriali lungo i 4 bordi interni
   [
-    [0, 0.03, -halfH + 0.16, arenaW3, 0.32],
-    [0, 0.03,  halfH - 0.16, arenaW3, 0.32],
-    [-halfW + 0.16, 0.03, 0, 0.32, arenaH3],
-    [ halfW - 0.16, 0.03, 0, 0.32, arenaH3]
+    [0, 0.03, -halfH + 0.16, arenaW3, 0.30],
+    [0, 0.03,  halfH - 0.16, arenaW3, 0.30],
+    [-halfW + 0.16, 0.03, 0, 0.30, arenaH3],
+    [ halfW - 0.16, 0.03, 0, 0.30, arenaH3]
   ].forEach(([x, y, z, w, d]) => {
     const strip = new THREE.Mesh(new THREE.PlaneGeometry(w, d), hazardMat);
     strip.rotation.x = -Math.PI / 2;
@@ -3468,26 +3601,228 @@ function buildArenaFactoryPerimeter3D(parent, arenaW3, arenaH3) {
     g.add(strip);
   });
 
-  // Pilastri industriali e lampioni notturni sul perimetro Nord, Ovest, Est
-  const pillarCoords = [
-    [-halfW - 0.8, -halfH - 0.8], [halfW + 0.8, -halfH - 0.8],
-    [-halfW - 0.8,  halfH + 0.8], [halfW + 0.8,  halfH + 0.8],
-    [-halfW - 0.8, 0], [halfW + 0.8, 0],
-    [0, -halfH - 0.8]
-  ];
-  pillarCoords.forEach(([px, pz]) => {
-    const pil = new THREE.Mesh(new THREE.BoxGeometry(2.2, 6.2, 2.2), darkMat);
-    pil.position.set(px, 3.1, pz);
+  // Helper: braccio robotico industriale giallo/arancio animato
+  function createRobotArm(x, y, z, facingSign) {
+    const base = new THREE.Group();
+    base.position.set(x, y, z);
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.2, 1.1, 10), steelDarkMat);
+    ped.position.y = 0.55;
+    base.add(ped);
+
+    const turret = new THREE.Group();
+    turret.position.y = 1.1;
+    base.add(turret);
+
+    const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.55, 3.2, 0.55), yellowIndMat);
+    lowerArm.position.set(facingSign * 0.4, 1.4, 0);
+    lowerArm.rotation.z = -facingSign * 0.25;
+    turret.add(lowerArm);
+
+    const joint = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), steelDarkMat);
+    joint.position.set(facingSign * 0.8, 2.9, 0);
+    turret.add(joint);
+
+    const upperArm = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.44, 0.44), orangeArmMat);
+    upperArm.position.set(facingSign * 1.9, 2.75, 0);
+    upperArm.rotation.z = -facingSign * 0.12;
+    turret.add(upperArm);
+
+    const claw = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.6), steelLightMat);
+    claw.position.set(facingSign * 3.1, 2.55, 0);
+    turret.add(claw);
+
+    arenaFactoryAnim.robotArms.push({ turret, baseRotY: 0, phase: x * 0.3 + z * 0.2 });
+    return base;
+  }
+
+  // Helper: silos scorie radioattive con tubo e indicatore verde luminoso
+  function createToxicSilo(x, z) {
+    const sg = new THREE.Group();
+    sg.position.set(x, 0, z);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.5, 9.5, 14), steelMidMat);
+    body.position.y = 4.75;
+    sg.add(body);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.4, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), steelLightMat);
+    dome.position.y = 9.5;
+    sg.add(dome);
+    // Anelli metallici + barra livello acido luminosa
+    [2.5, 6.8].forEach(ry => {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(2.58, 2.58, 0.42, 14), rustMat);
+      band.position.y = ry;
+      sg.add(band);
+    });
+    const gauge = new THREE.Mesh(new THREE.BoxGeometry(0.55, 5.2, 0.35), acidGlowMat);
+    gauge.position.set(0, 4.8, 2.42);
+    sg.add(gauge);
+    // Tubo di scarico verso l'arena
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 4.8, 8), rustMat);
+    pipe.rotation.x = Math.PI / 2;
+    pipe.position.set(0, 1.4, 4.2);
+    sg.add(pipe);
+    return sg;
+  }
+
+  // 2. LATO NORD: Parete alta fabbrica + Passerella + Insegna HEROBOT FACTORY + Silos + Carroponte
+  const northWallH = 12.5;
+  const northWallZ = -halfH - 9.2;
+  const northWallMat = new THREE.MeshBasicMaterial({ map: cloneCanvasTex(PROC_TEX.factoryWall, 4, 1) });
+  const northWall = new THREE.Mesh(new THREE.PlaneGeometry(arenaW3 + 18, northWallH), northWallMat);
+  northWall.position.set(0, northWallH / 2, northWallZ);
+  g.add(northWall);
+
+  // Passerella metallica sopraelevata Nord
+  const catwalkN = new THREE.Mesh(new THREE.BoxGeometry(arenaW3 + 16, 0.45, 3.2), steelMidMat);
+  catwalkN.position.set(0, 5.8, northWallZ + 1.8);
+  g.add(catwalkN);
+  const railN = new THREE.Mesh(new THREE.BoxGeometry(arenaW3 + 16, 0.16, 0.16), yellowIndMat);
+  railN.position.set(0, 6.85, northWallZ + 3.25);
+  g.add(railN);
+
+  // Insegna luminosa gigante HEROBOT FACTORY
+  const signBacking = new THREE.Mesh(new THREE.BoxGeometry(15.2, 3.8, 0.65), steelDarkMat);
+  signBacking.position.set(0, 9.6, northWallZ + 0.55);
+  const signFace = new THREE.Mesh(new THREE.PlaneGeometry(14.6, 3.4), new THREE.MeshBasicMaterial({ map: PROC_TEX.factorySign }));
+  signFace.position.z = 0.36;
+  signBacking.add(signFace);
+  g.add(signBacking);
+
+  // 2 Silos giganti di scorie radioattive ai lati Nord
+  g.add(createToxicSilo(-halfW + 6.5, -halfH - 5.2));
+  g.add(createToxicSilo( halfW - 6.5, -halfH - 5.2));
+
+  // Carroponte giallo/nero (Overhead Crane) sospeso sul lato Nord
+  const craneBeam = new THREE.Mesh(new THREE.BoxGeometry(arenaW3 + 14, 1.35, 1.4), yellowIndMat);
+  craneBeam.position.set(0, 12.2, -halfH - 3.6);
+  g.add(craneBeam);
+  const craneTrolley = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 2.2), steelDarkMat);
+  craneTrolley.position.set(-5.5, 11.4, -halfH - 3.6);
+  g.add(craneTrolley);
+  const craneCable = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 3.2, 6), steelLightMat);
+  craneCable.position.set(-5.5, 9.4, -halfH - 3.6);
+  g.add(craneCable);
+  const craneHook = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 1.1), orangeArmMat);
+  craneHook.position.set(-5.5, 7.6, -halfH - 3.6);
+  g.add(craneHook);
+
+  // 3. LATI OVEST ED EST: Pareti industriali + Nastri trasportatori animati + Bracci robotici
+  [-1, 1].forEach(side => {
+    const wallX = side * (halfW + 9.2);
+    const sideWallMat = new THREE.MeshBasicMaterial({ map: cloneCanvasTex(PROC_TEX.factoryWall, 4, 1), side: THREE.DoubleSide });
+    const sideWall = new THREE.Mesh(new THREE.PlaneGeometry(arenaH3 + 18, northWallH), sideWallMat);
+    sideWall.position.set(wallX, northWallH / 2, 0);
+    sideWall.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+    g.add(sideWall);
+
+    // Passerella laterale
+    const cw = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.45, arenaH3 + 16), steelMidMat);
+    cw.position.set(side * (halfW + 7.5), 5.8, 0);
+    g.add(cw);
+    const cr = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, arenaH3 + 16), yellowIndMat);
+    cr.position.set(side * (halfW + 6.1), 6.85, 0);
+    g.add(cr);
+
+    // Nastro trasportatore animato parallelo al bordo campo
+    const beltX = side * (halfW + 3.6);
+    const beltBase = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.15, arenaH3 + 2), steelDarkMat);
+    beltBase.position.set(beltX, 0.575, 0);
+    g.add(beltBase);
+    const beltTex = cloneCanvasTex(PROC_TEX.conveyorBelt, 1, 10);
+    beltTex.wrapS = THREE.ClampToEdgeWrapping;
+    beltTex.wrapT = THREE.RepeatWrapping;
+    arenaFactoryAnim.conveyors.push({ tex: beltTex, dir: side });
+    const beltTop = new THREE.Mesh(new THREE.PlaneGeometry(2.4, arenaH3 + 2), new THREE.MeshBasicMaterial({ map: beltTex }));
+    beltTop.rotation.x = -Math.PI / 2;
+    beltTop.position.set(beltX, 1.18, 0);
+    g.add(beltTop);
+
+    // Casse/telai robotici appoggiati sul nastro
+    [-14, -4, 6, 15].forEach((cz, idx) => {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.25, 1.5), idx % 2 === 0 ? steelLightMat : rustMat);
+      box.position.set(beltX, 1.82, cz);
+      g.add(box);
+    });
+
+    // 2 Bracci robotici di assemblaggio per lato
+    g.add(createRobotArm(side * (halfW + 6.4), 0, -10, -side));
+    g.add(createRobotArm(side * (halfW + 6.4), 0,  10, -side));
+  });
+
+  // 4. LATO SUD: Tettoia industriale bassa vista dall'alto (non copre mai la visuale) con ventole rotanti
+  const roofSpanW = arenaW3 + 24;
+  const roofGroup = new THREE.Group();
+  roofGroup.position.set(0, 6.2, halfH + 9.4);
+  roofGroup.rotation.x = -0.34;
+  g.add(roofGroup);
+
+  const roofTop = new THREE.Mesh(
+    new THREE.PlaneGeometry(roofSpanW, 14.5),
+    new THREE.MeshBasicMaterial({ map: cloneCanvasTex(PROC_TEX.factoryRoof, 4, 1) })
+  );
+  roofTop.rotation.x = -Math.PI / 2;
+  roofGroup.add(roofTop);
+
+  const roofSlab = new THREE.Mesh(new THREE.BoxGeometry(roofSpanW, 0.55, 14.5), steelDarkMat);
+  roofSlab.position.y = -0.30;
+  roofGroup.add(roofSlab);
+
+  // 3 Ventole di aerazione industriale rotanti sulla tettoia Sud
+  [-14, 0, 14].forEach(fx => {
+    const fanHousing = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.3, 0.85, 14), steelMidMat);
+    fanHousing.position.set(fx, 0.42, 0.5);
+    roofGroup.add(fanHousing);
+    const fanHub = new THREE.Group();
+    fanHub.position.set(fx, 0.86, 0.5);
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.10, 0.52), steelLightMat);
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.10, 3.4), steelLightMat);
+    fanHub.add(b1, b2);
+    roofGroup.add(fanHub);
+    arenaFactoryAnim.fans.push(fanHub);
+  });
+
+  // 5. 4 Torri angolari con lampeggianti arancioni rotanti e fasci di luce notturni
+  [
+    [-halfW - 1.4, -halfH - 1.4],
+    [ halfW + 1.4, -halfH - 1.4],
+    [-halfW - 1.4,  halfH + 1.4],
+    [ halfW + 1.4,  halfH + 1.4]
+  ].forEach(([px, pz], idx) => {
+    const isNorth = pz < 0;
+    const h = isNorth ? 9.5 : 5.2;
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(2.2, h, 2.2), steelDarkMat);
+    pil.position.set(px, h / 2, pz);
     g.add(pil);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.28, 2.4), neonGreenMat);
-    cap.position.set(px, 6.25, pz);
-    g.add(cap);
-    if (pz <= 0) {
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 0.6), lampGlowMat);
-      lamp.position.set(px, 5.5, pz + (pz < 0 ? 1.2 : 0));
+
+    // Lampeggiante di avviso rotante in cima
+    const beaconGrp = new THREE.Group();
+    beaconGrp.position.set(px, h + 0.55, pz);
+    const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.58, 0.8, 10), beaconMat);
+    beaconGrp.add(dome);
+    g.add(beaconGrp);
+    arenaFactoryAnim.beacons.push({ mesh: dome, phase: idx * 1.57 });
+
+    // Lampada e fascio volumetrico (nascosto in modalità Leggera) sui pilastri Nord
+    if (isNorth) {
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.8, 0.8), lampWarmMat);
+      lamp.position.set(px, h - 1.1, pz + 1.3);
       g.add(lamp);
+
+      const beam = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 13.0), idx % 2 === 0 ? beamWarmMat : beamGreenMat);
+      beam.position.set(px + (px < 0 ? 2.4 : -2.4), h - 6.8, pz + 4.8);
+      beam.rotation.x = -0.38;
+      beam.rotation.y = px < 0 ? 0.35 : -0.35;
+      beam.userData.isStadiumBeam = true;
+      beam.visible = state.quality3d === 'hd';
+      g.add(beam);
     }
   });
+
+  // 6. Cielo notturno industriale con stelle e skyline di ciminiere
+  const skyCyl = new THREE.Mesh(
+    new THREE.CylinderGeometry(84, 84, 54, 28, 1, true),
+    new THREE.MeshBasicMaterial({ map: PROC_TEX.factoryNightSky, side: THREE.BackSide, fog: false })
+  );
+  skyCyl.position.set(0, 14, -4);
+  g.add(skyCyl);
 
   parent.add(g);
   return g;
@@ -3612,6 +3947,22 @@ function updateArenaDynamicProps3D(dt, t) {
     for (const tex of arenaAcidTextures) {
       tex.offset.x = (t * 0.07) % 1;
       tex.offset.y = Math.sin(t * 0.8) * 0.06;
+    }
+  }
+  // Animazione dettagli fabbrica (nastri, bracci robotici, ventole, lampeggianti)
+  if (arenaFactoryAnim) {
+    for (const cv of arenaFactoryAnim.conveyors) {
+      cv.tex.offset.y = (t * 0.45 * cv.dir) % 1;
+    }
+    for (const arm of arenaFactoryAnim.robotArms) {
+      arm.turret.rotation.y = Math.sin(t * 1.15 + arm.phase) * 0.48;
+    }
+    for (const fan of arenaFactoryAnim.fans) {
+      fan.rotation.y += dt * 3.8;
+    }
+    for (const bc of arenaFactoryAnim.beacons) {
+      const pulse = 0.55 + 0.45 * Math.sin(t * 5.2 + bc.phase);
+      bc.mesh.scale.set(1, 0.9 + 0.25 * pulse, 1);
     }
   }
   // Vibrazione casse di legno colpite
