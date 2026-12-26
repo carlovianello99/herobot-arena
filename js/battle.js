@@ -49,6 +49,7 @@ function createFighter({ id, team, isPlayer, charId, loadout, x, y, diff, isCtf 
   anim3d.root.position.set(toWorldX(x), 0, toWorldZ(y));
   anim3d.lowerBody.rotation.y = initYaw;
   anim3d.upperBody.rotation.y = initYaw;
+  if (typeof triggerHeroSpawnPop === 'function') triggerHeroSpawnPop(anim3d, 1.15);
   if (arenaDynamicGroup) arenaDynamicGroup.add(anim3d.root);
 
   return {
@@ -924,19 +925,23 @@ function getArmMuzzlePos2D(f, slotKey, aimAngle) {
     // Sincronizza temporaneamente posizione, busto e posa di mira del braccio per avere la bocca arma esatta
     const rootPos = f.anim3d.root.position;
     const prevRx = rootPos.x, prevRy = rootPos.y, prevRz = rootPos.z;
-    const prevYaw = f.anim3d.upperBody.rotation.y;
+    const ub = f.anim3d.upperBody;
+    const prevRotX = ub.rotation.x, prevYaw = ub.rotation.y, prevRotZ = ub.rotation.z;
+    const prevUbX = ub.position.x, prevUbZ = ub.position.z;
     const sh = slotKey === 'leftArm' ? f.anim3d.shoulderL : f.anim3d.shoulderR;
     const prevShX = sh ? sh.rotation.x : 0;
     const prevShZ = sh ? sh.rotation.z : 0;
 
     rootPos.set(toWorldX(f.x), 0, toWorldZ(f.y));
-    f.anim3d.upperBody.rotation.y = angle2dToYaw3d(ang);
+    ub.rotation.set(0, angle2dToYaw3d(ang), 0);
+    ub.position.x = 0; ub.position.z = 0;
     if (sh) { sh.rotation.x = -0.44; sh.rotation.z = 0; }
     f.anim3d.root.updateMatrixWorld(true);
     muzzleObj.getWorldPosition(_muzzleTmpVec);
 
     rootPos.set(prevRx, prevRy, prevRz);
-    f.anim3d.upperBody.rotation.y = prevYaw;
+    ub.rotation.set(prevRotX, prevYaw, prevRotZ);
+    ub.position.x = prevUbX; ub.position.z = prevUbZ;
     if (sh) { sh.rotation.x = prevShX; sh.rotation.z = prevShZ; }
 
     return {
@@ -963,12 +968,16 @@ function fireArm(f, slotKey, aimOpts = null) {
   const item = ITEMS[f.loadout[slotKey]] || ITEMS.blaster;
   const shotAngle = (aimOpts && typeof aimOpts.angle === 'number') ? aimOpts.angle : f.angle;
 
-  // Animazione 100% indipendente solo sul braccio che ha sparato!
+  // Animazione 100% indipendente sul braccio + contraccolpo elastico del busto!
   if (f.anim3d) {
     if (slotKey === 'leftArm') {
       f.anim3d.aimL = 1.0; f.anim3d.recoilL = 1.0; f.anim3d.muzzleTimerL = 0.09; f.anim3d.spinL = 1.0;
     } else {
       f.anim3d.aimR = 1.0; f.anim3d.recoilR = 1.0; f.anim3d.muzzleTimerR = 0.09; f.anim3d.spinR = 1.0;
+    }
+    if (typeof triggerHeroShotKick === 'function') {
+      const kickPower = item.damage >= 130 ? 1.4 : (item.damage >= 95 ? 1.15 : (item.cooldown <= 0.22 ? 0.5 : 0.85));
+      triggerHeroShotKick(f.anim3d, slotKey === 'leftArm' ? -1 : 1, kickPower);
     }
   }
 
@@ -1235,6 +1244,9 @@ function damageFighter(target, amount, attacker, opts = null) {
   const finalAmount = Math.max(1, Math.round(amount * (1 - (target.dmgReduction || 0))));
   target.hp = Math.max(0, target.hp - finalAmount);
   target.hitFlash = 0.14;
+  if (target.hp > 0 && target.anim3d && typeof triggerHeroHurt === 'function') {
+    triggerHeroHurt(target.anim3d, attacker ? attacker.x : null, attacker ? attacker.y : null, target.x, target.y, target.aimYaw);
+  }
   target.overrideCharge = Math.min(100, target.overrideCharge + finalAmount * 0.06);
   if (attacker && attacker.hp > 0) {
     attacker.overrideCharge = Math.min(100, attacker.overrideCharge + finalAmount * 0.11);
@@ -1686,11 +1698,43 @@ function updateAI(f, dt) {
   if (f.hp < f.maxHp * 0.42 && f.cd.core <= 0) activateCore(f);
 }
 
+function animatePostMatchFighters(bs, t, dt) {
+  if (!bs || !bs.fighters) return;
+  const winTeam = bs.pendingVictory === true ? 'blue' : (bs.pendingVictory === false ? 'red' : null);
+  for (const f of bs.fighters) {
+    if (f.hp <= 0 || !f.anim3d) continue;
+    f.anim3d.root.visible = true;
+    f.anim3d.root.position.set(toWorldX(f.x), 0, toWorldZ(f.y));
+    const won = winTeam !== null && f.team === winTeam;
+    if (won) {
+      f.legYaw = lerpAngle(f.legYaw, 0, Math.min(1, dt * 7));
+      f.aimYaw = lerpAngle(f.aimYaw, 0, Math.min(1, dt * 7));
+    }
+    f.anim3d.lowerBody.rotation.y = f.legYaw;
+    animateHerobot3D(f.anim3d, t, dt, {
+      isMoving: false,
+      isVictory: won,
+      isDefeat: winTeam !== null && !won,
+      baseUpperYaw: f.aimYaw,
+      moveYaw: f.legYaw
+    });
+  }
+}
+
 function updateBattle(dt) {
   const bs = battleState;
-  if (!bs || bs.ended || battlePaused) return;
+  if (!bs || battlePaused) return;
   bs.elapsed = (bs.elapsed || 0) + dt;
   const t = bs.elapsed;
+  if (bs.ended) {
+    animatePostMatchFighters(bs, t, dt);
+    if (arenaStadium3d && arenaStadium3d.userData.ledTextures) {
+      const ledOff = (t * 0.08) % 1;
+      for (const lt of arenaStadium3d.userData.ledTextures) lt.offset.x = ledOff;
+    }
+    if (typeof updateArenaDynamicProps3D === 'function') updateArenaDynamicProps3D(dt, t);
+    return;
+  }
   if (arenaStadium3d && arenaStadium3d.userData.ledTextures) {
     const ledOff = (t * 0.08) % 1;
     for (const lt of arenaStadium3d.userData.ledTextures) lt.offset.x = ledOff;
@@ -1727,9 +1771,9 @@ function updateBattle(dt) {
       document.getElementById('countdownOverlay').classList.add('hidden');
       playSound('super');
     }
-    // Continua ad animare in Idle durante il 3-2-1
+    // Continua ad animare (incluso atterraggio spawn) durante il 3-2-1
     for (const f of bs.fighters) {
-      if (f.anim3d) animateHerobot3D(f.anim3d, t, dt, { isMoving: false, baseUpperYaw: f.aimYaw });
+      if (f.anim3d) animateHerobot3D(f.anim3d, t, dt, { isMoving: false, baseUpperYaw: f.aimYaw, moveYaw: f.legYaw });
     }
     return;
   }
@@ -1770,7 +1814,10 @@ function updateBattle(dt) {
               f.autoReloadUiSpan[k] = 0;
               f.cd[k] = 0;
             });
-            if (f.anim3d) f.anim3d.root.visible = true;
+            if (f.anim3d) {
+              f.anim3d.root.visible = true;
+              if (typeof triggerHeroSpawnPop === 'function') triggerHeroSpawnPop(f.anim3d, 1.1);
+            }
             spawnParticles(f.x, f.y, '#38bdf8', 14, 150);
             if (f.isPlayer) spawnFloatingText(f.x, f.y - 34, '⚡ RIENTRATO!', '#7dd3fc', 16);
           }
@@ -2095,6 +2142,7 @@ function updateBattle(dt) {
           firingL: f.firingL,
           firingR: f.firingR,
           baseUpperYaw: f.aimYaw,
+          moveYaw: f.legYaw,
           stealthVisual,
           hitFlash: f.hitFlash > 0
         });
@@ -2671,6 +2719,7 @@ function updateBattle(dt) {
 
   if (bs.pendingVictory !== null) {
     if (typeof hideArmAimPreviews3D === 'function') hideArmAimPreviews3D();
+    animatePostMatchFighters(bs, t, dt);
     bs.pendingEndTimer -= dt;
     if (bs.pendingEndTimer <= 0) endMatch(bs.pendingVictory);
     return;

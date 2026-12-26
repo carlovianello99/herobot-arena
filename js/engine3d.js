@@ -122,7 +122,7 @@ function schedulePreviewGlbRefresh() {
   clearTimeout(glbRebuildTimer);
   glbRebuildTimer = setTimeout(() => {
     if (currentView === 'lobby' || currentView === 'garage') {
-      rebuildPreviewHero3D();
+      rebuildPreviewHero3D({ skipPop: true });
     }
   }, 60);
 }
@@ -1915,6 +1915,8 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
   const bodyGroup = new THREE.Group();
   const lowerBody = new THREE.Group();
   const upperBody = new THREE.Group();
+  lowerBody.rotation.order = 'YXZ';
+  upperBody.rotation.order = 'YXZ';
   bodyGroup.add(lowerBody);
   bodyGroup.add(upperBody);
   root.add(bodyGroup);
@@ -1953,6 +1955,21 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
     recoilL: 0, recoilR: 0,
     spinL: 0, spinR: 0,
     muzzleTimerL: 0, muzzleTimerR: 0,
+    runPhase: 0,
+    runBlend: 0,
+    bodyKick: 0,
+    bodyKickSide: 0,
+    hurtTimer: 0,
+    hurtDur: 0.24,
+    hurtDirX: 0,
+    hurtDirZ: -1,
+    spawnTimer: 0,
+    spawnDur: 0.48,
+    spawnStrength: 1.0,
+    victoryPhase: 0,
+    victoryBlend: 0,
+    curSquashY: 1.0,
+    curSquashXZ: 1.0,
     hasLegs: !!(loadout && loadout.legs && loadout.legs !== 'none'),
     heroKey, sockets,
     bodyMeshes: [],
@@ -1971,6 +1988,7 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
     }
   };
 
+  anim.headGroup.rotation.order = 'YXZ';
   upperBody.add(anim.headGroup);
   upperBody.add(anim.shoulderL);
   upperBody.add(anim.shoulderR);
@@ -2700,7 +2718,71 @@ function attachCoreMod3D(frontSock, backSock, modId, anim) {
   anim.shieldMesh = shieldGrp;
 }
 
-// --- Animatore Condiviso (Braccia 100% Indipendenti + Posa Eroica Viva in Lobby/Garage) ---
+// --- Trigger Azioni Elastiche Stile Brawl Stars (Spawn, Rinculo Busto, Danno) ---
+function triggerHeroSpawnPop(anim, strength = 1.0) {
+  if (!anim) return;
+  anim.spawnDur = 0.48;
+  anim.spawnTimer = anim.spawnDur;
+  anim.spawnStrength = strength;
+}
+
+function triggerHeroShotKick(anim, side, power = 1.0) {
+  if (!anim) return;
+  const p = clamp(power, 0.3, 1.5);
+  anim.bodyKick = Math.min(1.5, (anim.bodyKick || 0) * 0.35 + p);
+  anim.bodyKickSide = (side < 0 ? -1 : 1) * Math.min(1.25, p);
+}
+
+function triggerHeroHurt(anim, attackerX, attackerY, targetX, targetY, aimYaw = 0) {
+  if (!anim) return;
+  anim.hurtDur = 0.24;
+  anim.hurtTimer = anim.hurtDur;
+  let localFwd = -1;
+  let localRight = 0;
+  if (typeof attackerX === 'number' && typeof attackerY === 'number' &&
+      typeof targetX === 'number' && typeof targetY === 'number') {
+    const dx = targetX - attackerX;
+    const dz = targetY - attackerY;
+    const d = Math.hypot(dx, dz);
+    if (d > 1) {
+      const nx = dx / d;
+      const nz = dz / d;
+      const sy = Math.sin(aimYaw || 0);
+      const cy = Math.cos(aimYaw || 0);
+      localFwd = nx * sy + nz * cy;
+      localRight = nx * cy - nz * sy;
+    }
+  }
+  anim.hurtDirZ = localFwd;
+  anim.hurtDirX = localRight;
+}
+
+// Profili di movimento e personalità stile Brawl Stars per ciascun Herobot
+const HERO_ANIM_PROFILES = {
+  base: {
+    idleSpeed: 3.15, idleBob: 0.044, idleSquash: 0.026,
+    previewTilt: 0.035, previewYaw: 0.095, previewSpreadZ: 0.062,
+    previewArmFlair: 0.10, previewArmL: -0.14, previewArmR: -0.05,
+    strideFreq: 11.6, strideAmp: 0.62, armSwing: 0.44,
+    leanFwd: 0.18, bounceH: 0.14, squashAmp: 0.088, torsoTwist: 0.20, hipRoll: 0.065
+  },
+  speedster: {
+    idleSpeed: 4.35, idleBob: 0.060, idleSquash: 0.030,
+    previewTilt: 0.115, previewYaw: 0.14, previewSpreadZ: 0.072,
+    previewArmFlair: 0.14, previewArmL: -0.22, previewArmR: 0.10,
+    strideFreq: 14.6, strideAmp: 0.72, armSwing: 0.56,
+    leanFwd: 0.26, bounceH: 0.13, squashAmp: 0.078, torsoTwist: 0.25, hipRoll: 0.082
+  },
+  tank: {
+    idleSpeed: 1.85, idleBob: 0.030, idleSquash: 0.024,
+    previewTilt: 0.052, previewYaw: 0.06, previewSpreadZ: 0.095,
+    previewArmFlair: 0.175, previewArmL: -0.06, previewArmR: -0.04,
+    strideFreq: 8.8, strideAmp: 0.48, armSwing: 0.34,
+    leanFwd: 0.135, bounceH: 0.11, squashAmp: 0.108, torsoTwist: 0.15, hipRoll: 0.092
+  }
+};
+
+// --- Animatore Condiviso (Stile Brawl Stars: Peso, Squash & Stretch, Personalità & Feedback Elastico) ---
 function animateHerobot3D(anim, t, dt, opts = {}) {
   const isMoving = !!opts.isMoving;
   const isDashing = !!opts.isDashing;
@@ -2708,17 +2790,24 @@ function animateHerobot3D(anim, t, dt, opts = {}) {
   const isShielded = !!opts.isShielded;
   const isTurbo = !!opts.isTurbo;
   const isPreview = !!opts.isPreview;
+  const isVictory = !!opts.isVictory;
+  const isDefeat = !!opts.isDefeat;
   const firingL = !!opts.firingL;
   const firingR = !!opts.firingR;
   const stealthOn = !!opts.stealthVisual;
   const hitFlash = !!opts.hitFlash;
+  const prof = HERO_ANIM_PROFILES[anim.heroKey] || HERO_ANIM_PROFILES.base;
 
   const baseY = anim.hasLegs
     ? (typeof anim.baseYWithLegs === 'number' ? anim.baseYWithLegs : 0.62)
     : (typeof anim.baseYNoLegs === 'number' ? anim.baseYNoLegs : 0.92);
 
   if (opts.calibraPose === 'neutral' || opts.calibraPose === 'aim') {
-    anim.bodyGroup.position.y = baseY;
+    anim.bodyGroup.position.set(0, baseY, 0);
+    anim.bodyGroup.scale.set(1, 1, 1);
+    anim.bodyGroup.rotation.set(0, 0, 0);
+    anim.lowerBody.rotation.set(0, 0, 0);
+    anim.upperBody.position.set(0, 0, 0);
     anim.upperBody.rotation.set(0, 0, 0);
     anim.upperBody.scale.set(1, 1, 1);
     anim.headGroup.rotation.set(0, 0, 0);
@@ -2731,83 +2820,356 @@ function animateHerobot3D(anim, t, dt, opts = {}) {
     if (anim.muzzleR) anim.muzzleR.visible = !!opts.forceMuzzle;
     return;
   }
-  const idleSpeed = anim.heroKey === 'tank' ? 2.1 : (anim.heroKey === 'speedster' ? 3.2 : 2.6);
-  const idleAmp = anim.heroKey === 'speedster' ? 0.055 : 0.036;
-  let targetY = baseY + (isMoving ? Math.abs(Math.sin(t * 11)) * 0.11 : Math.sin(t * idleSpeed) * idleAmp);
-  if (isFlying) targetY += 1.65 + Math.sin(t * 9) * 0.12;
-  anim.bodyGroup.position.y += (targetY - anim.bodyGroup.position.y) * Math.min(1, dt * 12);
 
-  const previewTilt = isPreview ? (anim.heroKey === 'speedster' ? 0.065 : (anim.heroKey === 'tank' ? 0.04 : 0.025)) : 0;
-  const targetTilt = (isDashing || isTurbo) ? 0.34 : (isMoving ? 0.14 : previewTilt + Math.sin(t * idleSpeed) * 0.015);
-  anim.upperBody.rotation.x += (targetTilt - anim.upperBody.rotation.x) * Math.min(1, dt * 10);
+  const smooth10 = Math.min(1, dt * 10);
+  const smooth14 = Math.min(1, dt * 14);
 
-  // Subtle living breathing in Lobby/Garage
-  if (isPreview) {
-    const breath = 1 + Math.sin(t * idleSpeed - 0.5) * 0.012;
-    anim.upperBody.scale.set(breath, 1 + (breath - 1) * 0.6, breath);
-  } else {
-    anim.upperBody.scale.set(1, 1, 1);
+  // 1. Timer reazioni elastiche (sparo, danno, spawn-hop, vittoria)
+  anim.bodyKick = Math.max(0, (anim.bodyKick || 0) - dt * 6.4);
+  anim.hurtTimer = Math.max(0, (anim.hurtTimer || 0) - dt);
+  anim.spawnTimer = Math.max(0, (anim.spawnTimer || 0) - dt);
+
+  const targetRun = (isMoving && !isFlying && !isVictory && !isDefeat) ? 1 : 0;
+  anim.runBlend += (targetRun - (anim.runBlend || 0)) * Math.min(1, dt * 11);
+  const speedMult = (isDashing || isTurbo) ? 1.52 : 1.0;
+  if (anim.runBlend > 0.01) {
+    anim.runPhase = (anim.runPhase || 0) + dt * prof.strideFreq * speedMult;
   }
 
-  // Head natural glance (counter-rotated in preview heroic stance)
-  const headBaseYaw = isPreview ? -0.075 : 0;
-  anim.headGroup.rotation.y = headBaseYaw + Math.sin(t * 1.35) * 0.06;
-  anim.headGroup.rotation.z = isPreview ? Math.sin(t * 0.9) * 0.025 : 0;
-
-  anim.bandanaRibbons.forEach((rib, idx) => {
-    const baseZ = rib.userData.baseRotZ !== undefined ? rib.userData.baseRotZ : (idx === 0 ? 0.16 : -0.22);
-    rib.rotation.z = baseZ + Math.sin(t * (isMoving ? 14 : 4.8) + idx * 1.1) * 0.16;
-    rib.rotation.y = Math.cos(t * 3.8 + idx) * 0.14 - 0.24;
-  });
-
-  if (isMoving && !isFlying) {
-    const swing = Math.sin(t * (isDashing || isTurbo ? 18 : 11)) * 0.58;
-    anim.hipL.rotation.x = swing;
-    anim.hipR.rotation.x = -swing;
-    anim.hipL.rotation.z = 0;
-    anim.hipR.rotation.z = 0;
-  } else if (isPreview) {
-    // Grounded heroic stance for legs in preview
-    const spreadZ = anim.heroKey === 'tank' ? 0.08 : 0.055;
-    anim.hipL.rotation.x += (0.05 - anim.hipL.rotation.x) * Math.min(1, dt * 8);
-    anim.hipR.rotation.x += (-0.06 - anim.hipR.rotation.x) * Math.min(1, dt * 8);
-    anim.hipL.rotation.z = -spreadZ;
-    anim.hipR.rotation.z = spreadZ;
+  const targetVictory = isVictory ? 1 : 0;
+  anim.victoryBlend += (targetVictory - (anim.victoryBlend || 0)) * Math.min(1, dt * 8);
+  if (isVictory) {
+    anim.victoryPhase = (anim.victoryPhase || 0) + dt;
   } else {
-    anim.hipL.rotation.x *= 0.84;
-    anim.hipR.rotation.x *= 0.84;
-    anim.hipL.rotation.z = 0;
-    anim.hipR.rotation.z = 0;
+    anim.victoryPhase = 0;
   }
 
-  // Braccia 100% Indipendenti
+  // Braccia 100% Indipendenti (rinculo + mira)
   anim.recoilL = Math.max(0, anim.recoilL - dt * 5.8);
   anim.recoilR = Math.max(0, anim.recoilR - dt * 5.8);
   anim.spinL = Math.max(0, anim.spinL - dt * 2.6);
   anim.spinR = Math.max(0, anim.spinR - dt * 2.6);
 
-  const targetAimL = (firingL || anim.recoilL > 0.04) ? 1 : 0;
-  const targetAimR = (firingR || anim.recoilR > 0.04) ? 1 : 0;
+  const targetAimL = (!isVictory && !isDefeat && (firingL || anim.recoilL > 0.04)) ? 1 : 0;
+  const targetAimR = (!isVictory && !isDefeat && (firingR || anim.recoilR > 0.04)) ? 1 : 0;
   anim.aimL += (targetAimL - anim.aimL) * Math.min(1, dt * (targetAimL ? 20 : 8));
   anim.aimR += (targetAimR - anim.aimR) * Math.min(1, dt * (targetAimR ? 20 : 8));
+  const aimMax = Math.max(anim.aimL, anim.aimR);
 
-  const restSwingL = isMoving ? Math.sin(t * 11) * 0.36 : (isPreview ? -0.10 + Math.sin(t * idleSpeed) * 0.045 : Math.sin(t * 2.2) * 0.04);
-  const restSwingR = isMoving ? -Math.sin(t * 11) * 0.36 : (isPreview ? -0.04 - Math.sin(t * idleSpeed) * 0.045 : -Math.sin(t * 2.2) * 0.04);
+  // 2. Ciclo corsa (Squash & Stretch sincronizzato al passo + contro-rotazione + rollio)
+  const rSin = Math.sin(anim.runPhase || 0);
+  const rAbs = Math.abs(rSin);
+  const rb = anim.runBlend;
+  // Quando rSin = 0 (piede a terra): cos(2*phase) = +1 -> compressione verticale (squash)
+  // Quando |rSin| = 1 (picco passo): cos(2*phase) = -1 -> allungamento verticale (stretch)
+  const runSquash = -Math.cos((anim.runPhase || 0) * 2) * prof.squashAmp * rb;
+  const runBounceY = rAbs * prof.bounceH * rb;
+  const runTwist = -rSin * prof.torsoTwist * rb * (1 - 0.65 * aimMax);
+  const runRoll = rSin * prof.hipRoll * rb;
 
-  const firePoseL = -0.44 - anim.recoilL * 0.46;
-  const firePoseR = -0.44 - anim.recoilR * 0.46;
+  // 3. Personalità Idle (Lobby / Garage / Arena fermo)
+  const idleS = Math.sin(t * prof.idleSpeed);
+  const idleC = Math.cos(t * prof.idleSpeed);
+  const idleBounce = Math.abs(Math.sin(t * prof.idleSpeed));
+  let idleY = 0;
+  let idleSquash = 0;
+  let idleTiltX = 0;
+  let idleRollZ = 0;
+  let idleYaw = 0;
 
-  anim.shoulderL.rotation.x = restSwingL * (1 - anim.aimL) + firePoseL * anim.aimL;
-  anim.shoulderR.rotation.x = restSwingR * (1 - anim.aimR) + firePoseR * anim.aimR;
+  if (isPreview) {
+    if (anim.heroKey === 'speedster') {
+      // Speedster: chino in avanti, rapido e scattante con spostamento peso elastico
+      const snap = Math.sin(t * prof.idleSpeed * 0.5);
+      idleY = idleBounce * prof.idleBob * 0.85 - 0.03;
+      idleSquash = (idleBounce - 0.5) * prof.idleSquash * 1.4;
+      idleTiltX = prof.previewTilt + idleS * 0.025;
+      idleRollZ = snap * 0.042;
+      idleYaw = prof.previewYaw + snap * 0.055;
+    } else if (anim.heroKey === 'tank') {
+      // Tank: lento, pesante, respiro profondo e oscillazione possente delle spalle
+      idleY = idleS * prof.idleBob;
+      idleSquash = idleC * prof.idleSquash * 0.9;
+      idleTiltX = prof.previewTilt + idleS * 0.018;
+      idleRollZ = Math.sin(t * prof.idleSpeed * 0.5) * 0.045;
+      idleYaw = prof.previewYaw + Math.sin(t * prof.idleSpeed * 0.5) * 0.035;
+    } else {
+      // Base: molleggio atletico da brawler pronto all'azione
+      idleY = (idleBounce - 0.35) * prof.idleBob;
+      idleSquash = (idleBounce - 0.45) * prof.idleSquash * 1.35;
+      idleTiltX = prof.previewTilt + idleS * 0.02;
+      idleRollZ = Math.sin(t * prof.idleSpeed * 0.5) * 0.028;
+      idleYaw = prof.previewYaw + Math.sin(t * prof.idleSpeed * 0.5) * 0.04;
+    }
+  } else if (isDefeat) {
+    idleY = Math.sin(t * 1.5) * 0.02 - 0.05;
+    idleSquash = -0.04 + Math.sin(t * 1.5) * 0.015;
+    idleTiltX = 0.14;
+  } else {
+    idleY = idleS * (prof.idleBob * 0.65);
+    idleSquash = idleC * (prof.idleSquash * 0.6);
+    idleTiltX = idleS * 0.014;
+  }
 
-  // Subtle outward heroic arm flair in preview (smoothly straightens to 0 while firing!)
-  const armFlair = isPreview ? (anim.heroKey === 'tank' ? 0.14 : (anim.heroKey === 'speedster' ? 0.11 : 0.095)) : 0;
-  anim.shoulderL.rotation.z = (-armFlair - Math.sin(t * idleSpeed) * 0.02 * (isPreview ? 1 : 0)) * (1 - anim.aimL);
-  anim.shoulderR.rotation.z = (armFlair + Math.sin(t * idleSpeed) * 0.02 * (isPreview ? 1 : 0)) * (1 - anim.aimR);
+  // 4. Mini-salto elastico di Spawn / Selezione Garage / Respawn
+  let spawnJumpY = 0;
+  let spawnSquash = 0;
+  let spawnAirTuck = 0;
+  if (anim.spawnTimer > 0 && anim.spawnDur > 0) {
+    const u = 1 - clamp(anim.spawnTimer / anim.spawnDur, 0, 1);
+    const st = anim.spawnStrength || 1.0;
+    if (u < 0.50) {
+      const hp = u / 0.50;
+      const arc = Math.sin(hp * Math.PI);
+      spawnJumpY = arc * 0.85 * st;
+      spawnSquash = arc * 0.13 * st;
+      spawnAirTuck = arc;
+    } else {
+      const lp = (u - 0.50) / 0.50;
+      spawnSquash = -Math.sin(lp * Math.PI * 1.65) * Math.exp(-lp * 2.1) * (1 - lp) * 0.28 * st;
+    }
+  }
 
-  const previewTwist = isPreview ? 0.085 : 0;
-  const twist = (anim.recoilL - anim.recoilR) * 0.13;
-  anim.upperBody.rotation.y = (opts.baseUpperYaw !== undefined ? opts.baseUpperYaw : previewTwist) + twist;
+  // 5. Sussulto rapido elastico al danno
+  let hurtPitch = 0;
+  let hurtRoll = 0;
+  let hurtSquash = 0;
+  let hurtImp = 0;
+  if (anim.hurtTimer > 0 && anim.hurtDur > 0) {
+    const u = 1 - clamp(anim.hurtTimer / anim.hurtDur, 0, 1);
+    hurtImp = Math.sin(u * Math.PI) * Math.exp(-u * 1.6) * (1 - u * 0.35);
+    hurtPitch = hurtImp * (anim.hurtDirZ || -1) * 0.24;
+    hurtRoll = -hurtImp * (anim.hurtDirX || 0) * 0.22;
+    hurtSquash = -Math.sin(u * Math.PI) * (1 - u) * 0.12;
+  }
+
+  // 6. Contraccolpo elastico del busto allo sparo
+  const kick = anim.bodyKick || 0;
+  const kickWave = Math.sin(Math.min(1, kick) * Math.PI);
+  const kickPitch = -kick * 0.16;
+  const kickTwist = (anim.bodyKickSide || 0) * kick * 0.13;
+  const kickSquash = -kickWave * 0.055;
+
+  // 7. Esultanza di Vittoria (saltelli gioiosi con braccia alzate e squash & stretch)
+  let victJumpY = 0;
+  let victSquash = 0;
+  let victTiltX = 0;
+  let victRollZ = 0;
+  let victYaw = 0;
+  if (anim.victoryBlend > 0.01) {
+    const vb = anim.victoryBlend;
+    const vp = anim.victoryPhase || 0;
+    const hopFreq = anim.heroKey === 'tank' ? 5.2 : (anim.heroKey === 'speedster' ? 7.6 : 6.4);
+    const hopSin = Math.sin(vp * hopFreq);
+    const hop = Math.max(0, hopSin);
+    const land = Math.max(0, -hopSin);
+    const hopH = anim.heroKey === 'tank' ? 0.44 : (anim.heroKey === 'speedster' ? 0.68 : 0.58);
+    victJumpY = hop * hopH * vb;
+    victSquash = (hop * 0.13 - land * 0.15) * vb;
+    victTiltX = (-0.08 * hop + 0.06 * land) * vb;
+    victRollZ = Math.sin(vp * hopFreq * 0.5) * 0.10 * vb;
+    victYaw = Math.sin(vp * hopFreq * 0.5) * (anim.heroKey === 'speedster' ? 0.24 : 0.14) * vb;
+  }
+
+  // 8. Squash & Stretch complessivo con piedi ancorati al terreno
+  const rawSquash = clamp(
+    idleSquash * (1 - rb) + runSquash + spawnSquash + hurtSquash + kickSquash + victSquash,
+    -0.22,
+    0.20
+  );
+  const targetSy = 1 + rawSquash;
+  const targetSxz = 1 / Math.sqrt(Math.max(0.72, targetSy));
+  anim.curSquashY += (targetSy - (anim.curSquashY || 1)) * Math.min(1, dt * 18);
+  anim.curSquashXZ += (targetSxz - (anim.curSquashXZ || 1)) * Math.min(1, dt * 18);
+  anim.bodyGroup.scale.set(anim.curSquashXZ, anim.curSquashY, anim.curSquashXZ);
+
+  let targetY = baseY * anim.curSquashY
+    + idleY * (1 - rb) * (1 - anim.victoryBlend)
+    + runBounceY
+    + spawnJumpY
+    + victJumpY;
+  if (isFlying) targetY += 1.65 + Math.sin(t * 9) * 0.12;
+  anim.bodyGroup.position.y += (targetY - anim.bodyGroup.position.y) * Math.min(1, dt * 16);
+
+  // 9. Inclinazione direzionale nella direzione di marcia + rollio + contraccolpo busto
+  const baseUpperYaw = opts.baseUpperYaw !== undefined ? opts.baseUpperYaw : idleYaw;
+  const moveYaw = opts.moveYaw !== undefined ? opts.moveYaw : baseUpperYaw;
+  const leanAmt = (isDashing || isTurbo) ? (prof.leanFwd + 0.17) : prof.leanFwd;
+  const relMove = moveYaw - baseUpperYaw;
+  const fwdFactor = Math.cos(relMove);
+  const rightFactor = Math.sin(relMove);
+  const moveLeanX = leanAmt * (fwdFactor >= 0 ? fwdFactor : fwdFactor * 0.55) * rb;
+  const moveLeanZ = -leanAmt * rightFactor * 0.72 * rb;
+
+  const targetUpperX = moveLeanX
+    + idleTiltX * (1 - rb) * (1 - anim.victoryBlend)
+    + kickPitch
+    + hurtPitch
+    + victTiltX;
+  const targetUpperZ = moveLeanZ
+    + runRoll * 0.75
+    + idleRollZ * (1 - rb) * (1 - anim.victoryBlend)
+    + hurtRoll
+    + victRollZ;
+
+  anim.upperBody.rotation.x += (targetUpperX - anim.upperBody.rotation.x) * smooth14;
+  anim.upperBody.rotation.z += (targetUpperZ - anim.upperBody.rotation.z) * smooth14;
+
+  const armTwist = (anim.recoilR - anim.recoilL) * 0.12 + kickTwist;
+  const finalUpperYaw = baseUpperYaw + runTwist + armTwist + victYaw;
+  anim.upperBody.rotation.y = finalUpperYaw;
+
+  // Leggero spostamento elastico indietro del busto allo sparo
+  const kickShift = kick * 0.065;
+  anim.upperBody.position.x = -Math.sin(finalUpperYaw) * kickShift;
+  anim.upperBody.position.z = -Math.cos(finalUpperYaw) * kickShift;
+
+  // Respiro toracico sottile in Lobby/Garage (extra volume sul petto, specie su Tank)
+  if (isPreview) {
+    const bAmp = anim.heroKey === 'tank' ? 0.022 : 0.013;
+    const breath = 1 + Math.sin(t * prof.idleSpeed - 0.5) * bAmp;
+    anim.upperBody.scale.set(breath, 1 + (breath - 1) * 0.5, breath);
+  } else {
+    anim.upperBody.scale.set(1, 1, 1);
+  }
+
+  // Oscillazione elastica del bacino/lowerBody in corsa
+  anim.lowerBody.rotation.x += (leanAmt * 0.28 * rb - anim.lowerBody.rotation.x) * smooth10;
+  anim.lowerBody.rotation.z += (-runRoll * 0.85 - anim.lowerBody.rotation.z) * smooth14;
+
+  // 10. Testa: stabilizzata sul bersaglio in corsa, espressiva per personalità in Lobby/Garage
+  let headY = 0;
+  let headX = 0;
+  let headZ = 0;
+  if (isVictory) {
+    const vp = anim.victoryPhase || 0;
+    headY = -victYaw * 0.65 + Math.sin(vp * 4.5) * 0.10;
+    headX = -0.10 - Math.max(0, Math.sin(vp * 6.4)) * 0.08;
+    headZ = Math.sin(vp * 3.2) * 0.09;
+  } else if (isDefeat) {
+    headX = 0.24;
+    headY = Math.sin(t * 1.1) * 0.06;
+    headZ = 0.05;
+  } else if (isPreview) {
+    if (anim.heroKey === 'speedster') {
+      // Sguardi scattanti da sprinter
+      headY = -idleYaw * 0.72 + Math.tanh(Math.sin(t * 1.45) * 2.2) * 0.12;
+      headX = -idleTiltX * 0.72 + Math.sin(t * prof.idleSpeed) * 0.025;
+      headZ = -idleRollZ * 0.65 + Math.sin(t * 1.9) * 0.035;
+    } else if (anim.heroKey === 'tank') {
+      // Sguardo pesante, fermo e imponente
+      headY = -idleYaw * 0.6 + Math.sin(t * 0.85) * 0.045;
+      headX = -idleTiltX * 0.5 + Math.sin(t * prof.idleSpeed) * 0.015;
+      headZ = -idleRollZ * 0.45;
+    } else {
+      // Base: sguardo atletico e sicuro
+      headY = -idleYaw * 0.7 + Math.sin(t * 1.35) * 0.075;
+      headX = -idleTiltX * 0.55 + Math.sin(t * prof.idleSpeed) * 0.02;
+      headZ = -idleRollZ * 0.6 + Math.sin(t * 0.95) * 0.025;
+    }
+  } else {
+    // In arena: contro-stabilizzazione forte per tenere la testa fissa verso il bersaglio/mira
+    headY = -(runTwist + armTwist * 0.55) * 0.85;
+    headX = -(anim.upperBody.rotation.x) * 0.55;
+    headZ = -(anim.upperBody.rotation.z) * 0.68;
+  }
+  headX -= hurtImp * 0.22;
+  headX += kick * 0.06;
+  anim.headGroup.rotation.y += (headY - anim.headGroup.rotation.y) * smooth14;
+  anim.headGroup.rotation.x += (headX - anim.headGroup.rotation.x) * smooth14;
+  anim.headGroup.rotation.z += (headZ - anim.headGroup.rotation.z) * smooth14;
+
+  // Code bandana
+  anim.bandanaRibbons.forEach((rib, idx) => {
+    const baseZ = rib.userData.baseRotZ !== undefined ? rib.userData.baseRotZ : (idx === 0 ? 0.16 : -0.22);
+    rib.rotation.z = baseZ + Math.sin(t * (isMoving || isVictory ? 14 : 4.8) + idx * 1.1) * (isVictory ? 0.24 : 0.16);
+    rib.rotation.y = Math.cos(t * 3.8 + idx) * 0.14 - 0.24;
+  });
+
+  // 11. Gambe (corsa con peso, salto spawn, esultanza, posa eroica per personalità)
+  if (isVictory) {
+    const vp = anim.victoryPhase || 0;
+    const hop = Math.max(0, Math.sin(vp * (anim.heroKey === 'tank' ? 5.2 : 6.4)));
+    anim.hipL.rotation.x += (-hop * 0.34 - anim.hipL.rotation.x) * smooth14;
+    anim.hipR.rotation.x += (-hop * 0.22 - anim.hipR.rotation.x) * smooth14;
+    anim.hipL.rotation.z = -0.08 - hop * 0.09;
+    anim.hipR.rotation.z =  0.08 + hop * 0.09;
+  } else if (rb > 0.05 && !isFlying) {
+    const swing = rSin * prof.strideAmp * rb;
+    anim.hipL.rotation.x = swing - spawnAirTuck * 0.24;
+    anim.hipR.rotation.x = -swing + spawnAirTuck * 0.16;
+    anim.hipL.rotation.z = -0.03 * rb;
+    anim.hipR.rotation.z =  0.03 * rb;
+  } else if (isPreview) {
+    const spreadZ = prof.previewSpreadZ;
+    const stanceL = anim.heroKey === 'speedster' ? 0.14 : (anim.heroKey === 'tank' ? 0.03 : 0.06);
+    const stanceR = anim.heroKey === 'speedster' ? -0.14 : (anim.heroKey === 'tank' ? -0.04 : -0.07);
+    anim.hipL.rotation.x += ((stanceL - spawnAirTuck * 0.28) - anim.hipL.rotation.x) * smooth10;
+    anim.hipR.rotation.x += ((stanceR + spawnAirTuck * 0.18) - anim.hipR.rotation.x) * smooth10;
+    anim.hipL.rotation.z = -spreadZ - spawnAirTuck * 0.06;
+    anim.hipR.rotation.z =  spreadZ + spawnAirTuck * 0.06;
+  } else {
+    anim.hipL.rotation.x = anim.hipL.rotation.x * 0.82 - spawnAirTuck * 0.24;
+    anim.hipR.rotation.x = anim.hipR.rotation.x * 0.82 + spawnAirTuck * 0.16;
+    anim.hipL.rotation.z = -spawnAirTuck * 0.05;
+    anim.hipR.rotation.z =  spawnAirTuck * 0.05;
+  }
+
+  // 12. Braccia (indipendenti in sparo, oscillazione energica in corsa, personalità in preview, trionfo in vittoria)
+  if (isVictory) {
+    const vp = anim.victoryPhase || 0;
+    const pump = Math.sin(vp * 7.2);
+    if (anim.heroKey === 'speedster') {
+      // Un braccio alzato a festa e l'altro energico
+      anim.shoulderL.rotation.x += ((-2.45 + pump * 0.22) - anim.shoulderL.rotation.x) * smooth14;
+      anim.shoulderR.rotation.x += ((-0.95 - pump * 0.30) - anim.shoulderR.rotation.x) * smooth14;
+      anim.shoulderL.rotation.z += ((-0.26 - pump * 0.08) - anim.shoulderL.rotation.z) * smooth14;
+      anim.shoulderR.rotation.z += ((0.30 + pump * 0.08) - anim.shoulderR.rotation.z) * smooth14;
+    } else if (anim.heroKey === 'tank') {
+      // Entrambe le braccia aperte e sollevate con forza
+      anim.shoulderL.rotation.x += ((-2.15 + pump * 0.24) - anim.shoulderL.rotation.x) * smooth10;
+      anim.shoulderR.rotation.x += ((-2.15 + pump * 0.24) - anim.shoulderR.rotation.x) * smooth10;
+      anim.shoulderL.rotation.z += ((-0.38 - Math.abs(pump) * 0.10) - anim.shoulderL.rotation.z) * smooth10;
+      anim.shoulderR.rotation.z += ((0.38 + Math.abs(pump) * 0.10) - anim.shoulderR.rotation.z) * smooth10;
+    } else {
+      // Base: doppie braccia alzate che pompano a ritmo
+      anim.shoulderL.rotation.x += ((-2.35 + pump * 0.28) - anim.shoulderL.rotation.x) * smooth14;
+      anim.shoulderR.rotation.x += ((-2.35 - pump * 0.28) - anim.shoulderR.rotation.x) * smooth14;
+      anim.shoulderL.rotation.z += ((-0.28 - pump * 0.06) - anim.shoulderL.rotation.z) * smooth14;
+      anim.shoulderR.rotation.z += ((0.28 - pump * 0.06) - anim.shoulderR.rotation.z) * smooth14;
+    }
+  } else {
+    let restSwingL, restSwingR;
+    if (rb > 0.05 && !isFlying) {
+      // Braccia in controfase rispetto alle gambe (hipL = +rSin -> braccio SX va indietro = -rSin)
+      restSwingL = -rSin * prof.armSwing * rb - 0.10 * rb;
+      restSwingR =  rSin * prof.armSwing * rb - 0.10 * rb;
+    } else if (isPreview) {
+      const aAmp = anim.heroKey === 'tank' ? 0.075 : (anim.heroKey === 'speedster' ? 0.095 : 0.065);
+      restSwingL = prof.previewArmL + idleS * aAmp;
+      restSwingR = prof.previewArmR - idleS * aAmp;
+    } else if (isDefeat) {
+      restSwingL = 0.10;
+      restSwingR = 0.10;
+    } else {
+      restSwingL = Math.sin(t * 2.2) * 0.04;
+      restSwingR = -Math.sin(t * 2.2) * 0.04;
+    }
+
+    // Leggero sollevamento durante salto spawn o sussulto danno
+    const extraLift = -spawnAirTuck * 0.34 - hurtImp * 0.24;
+    const firePoseL = -0.44 - anim.recoilL * 0.46;
+    const firePoseR = -0.44 - anim.recoilR * 0.46;
+
+    anim.shoulderL.rotation.x = (restSwingL + extraLift) * (1 - anim.aimL) + firePoseL * anim.aimL;
+    anim.shoulderR.rotation.x = (restSwingR + extraLift) * (1 - anim.aimR) + firePoseR * anim.aimR;
+
+    const armFlair = isPreview ? prof.previewArmFlair : (rb * 0.06);
+    const flairPulse = isPreview ? (idleS * (anim.heroKey === 'tank' ? 0.045 : 0.025)) : 0;
+    const hopFlair = spawnAirTuck * 0.14 + hurtImp * 0.12;
+    anim.shoulderL.rotation.z = (-armFlair - flairPulse - hopFlair) * (1 - anim.aimL);
+    anim.shoulderR.rotation.z = ( armFlair + flairPulse + hopFlair) * (1 - anim.aimR);
+  }
 
   if (anim.muzzleL) { anim.muzzleTimerL = Math.max(0, anim.muzzleTimerL - dt); anim.muzzleL.visible = !!opts.forceMuzzle || anim.muzzleTimerL > 0; }
   if (anim.muzzleR) { anim.muzzleTimerR = Math.max(0, anim.muzzleTimerR - dt); anim.muzzleR.visible = !!opts.forceMuzzle || anim.muzzleTimerR > 0; }
@@ -2815,8 +3177,8 @@ function animateHerobot3D(anim, t, dt, opts = {}) {
   anim.tailSegments.forEach((seg, idx) => {
     const baseY = seg.userData.baseYaw || 0;
     const baseX = seg.userData.basePitch || 0;
-    seg.rotation.y = baseY + Math.sin(t * (isMoving ? 8 : 3.8) - idx * 0.40) * (isMoving ? 0.22 : 0.12);
-    if (idx > 0) seg.rotation.x = baseX + Math.cos(t * 3.2 - idx * 0.35) * 0.03;
+    seg.rotation.y = baseY + Math.sin(t * (isMoving || isVictory ? 9 : 4.2) - idx * 0.40) * (isMoving || isVictory ? 0.25 : 0.13);
+    if (idx > 0) seg.rotation.x = baseX + Math.cos(t * 3.4 - idx * 0.35) * 0.035;
   });
 
   if (firingL || anim.spinL > 0.02) {
@@ -2987,7 +3349,7 @@ window.addEventListener('resize', resizeShared3D);
 
 let _lastRealSelectedChar = null;
 
-function rebuildPreviewHero3D() {
+function rebuildPreviewHero3D(opts = {}) {
   init3DResources();
   if (!previewScene) return;
   if (_lastRealSelectedChar !== null && _lastRealSelectedChar !== state.selectedChar) {
@@ -3002,6 +3364,9 @@ function rebuildPreviewHero3D() {
   if (previewHeroAnim) previewScene.remove(previewHeroAnim.root);
   previewHeroAnim = createHerobotModel(activeChar, activeLoadout);
   previewScene.add(previewHeroAnim.root);
+  if (!IS_CALIBRA_MODE && !(opts && opts.skipPop)) {
+    triggerHeroSpawnPop(previewHeroAnim, 1.0);
+  }
   if (previewPedestal) previewPedestal.visible = (currentView === 'garage');
   if (IS_CALIBRA_MODE && typeof window.onCalibraHeroRebuilt === 'function') {
     window.onCalibraHeroRebuilt(previewHeroAnim, activeChar, activeLoadout);
@@ -3019,6 +3384,7 @@ function triggerPreviewArmShot(side) {
     return;
   }
   const it = ITEMS[itemId];
+  const kickPower = it.damage >= 130 ? 1.4 : (it.damage >= 95 ? 1.15 : (it.cooldown <= 0.22 ? 0.5 : 0.85));
   if (side === 'L') {
     previewHeroAnim.aimL = 1.0; previewHeroAnim.recoilL = 1.0;
     previewHeroAnim.muzzleTimerL = 0.11; previewHeroAnim.spinL = 1.0;
@@ -3026,6 +3392,7 @@ function triggerPreviewArmShot(side) {
     previewHeroAnim.aimR = 1.0; previewHeroAnim.recoilR = 1.0;
     previewHeroAnim.muzzleTimerR = 0.11; previewHeroAnim.spinR = 1.0;
   }
+  triggerHeroShotKick(previewHeroAnim, side === 'L' ? -1 : 1, kickPower);
   playSound(it.damage >= 110 ? 'heavy' : 'shoot');
 }
 
