@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=6" />
 </head>
 <body class="overflow-hidden">
 
@@ -60,11 +60,12 @@
       <button onclick="switchView('lobby')" id="nav-lobby" class="brawl-btn sec-nav-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 min-[390px]:px-1.5 sm:px-2.5 py-1 bg-[#151c33] whitespace-nowrap"><span>🏠</span><span>LOBBY</span></button>
       <button onclick="switchView('garage')" id="nav-garage" class="brawl-btn sec-nav-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 min-[390px]:px-1.5 sm:px-2.5 py-1 bg-[#151c33] whitespace-nowrap"><span>🛠️</span><span>GARAGE</span></button>
       <button onclick="switchView('gacha')" id="nav-gacha" class="brawl-btn sec-nav-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 min-[390px]:px-1.5 sm:px-2.5 py-1 bg-[#151c33] whitespace-nowrap"><span>🏪</span><span>NEGOZIO</span></button>
+      <button onclick="switchView('market')" id="nav-market" class="brawl-btn sec-nav-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 min-[390px]:px-1.5 sm:px-2.5 py-1 bg-[#151c33] whitespace-nowrap"><span>🎪</span><span>MERCATO</span></button>
       <button onclick="switchView('challenges')" id="nav-challenges" class="brawl-btn sec-nav-btn relative flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 min-[390px]:px-1.5 sm:px-2.5 py-1 bg-[#151c33] whitespace-nowrap">
         <span>📋</span><span>SFIDE</span>
         <span id="challengesBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-rose-500 border border-[#090d1a] text-white font-sans text-[8px] font-black flex items-center justify-center">!</span>
       </button>
-      <button onclick="switchView('settings')" id="nav-settings" class="brawl-btn sec-nav-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 min-[390px]:px-1.5 sm:px-2.5 py-1 bg-[#151c33] whitespace-nowrap"><span>⚙️</span><span>IMPOSTAZIONI</span></button>
+      <button onclick="switchView('settings')" id="nav-settings" class="brawl-btn sec-nav-btn flex-auto sm:flex-none flex items-center justify-center gap-0.5 sm:gap-1 px-1 min-[390px]:px-1.5 sm:px-2.5 py-1 bg-[#151c33] whitespace-nowrap"><span>⚙️</span><span class="sm:hidden">IMPOST.</span><span class="hidden sm:inline">IMPOSTAZIONI</span></button>
     </nav>
   </header>
 
@@ -92,7 +93,7 @@
             </button>
           </div>
 
-          <!-- Destra: Sfide & Negozio -->
+          <!-- Destra: Sfide, Negozio & Mercato -->
           <div class="flex flex-col gap-2 pointer-events-auto">
             <button onclick="switchView('challenges')" class="lobby-side-tile relative">
               <span id="lobbyChallengesBadge" class="lobby-badge hidden">0</span>
@@ -103,6 +104,10 @@
               <span id="lobbyPacksBadge" class="lobby-badge hidden">!</span>
               <span class="text-base leading-none">🏪</span>
               <span class="font-brawl text-[8px] text-white leading-none">NEGOZIO</span>
+            </button>
+            <button onclick="switchView('market')" class="lobby-side-tile relative">
+              <span class="text-base leading-none">🎪</span>
+              <span class="font-brawl text-[8px] text-white leading-none">MERCATO</span>
             </button>
           </div>
         </div>
@@ -286,6 +291,47 @@
           <p class="text-[10px] sm:text-xs font-bold text-slate-300 mt-0.5 whitespace-nowrap truncate">Doppioni cumulabili • Con x2+ equipaggi su 2 braccia</p>
         </div>
         <div id="gachaInventorySummary" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- ===================== VISTA MERCATO ===================== -->
+    <section id="view-market" class="hidden space-y-3">
+      <div class="brawl-card p-3 sm:p-4 max-w-4xl mx-auto space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="font-brawl text-2xl sm:text-3xl text-yellow-300 leading-none">🎪 MERCATO MOD</h2>
+            <p class="text-[11px] sm:text-xs text-slate-300 mt-1">Acquista qualsiasi MOD a <b>10×</b> il valore base oppure vendi le copie doppie alla <b>metà</b> del loro valore.</p>
+          </div>
+          <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1 text-[9px] font-black shrink-0">
+            <span class="px-1.5 py-0.5 rounded bg-slate-600/90 text-slate-100 border border-[#090d1a] text-center whitespace-nowrap">Comune: 500 / 25</span>
+            <span class="px-1.5 py-0.5 rounded bg-sky-600/90 text-sky-100 border border-[#090d1a] text-center whitespace-nowrap">Raro: 1000 / 50</span>
+            <span class="px-1.5 py-0.5 rounded bg-purple-600/90 text-purple-100 border border-[#090d1a] text-center whitespace-nowrap">Epico: 2000 / 100</span>
+            <span class="px-1.5 py-0.5 rounded bg-amber-500 text-[#090d1a] border border-[#090d1a] text-center whitespace-nowrap">Legg.: 4000 / 200</span>
+          </div>
+        </div>
+
+        <!-- Schede Acquista / Vendi Doppie -->
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="setMarketTab('buy')" id="marketTab-buy" class="brawl-btn py-2 px-2 text-xs sm:text-sm bg-[#151c33] ring-2 ring-white flex items-center justify-center gap-1.5">
+            <span>🛒</span><span>ACQUISTA MOD</span>
+          </button>
+          <button onclick="setMarketTab('sell')" id="marketTab-sell" class="brawl-btn py-2 px-2 text-xs sm:text-sm bg-[#151c33] flex items-center justify-center gap-1.5">
+            <span>💰</span><span>VENDI DOPPIE</span>
+            <span id="marketSellTabBadge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-400 text-[#090d1a] border border-[#090d1a] font-sans text-[9px] font-black leading-none" style="text-shadow:none;">0</span>
+          </button>
+        </div>
+
+        <!-- Filtri categoria (visibili nella scheda Acquista) -->
+        <div id="marketBuyFilters" class="flex flex-wrap items-center gap-1.5">
+          <button onclick="setMarketBuyFilter('all')" id="marketFilter-all" class="brawl-btn px-2 py-1 text-[10px] sm:text-xs bg-[#151c33] ring-2 ring-white">TUTTE</button>
+          <button onclick="setMarketBuyFilter('arm')" id="marketFilter-arm" class="brawl-btn px-2 py-1 text-[10px] sm:text-xs bg-[#151c33]">🔫 BRACCIA</button>
+          <button onclick="setMarketBuyFilter('legs')" id="marketFilter-legs" class="brawl-btn px-2 py-1 text-[10px] sm:text-xs bg-[#151c33]">👟 GAMBE</button>
+          <button onclick="setMarketBuyFilter('core')" id="marketFilter-core" class="brawl-btn px-2 py-1 text-[10px] sm:text-xs bg-[#151c33]">🛡️ NUCLEO</button>
+          <button onclick="setMarketBuyFilter('override')" id="marketFilter-override" class="brawl-btn px-2 py-1 text-[10px] sm:text-xs bg-[#151c33]">⚡ OVERRIDE</button>
+        </div>
+
+        <!-- Contenuto dinamico Acquista / Vendi -->
+        <div id="marketContent" class="space-y-2.5"></div>
       </div>
     </section>
 
@@ -574,11 +620,11 @@
   <script type="module" src="js/firebase.js"></script>
 
   <!-- Logica Completa + Motore 3D HD di Herobot Arena -->
-  <script src="js/data.js?v=11"></script>
-  <script src="js/state.js?v=3"></script>
+  <script src="js/data.js?v=12"></script>
+  <script src="js/state.js?v=4"></script>
   <script src="js/calibration_config.js?v=1"></script>
   <script src="js/engine3d.js?v=17"></script>
-  <script src="js/ui.js?v=5"></script>
+  <script src="js/ui.js?v=6"></script>
   <script src="js/battle.js?v=12"></script>
   <script>
     if (/[?&]calibra=1(&|$)/.test(location.search)) {
