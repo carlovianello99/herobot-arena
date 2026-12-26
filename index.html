@@ -124,6 +124,7 @@
               <div class="text-[7px] font-black text-sky-300 uppercase leading-none">MODALITÀ</div>
               <div id="lobbyModeTitle" class="font-brawl text-xs text-white truncate leading-tight">ELIMINAZIONE</div>
               <div class="flex items-center gap-1 mt-0.5 flex-wrap">
+                <span id="lobbyModeMap" class="px-1 py-0.5 rounded bg-teal-600 border border-[#090d1a] text-[8px] font-black text-white leading-none">🏟️ STADIO</span>
                 <span id="lobbyModeFormat" class="px-1 py-0.5 rounded bg-purple-600 border border-[#090d1a] text-[8px] font-black text-white leading-none">1 vs 1</span>
                 <span id="lobbyModeDiff" class="px-1 py-0.5 rounded bg-amber-500 border border-[#090d1a] text-[8px] font-black text-[#090d1a] leading-none">NORMALE</span>
                 <span class="text-[8px] font-extrabold text-yellow-300">⇄ Cambia</span>
@@ -451,7 +452,19 @@
       <button onclick="closeModePickerModal()" class="brawl-btn absolute top-2.5 right-2.5 px-1.5 py-0.5 text-xs bg-rose-600">✕</button>
       <div>
         <h2 class="font-brawl text-2xl text-yellow-300 leading-none">SCEGLI MODALITÀ</h2>
-        <p class="text-[11px] text-slate-300 mt-1">Seleziona tipo di partita, formato (1v1 o 3v3) e difficoltà.</p>
+        <p class="text-[11px] text-slate-300 mt-1">Seleziona mappa, tipo di partita, formato e difficoltà.</p>
+      </div>
+
+      <div>
+        <div class="text-[10px] font-black text-teal-300 mb-1">MAPPA ARENA</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="setArenaMap('stadium')" id="map-stadium" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33] ring-2 ring-white">
+            🏟️ STADIO HEROBOT<br><span class="text-[9px] font-sans font-bold opacity-95">Arena classica</span>
+          </button>
+          <button onclick="setArenaMap('fabbrica')" id="map-fabbrica" class="brawl-btn py-1.5 px-2 text-xs bg-[#151c33]">
+            🏭 FABBRICA HEROBOT<br><span class="text-[9px] font-sans font-bold opacity-95">Notturna • Acido &amp; Casse</span>
+          </button>
+        </div>
       </div>
 
       <div>
@@ -558,12 +571,12 @@
   <script type="module" src="js/firebase.js"></script>
 
   <!-- Logica Completa + Motore 3D HD di Herobot Arena -->
-  <script src="js/data.js?v=10"></script>
+  <script src="js/data.js?v=11"></script>
   <script src="js/state.js?v=3"></script>
   <script src="js/calibration_config.js?v=1"></script>
-  <script src="js/engine3d.js?v=13"></script>
-  <script src="js/ui.js?v=3"></script>
-  <script src="js/battle.js?v=9"></script>
+  <script src="js/engine3d.js?v=14"></script>
+  <script src="js/ui.js?v=4"></script>
+  <script src="js/battle.js?v=10"></script>
   <script>
     if (/[?&]calibra=1(&|$)/.test(location.search)) {
       var _calScript = document.createElement('script');
