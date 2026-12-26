@@ -150,6 +150,28 @@ const RARITY_STYLES = {
   legendary: { label: 'LEGGENDARIO', bg: 'bg-amber-500', text: 'text-[#090d1a]', border: '#f59e0b' }
 };
 
+const MOD_BASE_VALUES = {
+  common: 50,
+  rare: 100,
+  epic: 200,
+  legendary: 400
+};
+
+function getModBaseValue(itemOrId) {
+  const item = typeof itemOrId === 'string' ? ITEMS[itemOrId] : itemOrId;
+  if (!item) return MOD_BASE_VALUES.common;
+  if (typeof item.baseValue === 'number' && item.baseValue > 0) return item.baseValue;
+  return MOD_BASE_VALUES[item.rarity] || MOD_BASE_VALUES.common;
+}
+
+function getModBuyPrice(itemOrId) {
+  return getModBaseValue(itemOrId) * 10;
+}
+
+function getModSellPrice(itemOrId) {
+  return Math.floor(getModBaseValue(itemOrId) / 2);
+}
+
 const CHALLENGES = [
   { id: 'fast_win_30s', title: 'Velocista dell\'Arena', getDesc: (s) => s.unlockChar ? `Vinci ${s.target} scontri entro 30 secondi per sbloccare Herobot Speedster.` : `Vinci ${s.target} scontri entro 30 secondi.`, getVal: (st) => st.fastWins || 0, steps: [{ target: 5, rewardCoins: 150, unlockChar: 'speedster' }, { target: 30, rewardCoins: 300 }, { target: 55, rewardCoins: 550 }, { target: 80, rewardCoins: 800 }] },
   { id: 'high_hp_win', title: 'Corazza Impenetrabile', getDesc: (s) => s.unlockChar ? `Vinci ${s.target} scontri restando sopra il 50% di vita per sbloccare Herobot Tank.` : `Vinci ${s.target} scontri restando sopra il 50% di vita.`, getVal: (st) => st.highHpWins, steps: [{ target: 5, rewardCoins: 150, unlockChar: 'tank' }, { target: 30, rewardCoins: 300 }, { target: 55, rewardCoins: 550 }, { target: 80, rewardCoins: 800 }] },

@@ -236,6 +236,7 @@ function refreshActiveView() {
   if (currentView === 'lobby') renderLobby();
   if (currentView === 'garage') renderGarage();
   if (currentView === 'gacha') renderGacha();
+  if (currentView === 'market') renderMarket();
   if (currentView === 'challenges') renderChallenges();
   if (currentView === 'settings') renderSettings();
 }
@@ -346,7 +347,7 @@ function switchView(view) {
     mainContainer.classList.toggle('p-0', isBattle);
   }
 
-  ['lobby', 'battle', 'garage', 'gacha', 'challenges', 'settings'].forEach(v => {
+  ['lobby', 'battle', 'garage', 'gacha', 'market', 'challenges', 'settings'].forEach(v => {
     const el = document.getElementById(`view-${v}`);
     if (el) el.classList.toggle('hidden', v !== view);
     const nav = document.getElementById(`nav-${v}`);
@@ -359,6 +360,7 @@ function switchView(view) {
   if (view === 'lobby') renderLobby();
   if (view === 'garage') renderGarage();
   if (view === 'gacha') renderGacha();
+  if (view === 'market') renderMarket();
   if (view === 'challenges') renderChallenges();
   if (view === 'settings') { mountSettingsInto('settingsPageMount'); renderSettings(); }
   updateHud();
@@ -1038,6 +1040,288 @@ function renderGacha() {
       return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2 py-1.5 flex flex-col gap-1 min-w-0 ${qty === 0 ? 'opacity-55' : ''}" style="border-left: 4px solid ${rar.border};"><div class="flex items-center justify-between gap-1 min-w-0"><span class="text-[11px] sm:text-xs font-extrabold text-white whitespace-nowrap truncate leading-tight">${it.icon} ${it.name}</span><span class="text-[11px] sm:text-xs font-black ${qty > 0 ? 'text-yellow-300' : 'text-slate-400'} shrink-0 whitespace-nowrap leading-tight">x${qty}</span></div><div class="flex items-center justify-between gap-1"><span class="px-1.5 py-0.5 rounded text-[8px] font-black leading-none whitespace-nowrap ${rar.bg} ${rar.text}">${rar.label}</span>${qty === 0 ? '<span class="text-[9px] leading-none text-slate-400 shrink-0" title="Non ancora trovata">🔒</span>' : ''}</div></div>`;
     }).join('')}</div></div>`;
   }).join('');
+}
+
+let marketTab = 'buy';
+let marketBuyFilter = 'all';
+const marketSellQty = {};
+
+function setMarketTab(tab) {
+  if (tab !== 'buy' && tab !== 'sell') return;
+  marketTab = tab;
+  playSound('click');
+  renderMarket();
+}
+
+function setMarketBuyFilter(filterSlot) {
+  marketBuyFilter = filterSlot || 'all';
+  playSound('click');
+  renderMarket();
+}
+
+function buyMarketMod(itemId) {
+  const item = ITEMS[itemId];
+  if (!item) return;
+  const price = getModBuyPrice(item);
+  if (state.coins < price) {
+    showToast(`❌ Monete insufficienti! Ti servono <b>${price}</b> ${COIN_SVG}.`);
+    playSound('lose');
+    return;
+  }
+  state.coins -= price;
+  state.inventory[itemId] = (state.inventory[itemId] || 0) + 1;
+  saveState();
+  updateHud();
+  playSound('win');
+  renderMarket();
+  showToast(`🎪 Acquistata <b>${item.name}</b> per ${price} ${COIN_SVG} (Ora x${state.inventory[itemId]})!`);
+}
+
+function stepMarketSellQty(itemId, delta) {
+  const info = getModSellInfo(itemId);
+  if (info.maxSellable <= 0) return;
+  const cur = clamp(Math.floor(marketSellQty[itemId] || 1), 1, info.maxSellable);
+  const next = clamp(cur + delta, 1, info.maxSellable);
+  if (next === cur) return;
+  marketSellQty[itemId] = next;
+  playSound('click');
+  renderMarket();
+}
+
+function setMarketSellQtyMax(itemId) {
+  const info = getModSellInfo(itemId);
+  if (info.maxSellable <= 0) return;
+  marketSellQty[itemId] = info.maxSellable;
+  playSound('click');
+  renderMarket();
+}
+
+function sellMarketMod(itemId) {
+  const item = ITEMS[itemId];
+  if (!item) return;
+  const info = getModSellInfo(itemId);
+  if (info.maxSellable <= 0) {
+    showToast('🔒 Non puoi vendere copie equipaggiate e devi tenere almeno 1 copia in inventario.');
+    playSound('lose');
+    return;
+  }
+  const qty = clamp(Math.floor(marketSellQty[itemId] || 1), 1, info.maxSellable);
+  const unitPrice = getModSellPrice(item);
+  const totalGain = unitPrice * qty;
+  state.inventory[itemId] = info.owned - qty;
+  state.coins += totalGain;
+
+  const newInfo = getModSellInfo(itemId);
+  if (newInfo.maxSellable <= 0) {
+    delete marketSellQty[itemId];
+  } else {
+    marketSellQty[itemId] = clamp(qty, 1, newInfo.maxSellable);
+  }
+
+  saveState();
+  updateHud();
+  playSound('win');
+  renderMarket();
+  showToast(`💰 Vendute <b>x${qty} ${item.name}</b> per <b>+${totalGain}</b> ${COIN_SVG}!`);
+}
+
+function renderMarket() {
+  const container = document.getElementById('marketContent');
+  if (!container) return;
+
+  const tabBuyBtn = document.getElementById('marketTab-buy');
+  const tabSellBtn = document.getElementById('marketTab-sell');
+  const filtersBox = document.getElementById('marketBuyFilters');
+  const sellTabBadge = document.getElementById('marketSellTabBadge');
+
+  if (tabBuyBtn && tabSellBtn) {
+    tabBuyBtn.classList.toggle('ring-2', marketTab === 'buy');
+    tabBuyBtn.classList.toggle('ring-white', marketTab === 'buy');
+    tabSellBtn.classList.toggle('ring-2', marketTab === 'sell');
+    tabSellBtn.classList.toggle('ring-white', marketTab === 'sell');
+  }
+  if (filtersBox) filtersBox.classList.toggle('hidden', marketTab !== 'buy');
+
+  ['all', 'arm', 'legs', 'core', 'override'].forEach(f => {
+    const fBtn = document.getElementById(`marketFilter-${f}`);
+    if (fBtn) {
+      fBtn.classList.toggle('ring-2', marketBuyFilter === f);
+      fBtn.classList.toggle('ring-white', marketBuyFilter === f);
+    }
+  });
+
+  // Calcola badge totale copie vendibili per la scheda Vendi Doppie
+  const allItems = Object.values(ITEMS);
+  let totalSellableCopies = 0;
+  allItems.forEach(it => {
+    totalSellableCopies += getModSellInfo(it.id).maxSellable;
+  });
+  if (sellTabBadge) {
+    sellTabBadge.textContent = totalSellableCopies;
+    sellTabBadge.classList.toggle('hidden', totalSellableCopies <= 0);
+  }
+
+  const categories = [
+    { slot: 'arm', title: '🔫 BRACCIA', color: 'text-sky-300' },
+    { slot: 'legs', title: '👟 GAMBE', color: 'text-emerald-300' },
+    { slot: 'core', title: '🛡️ NUCLEO', color: 'text-purple-300' },
+    { slot: 'override', title: '⚡ CHIP OVERRIDE', color: 'text-amber-300' }
+  ];
+
+  if (marketTab === 'buy') {
+    const visibleCats = marketBuyFilter === 'all'
+      ? categories
+      : categories.filter(c => c.slot === marketBuyFilter);
+
+    container.innerHTML = visibleCats.map(cat => {
+      const list = allItems.filter(it => it.slot === cat.slot);
+      return `
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <h3 class="font-brawl text-sm sm:text-base ${cat.color} leading-none">${cat.title}</h3>
+            <span class="text-[10px] font-black text-slate-400">${list.length} MOD</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${list.map(it => {
+              const rar = RARITY_STYLES[it.rarity] || RARITY_STYLES.common;
+              const qty = state.inventory[it.id] || 0;
+              const buyPrice = getModBuyPrice(it);
+              const canAfford = state.coins >= buyPrice;
+              return `
+                <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2.5 py-2 flex items-center justify-between gap-2 min-w-0" style="border-left: 4px solid ${rar.border};">
+                  <div class="flex items-start gap-2 min-w-0 flex-1">
+                    <div class="w-9 h-9 rounded-lg bg-[#0f172a] border border-[#090d1a] flex items-center justify-center text-lg leading-none shrink-0 mt-0.5">${it.icon}</div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="font-brawl text-sm text-white leading-none">${it.name}</span>
+                        <span class="px-1 py-0.5 rounded text-[8px] font-black leading-none ${rar.bg} ${rar.text}">${rar.label}</span>
+                        <span class="text-[10px] font-black ${qty > 0 ? 'text-yellow-300' : 'text-slate-400'} leading-none">x${qty}</span>
+                      </div>
+                      <p class="text-[10px] text-slate-300 leading-snug mt-0.5">${it.desc}</p>
+                    </div>
+                  </div>
+                  <div class="shrink-0 flex flex-col items-end gap-1">
+                    <button onclick="buyMarketMod('${it.id}')" class="brawl-btn px-2.5 py-1.5 text-[11px] whitespace-nowrap flex items-center gap-1 ${canAfford ? 'bg-emerald-500' : 'bg-slate-700 opacity-70'}">
+                      <span>${buyPrice}</span>${COIN_SVG}
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+    return;
+  }
+
+  // SCHEDA VENDI DOPPIE
+  const duplicateItems = allItems.filter(it => (state.inventory[it.id] || 0) >= 2);
+  if (duplicateItems.length === 0) {
+    container.innerHTML = `
+      <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-5 text-center space-y-2.5">
+        <div class="text-4xl leading-none">🎪</div>
+        <div class="font-brawl text-xl text-yellow-300 leading-none">NESSUNA MOD DOPPIA</div>
+        <p class="text-xs text-slate-300 max-w-sm mx-auto leading-snug">Non hai ancora MOD in copia doppia da vendere. Apri pacchetti nel Negozio per trovare doppioni e trasformarli in monete!</p>
+        <button onclick="switchView('gacha')" class="brawl-btn px-4 py-1.5 text-xs bg-sky-500">🏪 VAI AL NEGOZIO</button>
+      </div>
+    `;
+    return;
+  }
+
+  let totalPotentialCoins = 0;
+  duplicateItems.forEach(it => {
+    const info = getModSellInfo(it.id);
+    totalPotentialCoins += info.maxSellable * getModSellPrice(it);
+  });
+
+  const infoBanner = `
+    <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-xs">
+      <span class="font-bold text-slate-300">🛡️ Almeno <b>1 copia</b> resta sempre in inventario e le MOD equipaggiate non vengono vendute.</span>
+      <span class="font-black text-yellow-300 whitespace-nowrap">Vendibili ora: <b>${totalSellableCopies}</b> (${totalPotentialCoins} ${COIN_SVG})</span>
+    </div>
+  `;
+
+  const cardsHtml = duplicateItems.map(it => {
+    const rar = RARITY_STYLES[it.rarity] || RARITY_STYLES.common;
+    const info = getModSellInfo(it.id);
+    const unitPrice = getModSellPrice(it);
+    const canSell = info.maxSellable > 0;
+
+    let selQty = 0;
+    if (canSell) {
+      selQty = clamp(Math.floor(marketSellQty[it.id] || 1), 1, info.maxSellable);
+      marketSellQty[it.id] = selQty;
+    } else {
+      delete marketSellQty[it.id];
+    }
+    const gainTotal = unitPrice * selQty;
+    const remainAfter = info.owned - selQty;
+
+    const controlsHtml = canSell
+      ? `
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-700/60">
+          <div class="flex items-center gap-1">
+            <span class="text-[9px] font-black text-slate-400 mr-0.5">QUANTITÀ</span>
+            <button onclick="stepMarketSellQty('${it.id}', -1)" ${selQty <= 1 ? 'disabled' : ''} class="brawl-btn w-7 h-7 flex items-center justify-center text-sm bg-slate-700 leading-none">−</button>
+            <div class="min-w-[38px] h-7 px-1.5 rounded-lg bg-[#0f172a] border-2 border-[#090d1a] flex items-center justify-center font-brawl text-sm text-yellow-300 leading-none">${selQty}</div>
+            <button onclick="stepMarketSellQty('${it.id}', 1)" ${selQty >= info.maxSellable ? 'disabled' : ''} class="brawl-btn w-7 h-7 flex items-center justify-center text-sm bg-slate-700 leading-none">+</button>
+            <button onclick="setMarketSellQtyMax('${it.id}')" ${selQty >= info.maxSellable ? 'disabled' : ''} class="brawl-btn h-7 px-2 text-[10px] bg-sky-600 leading-none">MAX</button>
+          </div>
+          <div class="flex items-center gap-2 ml-auto">
+            <span class="text-[9px] font-extrabold text-slate-400 whitespace-nowrap">Restano: x${remainAfter}</span>
+            <button onclick="sellMarketMod('${it.id}')" class="brawl-btn px-3 py-1.5 text-xs bg-amber-500 whitespace-nowrap flex items-center gap-1">
+              <span>VENDI +${gainTotal}</span>${COIN_SVG}
+            </button>
+          </div>
+        </div>
+      `
+      : `
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-700/60">
+          <div class="flex items-center gap-1 opacity-55">
+            <span class="text-[9px] font-black text-slate-400 mr-0.5">QUANTITÀ</span>
+            <button disabled class="brawl-btn w-7 h-7 flex items-center justify-center text-sm bg-slate-700 leading-none">−</button>
+            <div class="min-w-[38px] h-7 px-1.5 rounded-lg bg-[#0f172a] border-2 border-[#090d1a] flex items-center justify-center font-brawl text-sm text-slate-400 leading-none">0</div>
+            <button disabled class="brawl-btn w-7 h-7 flex items-center justify-center text-sm bg-slate-700 leading-none">+</button>
+          </div>
+          <span class="text-[10px] font-black text-amber-300 bg-amber-500/15 border border-amber-400/50 rounded-lg px-2 py-1">🔒 Tutte equipaggiate — rimuovile dal Garage per venderle</span>
+        </div>
+      `;
+
+    return `
+      <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-2.5 sm:p-3 space-y-2" style="border-left: 4px solid ${rar.border};">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            <div class="w-9 h-9 rounded-lg bg-[#0f172a] border border-[#090d1a] flex items-center justify-center text-lg leading-none shrink-0">${it.icon}</div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-brawl text-sm sm:text-base text-white leading-none">${it.name}</span>
+                <span class="px-1.5 py-0.5 rounded text-[8px] font-black leading-none ${rar.bg} ${rar.text}">${rar.label}</span>
+              </div>
+              <div class="text-[10px] font-bold text-slate-300 mt-0.5">Valore vendita: <b class="text-yellow-300">+${unitPrice}</b> ${COIN_SVG} / copia</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-1 shrink-0 text-center">
+            <div class="bg-[#0f172a] border border-[#090d1a] rounded-lg px-1.5 py-1 leading-tight">
+              <div class="text-[7px] sm:text-[8px] font-black text-sky-300">IN POSSESSO</div>
+              <div class="font-brawl text-xs sm:text-sm text-white">${info.owned}</div>
+            </div>
+            <div class="bg-[#0f172a] border border-[#090d1a] rounded-lg px-1.5 py-1 leading-tight">
+              <div class="text-[7px] sm:text-[8px] font-black text-amber-300">EQUIPAGG.</div>
+              <div class="font-brawl text-xs sm:text-sm ${info.equipped > 0 ? 'text-amber-300' : 'text-slate-400'}">${info.equipped}</div>
+            </div>
+            <div class="bg-[#0f172a] border border-[#090d1a] rounded-lg px-1.5 py-1 leading-tight">
+              <div class="text-[7px] sm:text-[8px] font-black text-emerald-300">VENDIBILI</div>
+              <div class="font-brawl text-xs sm:text-sm ${canSell ? 'text-emerald-300' : 'text-rose-300'}">${info.maxSellable}</div>
+            </div>
+          </div>
+        </div>
+        ${controlsHtml}
+      </div>
+    `;
+  }).join('');
+
+  container.innerHTML = infoBanner + `<div class="space-y-2">${cardsHtml}</div>`;
 }
 
 function claimChallenge(id) {

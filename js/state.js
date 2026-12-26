@@ -200,6 +200,13 @@ function getItemEquipLocations(itemId) {
   }
   return locs;
 }
+function getModSellInfo(itemId) {
+  const owned = Math.max(0, Math.floor((state.inventory && state.inventory[itemId]) || 0));
+  const equipped = getItemEquipLocations(itemId).length;
+  const minKeep = Math.max(1, equipped);
+  const maxSellable = Math.max(0, owned - minKeep);
+  return { owned, equipped, minKeep, maxSellable };
+}
 function createInitialKillsByChar() {
   const k = {};
   for (const id of Object.keys(CHARACTERS)) k[id] = 0;
@@ -300,7 +307,10 @@ function mergeSavedState(saved) {
   const mergedInventory = { ...base.inventory };
   if (saved.inventory && typeof saved.inventory === 'object') {
     for (const [id, qty] of Object.entries(saved.inventory)) {
-      if (ITEMS[id] && typeof qty === 'number') mergedInventory[id] = Math.max(mergedInventory[id] || 0, qty);
+      if (ITEMS[id] && typeof qty === 'number') {
+        const cleanQty = Math.max(0, Math.floor(qty));
+        mergedInventory[id] = ITEMS[id].isDefault ? Math.max(1, cleanQty) : cleanQty;
+      }
     }
   }
   const unlockedChars = Array.isArray(saved.unlockedChars) ? Array.from(new Set(['brawler', ...saved.unlockedChars.filter(c => CHARACTERS[c])])) : base.unlockedChars;
