@@ -678,7 +678,7 @@ function renderGarageModModal() {
     } else {
       const customEquipped = isCustomOverrideActive(activeChar.id) ? state.charOverrides[activeChar.id] : null;
       const ownedOverrides = Object.values(ITEMS).filter(it => it.slot === 'override' && (state.inventory[it.id] || 0) > 0);
-      const defaultCard = `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2" style="border-left: 4px solid #38bdf8;"><div class="flex items-start gap-2 min-w-0 flex-1"><span class="text-lg leading-none shrink-0 mt-0.5">${defaultSuperItem.icon}</span><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-brawl text-sm text-white leading-none">${defaultSuperItem.name}</span><span class="px-1 py-0.5 rounded text-[8px] font-black leading-none bg-sky-600 text-sky-100">PERSONALE</span></div><p class="text-[10px] text-slate-300 leading-snug mt-0.5">${defaultSuperItem.desc}</p></div></div><div class="shrink-0">${!customEquipped ? `<span class="inline-block px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400 font-brawl text-[10px] text-sky-300 whitespace-nowrap">✅ ATTIVA</span>` : `<button onclick="equipItem('override', null)" class="brawl-btn px-2 py-1 text-[10px] bg-sky-500 whitespace-nowrap">USA</button>`}</div></div>`;
+      const defaultCard = `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2" style="border-left: 4px solid #38bdf8;"><div class="flex items-start gap-2 min-w-0 flex-1"><span class="text-lg leading-none shrink-0 mt-0.5">${defaultSuperItem.icon}</span><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-brawl text-sm text-white leading-none">${defaultSuperItem.name}</span><span class="px-1 py-0.5 rounded text-[8px] font-black leading-none bg-sky-600 text-sky-100">PERSONALE</span>${renderModSetBadge(defaultSuperItem)}</div><p class="text-[10px] text-slate-300 leading-snug mt-0.5">${defaultSuperItem.desc}</p></div></div><div class="shrink-0">${!customEquipped ? `<span class="inline-block px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400 font-brawl text-[10px] text-sky-300 whitespace-nowrap">✅ ATTIVA</span>` : `<button onclick="equipItem('override', null)" class="brawl-btn px-2 py-1 text-[10px] bg-sky-500 whitespace-nowrap">USA</button>`}</div></div>`;
       const ownedCards = ownedOverrides.map(it => {
         const qty = state.inventory[it.id] || 0;
         const locs = getItemEquipLocations(it.id);
@@ -691,7 +691,7 @@ function renderGarageModModal() {
         const actionHtml = isEquipped
           ? `<span class="inline-block px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400 font-brawl text-[10px] text-amber-300 whitespace-nowrap">✅ ATTIVA</span>`
           : `<button onclick="equipItem('override', '${it.id}')" class="brawl-btn px-2 py-1 text-[10px] ${needsTransfer ? 'bg-amber-500' : 'bg-emerald-500'} whitespace-nowrap">${needsTransfer ? 'SPOSTA' : 'EQUIPAGGIA'}</button>`;
-        return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2" style="border-left: 4px solid #f59e0b;"><div class="flex items-start gap-2 min-w-0 flex-1"><span class="text-lg leading-none shrink-0 mt-0.5">${it.icon}</span><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-brawl text-sm text-white leading-none">${it.name}</span><span class="px-1 py-0.5 rounded text-[8px] font-black leading-none bg-amber-500 text-[#090d1a]">LEGGENDARIO</span><span class="text-[10px] font-black text-yellow-300 leading-none">Disp. ${freeCount}/${qty}</span>${usedBadge}</div><p class="text-[10px] text-slate-300 leading-snug mt-0.5">${it.desc}</p></div></div><div class="shrink-0">${actionHtml}</div></div>`;
+        return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2" style="border-left: 4px solid #f59e0b;"><div class="flex items-start gap-2 min-w-0 flex-1"><span class="text-lg leading-none shrink-0 mt-0.5">${it.icon}</span><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-brawl text-sm text-white leading-none">${it.name}</span><span class="px-1 py-0.5 rounded text-[8px] font-black leading-none bg-amber-500 text-[#090d1a]">LEGGENDARIO</span>${renderModSetBadge(it)}<span class="text-[10px] font-black text-yellow-300 leading-none">Disp. ${freeCount}/${qty}</span>${usedBadge}</div><p class="text-[10px] text-slate-300 leading-snug mt-0.5">${it.desc}</p></div></div><div class="shrink-0">${actionHtml}</div></div>`;
       }).join('');
       itemListEl.innerHTML = defaultCard + ownedCards;
     }
@@ -731,7 +731,7 @@ function renderGarageModModal() {
             </div>`
           : '';
 
-        return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2" style="border-left: 4px solid ${rar.border};"><div class="flex items-start gap-2 min-w-0 flex-1"><span class="text-lg leading-none shrink-0 mt-0.5">${it.icon}</span><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-brawl text-sm text-white leading-none">${it.name}</span><span class="px-1 py-0.5 rounded text-[8px] font-black leading-none ${rar.bg} ${rar.text}">${rar.label}</span><span class="text-[10px] font-black ${freeCount > 0 ? 'text-yellow-300' : 'text-amber-300'} leading-none">Disp. ${freeCount}/${qty}</span>${usedBadge}</div><p class="text-[10px] text-slate-300 leading-snug mt-0.5">${it.desc}</p>${armStatsHtml}</div></div><div class="shrink-0">${actionHtml}</div></div>`;
+        return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2" style="border-left: 4px solid ${rar.border};"><div class="flex items-start gap-2 min-w-0 flex-1"><span class="text-lg leading-none shrink-0 mt-0.5">${it.icon}</span><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-brawl text-sm text-white leading-none">${it.name}</span><span class="px-1 py-0.5 rounded text-[8px] font-black leading-none ${rar.bg} ${rar.text}">${rar.label}</span>${renderModSetBadge(it)}<span class="text-[10px] font-black ${freeCount > 0 ? 'text-yellow-300' : 'text-amber-300'} leading-none">Disp. ${freeCount}/${qty}</span>${usedBadge}</div><p class="text-[10px] text-slate-300 leading-snug mt-0.5">${it.desc}</p>${armStatsHtml}</div></div><div class="shrink-0">${actionHtml}</div></div>`;
       }).join('');
     }
   }
@@ -845,6 +845,7 @@ function renderGarage() {
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="text-[8px] font-black tracking-wide px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/50 text-sky-300 leading-none">ULTI PREDEFINITA</span>
               <span class="font-brawl text-sm sm:text-base text-white leading-none">${defaultSuperItem.name}</span>
+              ${renderModSetBadge(defaultSuperItem)}
             </div>
             <p class="text-[10px] sm:text-[11px] text-slate-300 leading-snug mt-1">${defaultSuperItem.desc}</p>
           </div>
@@ -906,7 +907,7 @@ function finishAllGachaSpins(silent = true) {
 
 function openPack(packType) {
   if (gachaSpinState[packType]) return;
-  const cost = packType === 'super' ? 250 : 100;
+  const cost = packType === 'super' ? 300 : 100;
   if (state.coins < cost) { showToast('❌ Monete insufficienti!'); playSound('lose'); return; }
 
   state.coins -= cost;
@@ -916,9 +917,9 @@ function openPack(packType) {
   if (packType === 'super') rarity = roll < 0.10 ? 'legendary' : (roll < 0.35 ? 'epic' : (roll < 0.80 ? 'rare' : 'common'));
   else rarity = roll < 0.02 ? 'legendary' : (roll < 0.08 ? 'epic' : (roll < 0.32 ? 'rare' : 'common'));
 
-  const allNonDefault = Object.values(ITEMS).filter(it => !it.isDefault);
-  let pool = allNonDefault.filter(it => it.rarity === rarity);
-  if (pool.length === 0) pool = allNonDefault;
+  const allPackItems = Object.values(ITEMS);
+  let pool = allPackItems.filter(it => it.rarity === rarity);
+  if (pool.length === 0) pool = allPackItems;
   const found = pool[Math.floor(Math.random() * pool.length)];
   const prevQty = state.inventory[found.id] || 0;
   const newQty = prevQty + 1;
@@ -942,7 +943,7 @@ function openPack(packType) {
     if (resBox) {
       resBox.style.borderColor = rar.border || '#090d1a';
       resBox.style.boxShadow = `0 0 12px ${rar.border || '#facc15'}66`;
-      resBox.innerHTML = `<div class="gacha-reveal-flash" style="background:radial-gradient(circle, rgba(255,255,255,0.9) 0%, ${rar.border || '#facc15'} 55%, transparent 100%);"></div><div class="animate-pop-in p-2 flex flex-col items-center justify-center w-full min-w-0 relative z-10"><div class="text-2xl leading-none">${found.icon}</div><span class="mt-1 px-1.5 py-0.5 rounded text-[8px] font-black leading-none whitespace-nowrap ${rar.bg} ${rar.text}">${rar.label}</span><div class="font-brawl text-xs sm:text-sm text-yellow-300 leading-tight mt-1 w-full truncate">${found.name}</div><div class="text-[9px] text-sky-300 font-black mt-0.5 whitespace-nowrap">x${newQty} • ${prevQty > 0 ? 'Doppione' : 'Nuovo!'}</div></div>`;
+      resBox.innerHTML = `<div class="gacha-reveal-flash" style="background:radial-gradient(circle, rgba(255,255,255,0.9) 0%, ${rar.border || '#facc15'} 55%, transparent 100%);"></div><div class="animate-pop-in p-1.5 flex flex-col items-center justify-center w-full min-w-0 relative z-10"><div class="text-2xl leading-none">${found.icon}</div><div class="mt-1 flex items-center justify-center gap-1 flex-wrap"><span class="px-1.5 py-0.5 rounded text-[8px] font-black leading-none whitespace-nowrap ${rar.bg} ${rar.text}">${rar.label}</span>${renderModSetBadge(found)}</div><div class="font-brawl text-xs sm:text-sm text-yellow-300 leading-tight mt-0.5 w-full truncate">${found.name}</div><div class="text-[9px] text-sky-300 font-black mt-0.5 whitespace-nowrap">x${newQty} • ${prevQty > 0 ? 'Doppione' : 'Nuovo!'}</div></div>`;
     }
     updateHud();
     renderGacha();
@@ -964,7 +965,7 @@ function openPack(packType) {
   const CELL_H = 54;
   const TARGET_IDX = 18;
   const TOTAL_SLOTS = 21;
-  const highTierPool = allNonDefault.filter(it => it.rarity === 'epic' || it.rarity === 'legendary');
+  const highTierPool = allPackItems.filter(it => it.rarity === 'epic' || it.rarity === 'legendary');
   const reelItems = [];
   for (let i = 0; i < TOTAL_SLOTS; i++) {
     if (i === TARGET_IDX) {
@@ -974,9 +975,9 @@ function openPack(packType) {
     const prevId = i > 0 ? reelItems[i - 1].id : null;
     const avoidFound = (i === TARGET_IDX - 1 || i === TARGET_IDX + 1) ? found.id : null;
     const useTease = (i === TARGET_IDX - 1 || i === TARGET_IDX + 1) && highTierPool.length > 1 && Math.random() < 0.55;
-    const srcPool = useTease ? highTierPool : allNonDefault;
+    const srcPool = useTease ? highTierPool : allPackItems;
     let candidates = srcPool.filter(it => it.id !== prevId && it.id !== avoidFound);
-    if (candidates.length === 0) candidates = allNonDefault;
+    if (candidates.length === 0) candidates = allPackItems;
     reelItems.push(candidates[Math.floor(Math.random() * candidates.length)]);
   }
 
@@ -1053,7 +1054,7 @@ function renderGacha() {
     return `<div><div class="flex items-center justify-between mb-1"><h4 class="font-brawl text-sm sm:text-base ${cat.color} leading-none whitespace-nowrap">${cat.title}</h4><span class="text-[10px] font-black text-slate-400 whitespace-nowrap">${ownedCount}/${list.length}</span></div><div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5">${list.map(it => {
       const qty = state.inventory[it.id] || 0;
       const rar = RARITY_STYLES[it.rarity] || RARITY_STYLES.common;
-      return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2 py-1.5 flex flex-col gap-1 min-w-0 ${qty === 0 ? 'opacity-55' : ''}" style="border-left: 4px solid ${rar.border};"><div class="flex items-center justify-between gap-1 min-w-0"><span class="text-[11px] sm:text-xs font-extrabold text-white whitespace-nowrap truncate leading-tight">${it.icon} ${it.name}</span><span class="text-[11px] sm:text-xs font-black ${qty > 0 ? 'text-yellow-300' : 'text-slate-400'} shrink-0 whitespace-nowrap leading-tight">x${qty}</span></div><div class="flex items-center justify-between gap-1"><span class="px-1.5 py-0.5 rounded text-[8px] font-black leading-none whitespace-nowrap ${rar.bg} ${rar.text}">${rar.label}</span>${qty === 0 ? '<span class="text-[9px] leading-none text-slate-400 shrink-0" title="Non ancora trovata">🔒</span>' : ''}</div></div>`;
+      return `<div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl px-2 py-1.5 flex flex-col gap-1 min-w-0 ${qty === 0 ? 'opacity-55' : ''}" style="border-left: 4px solid ${rar.border};"><div class="flex items-center justify-between gap-1 min-w-0"><span class="text-[11px] sm:text-xs font-extrabold text-white whitespace-nowrap truncate leading-tight">${it.icon} ${it.name}</span><span class="text-[11px] sm:text-xs font-black ${qty > 0 ? 'text-yellow-300' : 'text-slate-400'} shrink-0 whitespace-nowrap leading-tight">x${qty}</span></div><div class="flex items-center justify-between gap-1"><div class="flex items-center gap-1 flex-wrap min-w-0"><span class="px-1.5 py-0.5 rounded text-[8px] font-black leading-none whitespace-nowrap ${rar.bg} ${rar.text}">${rar.label}</span>${renderModSetBadge(it)}</div>${qty === 0 ? '<span class="text-[9px] leading-none text-slate-400 shrink-0" title="Non ancora trovata">🔒</span>' : ''}</div></div>`;
     }).join('')}</div></div>`;
   }).join('');
 }
@@ -1096,8 +1097,8 @@ function buyMarketMod(itemId) {
 function stepMarketSellQty(itemId, delta) {
   const info = getModSellInfo(itemId);
   if (info.maxSellable <= 0) return;
-  const cur = clamp(Math.floor(marketSellQty[itemId] || 1), 1, info.maxSellable);
-  const next = clamp(cur + delta, 1, info.maxSellable);
+  const cur = clamp(Math.floor(marketSellQty[itemId] || 0), 0, info.maxSellable);
+  const next = clamp(cur + delta, 0, info.maxSellable);
   if (next === cur) return;
   marketSellQty[itemId] = next;
   playSound('click');
@@ -1121,18 +1122,18 @@ function sellMarketMod(itemId) {
     playSound('lose');
     return;
   }
-  const qty = clamp(Math.floor(marketSellQty[itemId] || 1), 1, info.maxSellable);
+  const qty = clamp(Math.floor(marketSellQty[itemId] || 0), 0, info.maxSellable);
+  if (qty <= 0) {
+    showToast('ℹ️ Seleziona almeno <b>1</b> copia da vendere.');
+    playSound('click');
+    return;
+  }
   const unitPrice = getModSellPrice(item);
   const totalGain = unitPrice * qty;
   state.inventory[itemId] = info.owned - qty;
   state.coins += totalGain;
 
-  const newInfo = getModSellInfo(itemId);
-  if (newInfo.maxSellable <= 0) {
-    delete marketSellQty[itemId];
-  } else {
-    marketSellQty[itemId] = clamp(qty, 1, newInfo.maxSellable);
-  }
+  marketSellQty[itemId] = 0;
 
   saveState();
   updateHud();
@@ -1211,6 +1212,7 @@ function renderMarket() {
                       <div class="flex items-center gap-1.5 flex-wrap">
                         <span class="font-brawl text-sm text-white leading-none">${it.name}</span>
                         <span class="px-1 py-0.5 rounded text-[8px] font-black leading-none ${rar.bg} ${rar.text}">${rar.label}</span>
+                        ${renderModSetBadge(it)}
                         <span class="text-[10px] font-black ${qty > 0 ? 'text-yellow-300' : 'text-slate-400'} leading-none">x${qty}</span>
                       </div>
                       <p class="text-[10px] text-slate-300 leading-snug mt-0.5">${it.desc}</p>
@@ -1266,7 +1268,7 @@ function renderMarket() {
 
     let selQty = 0;
     if (canSell) {
-      selQty = clamp(Math.floor(marketSellQty[it.id] || 1), 1, info.maxSellable);
+      selQty = clamp(Math.floor(marketSellQty[it.id] || 0), 0, info.maxSellable);
       marketSellQty[it.id] = selQty;
     } else {
       delete marketSellQty[it.id];
@@ -1279,15 +1281,15 @@ function renderMarket() {
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-700/60">
           <div class="flex items-center gap-1">
             <span class="text-[9px] font-black text-slate-400 mr-0.5">QUANTITÀ</span>
-            <button onclick="stepMarketSellQty('${it.id}', -1)" ${selQty <= 1 ? 'disabled' : ''} class="brawl-btn w-7 h-7 flex items-center justify-center text-sm bg-slate-700 leading-none">−</button>
-            <div class="min-w-[38px] h-7 px-1.5 rounded-lg bg-[#0f172a] border-2 border-[#090d1a] flex items-center justify-center font-brawl text-sm text-yellow-300 leading-none">${selQty}</div>
+            <button onclick="stepMarketSellQty('${it.id}', -1)" ${selQty <= 0 ? 'disabled' : ''} class="brawl-btn w-7 h-7 flex items-center justify-center text-sm bg-slate-700 leading-none">−</button>
+            <div class="min-w-[38px] h-7 px-1.5 rounded-lg bg-[#0f172a] border-2 border-[#090d1a] flex items-center justify-center font-brawl text-sm ${selQty > 0 ? 'text-yellow-300' : 'text-slate-400'} leading-none">${selQty}</div>
             <button onclick="stepMarketSellQty('${it.id}', 1)" ${selQty >= info.maxSellable ? 'disabled' : ''} class="brawl-btn w-7 h-7 flex items-center justify-center text-sm bg-slate-700 leading-none">+</button>
             <button onclick="setMarketSellQtyMax('${it.id}')" ${selQty >= info.maxSellable ? 'disabled' : ''} class="brawl-btn h-7 px-2 text-[10px] bg-sky-600 leading-none">MAX</button>
           </div>
           <div class="flex items-center gap-2 ml-auto">
             <span class="text-[9px] font-extrabold text-slate-400 whitespace-nowrap">Restano: x${remainAfter}</span>
-            <button onclick="sellMarketMod('${it.id}')" class="brawl-btn px-3 py-1.5 text-xs bg-amber-500 whitespace-nowrap flex items-center gap-1">
-              <span>VENDI +${gainTotal}</span>${COIN_SVG}
+            <button onclick="sellMarketMod('${it.id}')" ${selQty <= 0 ? 'disabled' : ''} class="brawl-btn px-3 py-1.5 text-xs ${selQty > 0 ? 'bg-amber-500' : 'bg-slate-700 opacity-60'} whitespace-nowrap flex items-center gap-1">
+              <span>${selQty > 0 ? `VENDI +${gainTotal}` : 'VENDI'}</span>${selQty > 0 ? COIN_SVG : ''}
             </button>
           </div>
         </div>
@@ -1313,6 +1315,7 @@ function renderMarket() {
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="font-brawl text-sm sm:text-base text-white leading-none">${it.name}</span>
                 <span class="px-1.5 py-0.5 rounded text-[8px] font-black leading-none ${rar.bg} ${rar.text}">${rar.label}</span>
+                ${renderModSetBadge(it)}
               </div>
               <div class="text-[10px] font-bold text-slate-300 mt-0.5">Valore vendita: <b class="text-yellow-300">+${unitPrice}</b> ${COIN_SVG} / copia</div>
             </div>
@@ -1348,10 +1351,13 @@ function claimChallenge(id) {
   state.claimedChallenges.push(`${ch.id}_s${st.stepIdx}`);
   state.coins += st.step.rewardCoins;
   const newlyUnlockedChar = !!(st.step.unlockChar && !state.unlockedChars.includes(st.step.unlockChar));
-  if (newlyUnlockedChar) state.unlockedChars.push(st.step.unlockChar);
+  let grantedSet = false;
+  if (newlyUnlockedChar) {
+    grantedSet = unlockCharacterWithStarterSet(st.step.unlockChar);
+  }
   saveState(); updateHud(); playSound('win'); renderChallenges();
   const unlockChar = newlyUnlockedChar ? CHARACTERS[st.step.unlockChar] : null;
-  const unlockHead = newlyUnlockedChar && HEROBOT_HEAD_SVG[st.step.unlockChar] ? ` + ${HEROBOT_HEAD_SVG[st.step.unlockChar]} <b>${unlockChar ? unlockChar.name : ''}</b>` : '';
+  const unlockHead = newlyUnlockedChar && HEROBOT_HEAD_SVG[st.step.unlockChar] ? ` + ${HEROBOT_HEAD_SVG[st.step.unlockChar]} <b>${unlockChar ? unlockChar.name : ''}</b>${grantedSet ? ' (Set MOD equipaggiato!)' : ''}` : '';
   showToast(`🎉 Sfida riscattata! +${st.step.rewardCoins} ${COIN_SVG}${unlockHead}`);
 }
 

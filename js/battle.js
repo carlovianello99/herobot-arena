@@ -3532,7 +3532,12 @@ function bootApp() {
     if (!window.CloudStorage || window._cloudInitStarted) return;
     window._cloudInitStarted = true;
     window.CloudStorage.init((cloudData) => {
-      if (cloudData) state = mergeSavedState(cloudData);
+      if (cloudData) {
+        state = mergeSavedState(cloudData);
+        if (typeof pendingStarterMigrationSave !== 'undefined' && pendingStarterMigrationSave) {
+          saveState();
+        }
+      }
       refreshActiveView();
     });
   };

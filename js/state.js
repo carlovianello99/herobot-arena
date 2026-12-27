@@ -285,17 +285,57 @@ function renderCharLevelHtml(charId, opts = {}) {
     </div>
   `;
 }
+let pendingStarterMigrationSave = false;
+
+function getCharDefaultLoadout(charId) {
+  const ch = CHARACTERS[charId];
+  return (ch && ch.defaultLoadout) ? ch.defaultLoadout : null;
+}
+
+function unlockCharacterWithStarterSet(charId) {
+  const ch = CHARACTERS[charId];
+  if (!ch) return false;
+  if (!state.unlockedChars.includes(charId)) {
+    state.unlockedChars.push(charId);
+  }
+  if (!Array.isArray(state.claimedCharStarterSets)) {
+    state.claimedCharStarterSets = [];
+  }
+  if (state.claimedCharStarterSets.includes(charId)) return false;
+
+  const def = getCharDefaultLoadout(charId);
+  const loadout = getCharLoadout(charId);
+  if (def) {
+    for (const slotKey of REQUIRED_MOD_SLOTS) {
+      const itemId = def[slotKey];
+      if (!itemId || !ITEMS[itemId]) continue;
+      state.inventory[itemId] = (state.inventory[itemId] || 0) + 1;
+      loadout[slotKey] = itemId;
+    }
+  }
+  state.claimedCharStarterSets.push(charId);
+  return true;
+}
+
 function createInitialState() {
   const inventory = {};
-  for (const item of Object.values(ITEMS)) {
-    if (item.isDefault) inventory[item.id] = item.slot === 'arm' ? 2 : 1;
+  const charLoadouts = createInitialCharLoadouts();
+  const baseDef = getCharDefaultLoadout('brawler');
+  if (baseDef) {
+    for (const slotKey of REQUIRED_MOD_SLOTS) {
+      const itemId = baseDef[slotKey];
+      if (!itemId || !ITEMS[itemId]) continue;
+      inventory[itemId] = (inventory[itemId] || 0) + 1;
+      charLoadouts.brawler[slotKey] = itemId;
+    }
   }
   return {
     coins: 150, wins: 0, fastWins: 0, highHpWins: 0, packsOpened: 0,
     killsByChar: createInitialKillsByChar(),
     selectedChar: 'brawler', unlockedChars: ['brawler'], claimedChallenges: [],
+    claimedCharStarterSets: ['brawler'],
     inventory, charProgress: createInitialCharProgress(), charOverrides: createInitialCharOverrides(),
-    charLoadouts: createInitialCharLoadouts(),
+    charLoadouts,
     keybinds: { ...DEFAULT_KEYBINDS }, controlMode: detectDeviceControlMode(),
     mobileLayout: cloneDefaultMobileLayout(),
     quality3d: 'hd'
@@ -304,12 +344,12 @@ function createInitialState() {
 function mergeSavedState(saved) {
   const base = createInitialState();
   if (!saved || typeof saved !== 'object') return base;
-  const mergedInventory = { ...base.inventory };
+  const mergedInventory = {};
   if (saved.inventory && typeof saved.inventory === 'object') {
     for (const [id, qty] of Object.entries(saved.inventory)) {
       if (ITEMS[id] && typeof qty === 'number') {
         const cleanQty = Math.max(0, Math.floor(qty));
-        mergedInventory[id] = ITEMS[id].isDefault ? Math.max(1, cleanQty) : cleanQty;
+        if (cleanQty > 0) mergedInventory[id] = cleanQty;
       }
     }
   }
@@ -356,6 +396,39 @@ function mergeSavedState(saved) {
       }
     }
   }
+
+  // Allineamento set iniziale per tutti gli account (garantisce 1x delle MOD del set ed equipaggia gli slot vuoti)
+  const mergedClaimedStarterSets = Array.isArray(saved.claimedCharStarterSets)
+    ? Array.from(new Set(saved.claimedCharStarterSets.filter(c => CHARACTERS[c])))
+    : [];
+  let migratedStarterSet = false;
+  for (const charId of unlockedChars) {
+    if (mergedClaimedStarterSets.includes(charId)) continue;
+    const def = getCharDefaultLoadout(charId);
+    if (def) {
+      for (const slotKey of REQUIRED_MOD_SLOTS) {
+        const itemId = def[slotKey];
+        if (!itemId || !ITEMS[itemId]) continue;
+        if ((mergedInventory[itemId] || 0) < 1) {
+          mergedInventory[itemId] = 1;
+        }
+        if (!mergedCharLoadouts[charId][slotKey]) {
+          const used = usedModCounts[itemId] || 0;
+          if (used >= (mergedInventory[itemId] || 0)) {
+            mergedInventory[itemId] = used + 1;
+          }
+          mergedCharLoadouts[charId][slotKey] = itemId;
+          usedModCounts[itemId] = used + 1;
+        }
+      }
+    }
+    mergedClaimedStarterSets.push(charId);
+    migratedStarterSet = true;
+  }
+  if (migratedStarterSet) {
+    pendingStarterMigrationSave = true;
+  }
+
   const mergedKillsByChar = createInitialKillsByChar();
   if (saved.killsByChar && typeof saved.killsByChar === 'object') {
     for (const id of Object.keys(CHARACTERS)) {
@@ -385,6 +458,7 @@ function mergeSavedState(saved) {
     packsOpened: typeof saved.packsOpened === 'number' ? saved.packsOpened : base.packsOpened,
     killsByChar: mergedKillsByChar, selectedChar, unlockedChars,
     claimedChallenges: Array.isArray(saved.claimedChallenges) ? saved.claimedChallenges.filter(id => id !== 'win_3' && !String(id).startsWith('win_3_s')) : [],
+    claimedCharStarterSets: mergedClaimedStarterSets,
     inventory: mergedInventory, charProgress: mergedCharProgress, charOverrides: mergedCharOverrides,
     charLoadouts: mergedCharLoadouts, keybinds: { ...DEFAULT_KEYBINDS, ...(saved.keybinds || {}) },
     controlMode: (manualControlModeOverride && typeof state !== 'undefined') ? state.controlMode : detectDeviceControlMode(),
@@ -402,5 +476,6 @@ let selectedGarageSlot = 'leftArm';
 let battlePaused = false;
 
 function saveState() {
+  pendingStarterMigrationSave = false;
   if (window.CloudStorage) window.CloudStorage.save(state);
 }

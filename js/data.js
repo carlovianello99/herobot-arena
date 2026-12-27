@@ -96,41 +96,44 @@ const CHARACTERS = {
   brawler: {
     id: 'brawler', name: 'Herobot Base', desc: 'Equilibrato in ogni parametro, ideale per ogni build.',
     hp: 1000, speed: 135, hpRating: 3, speedRating: 3, dmgMult: 1.0, defaultSuper: 'superlaser',
+    defaultLoadout: { leftArm: 'blaster', rightArm: 'minigun', legs: 'dash', core: 'shield' },
     color: '#3b82f6', accent: '#60a5fa', scale3d: 1.00
   },
   speedster: {
     id: 'speedster', name: 'Herobot Speedster', desc: 'Agilissimo e letale nelle schivate, ma con meno vita.',
     hp: 820, speed: 166, hpRating: 2, speedRating: 5, dmgMult: 1.0, defaultSuper: 'overclock',
+    defaultLoadout: { leftArm: 'pulse_rifle', rightArm: 'triple', legs: 'turbo', core: 'stealth' },
     color: '#10b981', accent: '#34d399', scale3d: 0.94
   },
   tank: {
     id: 'tank', name: 'Herobot Tank', desc: 'Corazza pesantissima e alta resistenza, ma più lento.',
     hp: 1420, speed: 110, hpRating: 5, speedRating: 2, dmgMult: 1.0, defaultSuper: 'shockwave',
+    defaultLoadout: { leftArm: 'charged_fist', rightArm: 'bomber', legs: 'harvesting_boots', core: 'repair_core' },
     color: '#f59e0b', accent: '#fbbf24', scale3d: 1.08
   }
 };
 
 const ITEMS = {
-  blaster: { id: 'blaster', name: 'P-STL', slot: 'arm', rarity: 'common', isDefault: true, icon: MOD_ICONS.blaster, color: '#38bdf8', desc: 'Colpi precisi e bilanciati. Arma iniziale standard.', damage: 70, range: 620, cooldown: 0.42, magSize: 8, reloadTime: 1.4, projSpeed: 470, projRadius: 6, count: 1, spread: 0 },
-  pulse_rifle: { id: 'pulse_rifle', name: 'Fucile a Impulsi', slot: 'arm', rarity: 'common', isDefault: false, icon: MOD_ICONS.pulse_rifle, color: '#2dd4bf', desc: 'Spara una doppia raffica ravvicinata ad alta velocità.', damage: 48, range: 720, cooldown: 0.46, magSize: 6, reloadTime: 1.5, projSpeed: 540, projRadius: 5, count: 2, spread: 0.14 },
-  minigun: { id: 'minigun', name: 'H-MG', slot: 'arm', rarity: 'rare', isDefault: false, icon: MOD_ICONS.minigun, color: '#f59e0b', desc: 'Cadenza di fuoco elevatissima per mettere sotto pressione.', damage: 34, range: 520, cooldown: 0.18, magSize: 20, reloadTime: 2.0, projSpeed: 510, projRadius: 4.5, count: 1, spread: 0.12 },
-  triple: { id: 'triple', name: 'Triplo Raggio', slot: 'arm', rarity: 'rare', isDefault: false, icon: MOD_ICONS.triple, color: '#a855f7', desc: 'Scaglia 3 raggi a ventaglio ideali a corta/media distanza.', damage: 54, range: 430, cooldown: 0.62, magSize: 4, reloadTime: 1.7, projSpeed: 460, projRadius: 5.5, count: 3, spread: 0.36 },
-  charged_fist: { id: 'charged_fist', name: 'Charged Fist', slot: 'arm', rarity: 'rare', isDefault: false, icon: MOD_ICONS.charged_fist, color: '#f59e0b', desc: 'Pugno caricato a cortissima gittata: danno elevato e rallenta il bersaglio del 20% per 2s.', damage: 215, range: 190, cooldown: 1.3, magSize: 1, reloadTime: 1.3, projSpeed: 560, projRadius: 15, count: 1, spread: 0, slowMult: 0.8, slowDur: 2.0 },
+  blaster: { id: 'blaster', setChar: 'brawler', name: 'P-STL', slot: 'arm', rarity: 'common', isDefault: true, icon: MOD_ICONS.blaster, color: '#38bdf8', desc: 'Colpi precisi e bilanciati. Arma iniziale standard.', damage: 70, range: 620, cooldown: 0.42, magSize: 8, reloadTime: 1.4, projSpeed: 470, projRadius: 6, count: 1, spread: 0 },
+  pulse_rifle: { id: 'pulse_rifle', setChar: 'speedster', name: 'Fucile a Impulsi', slot: 'arm', rarity: 'common', isDefault: false, icon: MOD_ICONS.pulse_rifle, color: '#2dd4bf', desc: 'Spara una doppia raffica ravvicinata ad alta velocità.', damage: 48, range: 720, cooldown: 0.46, magSize: 6, reloadTime: 1.5, projSpeed: 540, projRadius: 5, count: 2, spread: 0.14 },
+  minigun: { id: 'minigun', setChar: 'brawler', name: 'H-MG', slot: 'arm', rarity: 'rare', isDefault: false, icon: MOD_ICONS.minigun, color: '#f59e0b', desc: 'Cadenza di fuoco elevatissima per mettere sotto pressione.', damage: 34, range: 520, cooldown: 0.18, magSize: 20, reloadTime: 2.0, projSpeed: 510, projRadius: 4.5, count: 1, spread: 0.12 },
+  triple: { id: 'triple', setChar: 'speedster', name: 'Triplo Raggio', slot: 'arm', rarity: 'rare', isDefault: false, icon: MOD_ICONS.triple, color: '#a855f7', desc: 'Scaglia 3 raggi a ventaglio ideali a corta/media distanza.', damage: 54, range: 430, cooldown: 0.62, magSize: 4, reloadTime: 1.7, projSpeed: 460, projRadius: 5.5, count: 3, spread: 0.36 },
+  charged_fist: { id: 'charged_fist', setChar: 'tank', name: 'Charged Fist', slot: 'arm', rarity: 'rare', isDefault: false, icon: MOD_ICONS.charged_fist, color: '#f59e0b', desc: 'Pugno caricato a cortissima gittata: danno elevato e rallenta il bersaglio del 20% per 2s.', damage: 215, range: 190, cooldown: 1.3, magSize: 1, reloadTime: 1.3, projSpeed: 560, projRadius: 15, count: 1, spread: 0, slowMult: 0.8, slowDur: 2.0 },
   cannon: { id: 'cannon', name: 'Cannone Pesante', slot: 'arm', rarity: 'epic', isDefault: false, icon: MOD_ICONS.cannon, color: '#ef4444', desc: 'Colpo massiccio ad alto danno con leggera esplosione.', damage: 145, range: 780, cooldown: 0.92, magSize: 4, reloadTime: 1.8, projSpeed: 390, projRadius: 10, count: 1, spread: 0, splash: 42 },
-  bomber: { id: 'bomber', name: 'Lancia-Bomba', slot: 'arm', rarity: 'epic', isDefault: false, icon: MOD_ICONS.bomber, color: '#f97316', desc: 'Lancia bombe ad arco che superano i muri ed esplodono ad area.', damage: 115, range: 560, cooldown: 0.95, magSize: 3, reloadTime: 2.0, projSpeed: 340, projRadius: 9, count: 1, spread: 0, lob: true, splash: 68 },
-  dash: { id: 'dash', name: 'WARBOOTS', slot: 'legs', rarity: 'common', isDefault: true, icon: MOD_ICONS.dash, color: '#38bdf8', desc: 'Scatto rapido direzionale per evitare i colpi.', cooldown: 2.2, speedBonus: 1.0, dashSpeed: 430, dashDur: 0.18, invuln: false },
+  bomber: { id: 'bomber', setChar: 'tank', name: 'Lancia-Bomba', slot: 'arm', rarity: 'epic', isDefault: false, icon: MOD_ICONS.bomber, color: '#f97316', desc: 'Lancia bombe ad arco che superano i muri ed esplodono ad area.', damage: 115, range: 560, cooldown: 0.95, magSize: 3, reloadTime: 2.0, projSpeed: 340, projRadius: 9, count: 1, spread: 0, lob: true, splash: 68 },
+  dash: { id: 'dash', setChar: 'brawler', name: 'WARBOOTS', slot: 'legs', rarity: 'common', isDefault: true, icon: MOD_ICONS.dash, color: '#38bdf8', desc: 'Scatto rapido direzionale per evitare i colpi.', cooldown: 2.2, speedBonus: 1.0, dashSpeed: 430, dashDur: 0.18, invuln: false },
   agile_boots: { id: 'agile_boots', name: 'Stivali Agili', slot: 'legs', rarity: 'common', isDefault: false, icon: MOD_ICONS.agile_boots, color: '#4ade80', desc: '+10% velocità base e scatto con ricarica più rapida.', cooldown: 1.6, speedBonus: 1.1, dashSpeed: 460, dashDur: 0.17, invuln: false },
-  turbo: { id: 'turbo', name: 'TURBOOTS', slot: 'legs', rarity: 'rare', isDefault: false, icon: MOD_ICONS.turbo, color: '#f97316', desc: '+12% velocità base e attiva uno sprint turbo per 2.2s.', cooldown: 4.5, speedBonus: 1.12, turboDur: 2.2, turboMult: 1.65 },
-  harvesting_boots: { id: 'harvesting_boots', name: 'Harvesting Boots', slot: 'legs', rarity: 'rare', isDefault: false, icon: MOD_ICONS.harvesting_boots, color: '#94a3b8', desc: 'Scatto rapido e resistenza passiva del 30% ai danni subiti.', cooldown: 2.4, speedBonus: 1.0, dashSpeed: 420, dashDur: 0.18, invuln: false, dmgReduction: 0.30 },
+  turbo: { id: 'turbo', setChar: 'speedster', name: 'TURBOOTS', slot: 'legs', rarity: 'rare', isDefault: false, icon: MOD_ICONS.turbo, color: '#f97316', desc: '+12% velocità base e attiva uno sprint turbo per 2.2s.', cooldown: 4.5, speedBonus: 1.12, turboDur: 2.2, turboMult: 1.65 },
+  harvesting_boots: { id: 'harvesting_boots', setChar: 'tank', name: 'Harvesting Boots', slot: 'legs', rarity: 'rare', isDefault: false, icon: MOD_ICONS.harvesting_boots, color: '#94a3b8', desc: 'Scatto rapido e resistenza passiva del 30% ai danni subiti.', cooldown: 2.4, speedBonus: 1.0, dashSpeed: 420, dashDur: 0.18, invuln: false, dmgReduction: 0.30 },
   longdash: { id: 'longdash', name: 'Dash Lungo', slot: 'legs', rarity: 'epic', isDefault: false, icon: MOD_ICONS.longdash, color: '#c084fc', desc: 'Scatto fulmineo a lunga distanza con breve invulnerabilità.', cooldown: 2.8, speedBonus: 1.06, dashSpeed: 620, dashDur: 0.23, invuln: true },
-  shield: { id: 'shield', name: 'Scudo Impulso', slot: 'core', rarity: 'common', isDefault: true, icon: MOD_ICONS.shield, color: '#38bdf8', desc: 'Attiva una barriera che blocca tutti i danni per 2.2s.', type: 'shield', cooldown: 8.0, duration: 2.2 },
-  repair_core: { id: 'repair_core', name: 'Regen', slot: 'core', rarity: 'common', isDefault: false, icon: MOD_ICONS.repair_core, color: '#22c55e', desc: 'Ripara istantaneamente 220 HP durante il combattimento.', type: 'heal', cooldown: 9.0, healAmount: 220 },
-  stealth: { id: 'stealth', name: 'Manto Stealth', slot: 'core', rarity: 'rare', isDefault: false, icon: MOD_ICONS.stealth, color: '#a855f7', desc: 'Diventi invisibile per 3s: i nemici perdono il bersaglio.', type: 'stealth', cooldown: 9.5, duration: 3.0 },
+  shield: { id: 'shield', setChar: 'brawler', name: 'Scudo Impulso', slot: 'core', rarity: 'common', isDefault: true, icon: MOD_ICONS.shield, color: '#38bdf8', desc: 'Attiva una barriera che blocca tutti i danni per 2.2s.', type: 'shield', cooldown: 8.0, duration: 2.2 },
+  repair_core: { id: 'repair_core', setChar: 'tank', name: 'Regen', slot: 'core', rarity: 'common', isDefault: false, icon: MOD_ICONS.repair_core, color: '#22c55e', desc: 'Ripara istantaneamente 220 HP durante il combattimento.', type: 'heal', cooldown: 9.0, healAmount: 220 },
+  stealth: { id: 'stealth', setChar: 'speedster', name: 'Manto Stealth', slot: 'core', rarity: 'rare', isDefault: false, icon: MOD_ICONS.stealth, color: '#a855f7', desc: 'Diventi invisibile per 3s: i nemici perdono il bersaglio.', type: 'stealth', cooldown: 9.5, duration: 3.0 },
   jetwings: { id: 'jetwings', name: 'Ali Jet', slot: 'core', rarity: 'epic', isDefault: false, icon: MOD_ICONS.jetwings, color: '#facc15', desc: 'Prendi il volo per 3s sorvolando tutti i muri dell\'arena!', type: 'fly', cooldown: 9.0, duration: 3.0 },
-  superlaser: { id: 'superlaser', name: 'Super Laser', slot: 'override', rarity: 'legendary', isDefault: false, icon: MOD_ICONS.superlaser, color: '#38bdf8', desc: 'Raggio energetico perforante ad altissimo danno.', type: 'laser', damage: 280 },
-  shockwave: { id: 'shockwave', name: 'Onda d\'Urto', slot: 'override', rarity: 'legendary', isDefault: false, icon: MOD_ICONS.shockwave, color: '#2dd4bf', desc: 'Impulso circolare che danneggia e respinge i nemici vicini.', type: 'shockwave', damage: 240, radius: 210 },
+  superlaser: { id: 'superlaser', setChar: 'brawler', name: 'Super Laser', slot: 'override', rarity: 'legendary', isDefault: false, icon: MOD_ICONS.superlaser, color: '#38bdf8', desc: 'Raggio energetico perforante ad altissimo danno.', type: 'laser', damage: 280 },
+  shockwave: { id: 'shockwave', setChar: 'tank', name: 'Onda d\'Urto', slot: 'override', rarity: 'legendary', isDefault: false, icon: MOD_ICONS.shockwave, color: '#2dd4bf', desc: 'Impulso circolare che danneggia e respinge i nemici vicini.', type: 'shockwave', damage: 240, radius: 210 },
   missiles: { id: 'missiles', name: 'Pioggia di Missili', slot: 'override', rarity: 'legendary', isDefault: false, icon: MOD_ICONS.missiles, color: '#f97316', desc: 'Lancia 6 missili a ricerca che superano i ripari.', type: 'missiles', damage: 85, count: 6 },
-  overclock: { id: 'overclock', name: 'Overclock', slot: 'override', rarity: 'legendary', isDefault: false, icon: MOD_ICONS.overclock, color: '#facc15', desc: 'Raddoppia rateo di fuoco e velocità di ricarica e aumenta i danni del 25% per 4.5s.', type: 'overclock', duration: 4.5 }
+  overclock: { id: 'overclock', setChar: 'speedster', name: 'Overclock', slot: 'override', rarity: 'legendary', isDefault: false, icon: MOD_ICONS.overclock, color: '#facc15', desc: 'Raddoppia rateo di fuoco e velocità di ricarica e aumenta i danni del 25% per 4.5s.', type: 'overclock', duration: 4.5 }
 };
 
 const RARITY_STYLES = {
@@ -139,6 +142,19 @@ const RARITY_STYLES = {
   epic: { label: 'EPICO', bg: 'bg-purple-600', text: 'text-purple-100', border: '#9333ea' },
   legendary: { label: 'LEGGENDARIO', bg: 'bg-amber-500', text: 'text-[#090d1a]', border: '#f59e0b' }
 };
+
+const MOD_SET_STYLES = {
+  brawler: { label: 'Set Base', cls: 'bg-blue-500/25 border border-blue-400/75 text-blue-200' },
+  speedster: { label: 'Set Speedster', cls: 'bg-emerald-500/25 border border-emerald-400/75 text-emerald-200' },
+  tank: { label: 'Set Tank', cls: 'bg-amber-500/25 border border-amber-400/75 text-amber-200' }
+};
+
+function renderModSetBadge(itemOrId, extraClass = '') {
+  const item = typeof itemOrId === 'string' ? ITEMS[itemOrId] : itemOrId;
+  if (!item || !item.setChar || !MOD_SET_STYLES[item.setChar]) return '';
+  const st = MOD_SET_STYLES[item.setChar];
+  return `<span class="px-1 py-0.5 rounded text-[8px] font-black leading-none whitespace-nowrap ${st.cls}${extraClass ? ' ' + extraClass : ''}">${st.label}</span>`;
+}
 
 const MOD_BASE_VALUES = {
   common: 50,
@@ -173,9 +189,9 @@ const CHALLENGES = [
 ];
 
 const DIFFICULTIES = {
-  easy: { label: 'FACILE', reward: 60, hpMult: 0.75, dmgMult: 0.7, speedMult: 0.85, fireDelay: 1.45, aimJitter: 0.24 },
-  normal: { label: 'NORMALE', reward: 100, hpMult: 0.95, dmgMult: 0.85, speedMult: 0.95, fireDelay: 1.15, aimJitter: 0.14 },
-  hard: { label: 'DIFFICILE', reward: 160, hpMult: 1.15, dmgMult: 1.0, speedMult: 1.05, fireDelay: 0.95, aimJitter: 0.06 }
+  easy: { label: 'FACILE', reward: 30, hpMult: 0.75, dmgMult: 0.7, speedMult: 0.85, fireDelay: 1.45, aimJitter: 0.24 },
+  normal: { label: 'NORMALE', reward: 50, hpMult: 0.95, dmgMult: 0.85, speedMult: 0.95, fireDelay: 1.15, aimJitter: 0.14 },
+  hard: { label: 'DIFFICILE', reward: 80, hpMult: 1.15, dmgMult: 1.0, speedMult: 1.05, fireDelay: 0.95, aimJitter: 0.06 }
 };
 
 const DEFAULT_KEYBINDS = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', leftArm: 'KeyJ', rightArm: 'KeyK', legs: 'Space', core: 'KeyL', override: 'KeyI' };
