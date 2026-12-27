@@ -55,10 +55,7 @@ const MAX_CHAR_LEVEL = 10;
 const MODEL_REGISTRY = {
   herobots: {
     brawler: {
-      head: 'assets/testa.glb',
-      torso: 'assets/torso.glb',
-      arm: 'assets/braccio.glb',
-      thigh: 'assets/coscia.glb'
+      unified: 'assets/herobot_base.glb?v=1'
     },
     speedster: {
       head: 'assets/speedster_testa.glb',

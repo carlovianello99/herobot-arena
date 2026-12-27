@@ -126,11 +126,15 @@ function getRequiredGlbUrlsForHero(charId, loadout) {
   const heroKey = charId === 'brawler' ? 'brawler' : (charId === 'speedster' ? 'speedster' : 'tank');
   const hMap = MODEL_REGISTRY.herobots && MODEL_REGISTRY.herobots[heroKey];
   if (hMap && typeof hMap === 'object') {
-    ['head', 'torso', 'arm', 'thigh', 'tail'].forEach(part => {
-      if (typeof hMap[part] === 'string' && /\.glb(\?|$)/i.test(hMap[part])) {
-        urls.push(hMap[part]);
-      }
-    });
+    if (typeof hMap.unified === 'string' && /\.glb(\?|$)/i.test(hMap.unified)) {
+      urls.push(hMap.unified);
+    } else {
+      ['head', 'torso', 'arm', 'thigh', 'tail'].forEach(part => {
+        if (typeof hMap[part] === 'string' && /\.glb(\?|$)/i.test(hMap[part])) {
+          urls.push(hMap[part]);
+        }
+      });
+    }
   }
   if (loadout) {
     ['leftArm', 'rightArm'].forEach(slot => {
@@ -343,12 +347,12 @@ function applyGlbCalibrationToAnim(anim) {
   anim.bodyGroup.position.y = anim.hasLegs ? anim.baseYWithLegs : anim.baseYNoLegs;
   const rootMult = typeof hCfg.rootScale === 'number' ? hCfg.rootScale : 1.0;
   anim.root.scale.setScalar((calRef.baseScale3d || 1.0) * rootMult);
-  if (anim.nameplateAnchor && anim.isGlbHero && typeof hCfg.nameplateY === 'number') {
+  if (anim.nameplateAnchor && anim.isGlbHero && !anim.isUnifiedGlbHero && typeof hCfg.nameplateY === 'number') {
     anim.nameplateAnchor.position.y = hCfg.nameplateY;
   }
 
-  // Corpo & Giunti del personaggio .GLB
-  if (anim.isGlbHero) {
+  // Corpo & Giunti del personaggio .GLB (solo formato classico a 4 file separati; i modelli unici usano giunti e socket di Blender)
+  if (anim.isGlbHero && !anim.isUnifiedGlbHero) {
     const j = hCfg.joints || {};
     const setMeshTr = (mesh, tr, mirrorX) => {
       if (!mesh || !tr) return;
@@ -498,6 +502,173 @@ function buildGlbHeroParts(heroKey, glbMap, upperBody, lowerBody, anim, sockets)
     const sock = side < 0 ? sockets.socket_leg_L : sockets.socket_leg_R;
     hip.add(sock);
   });
+}
+
+// --- Montaggio Herobot da Unico File .GLB preparato su Blender (6 pezzi + 6 socket MOD) ---
+function buildUnifiedGlbHero(heroKey, unifiedUrl, upperBody, lowerBody, anim, sockets) {
+  const cached = GLB_CACHE.get(unifiedUrl);
+  if (!cached) return false;
+
+  const clone = cached.clone(true);
+  clone.updateMatrixWorld(true);
+
+  const findNode = (targetName) => {
+    let exact = null;
+    let ciMatch = null;
+    const low = targetName.toLowerCase();
+    clone.traverse(o => {
+      if (!o || !o.name) return;
+      if (o.name === targetName) exact = o;
+      else if (!ciMatch && o.name.toLowerCase() === low) ciMatch = o;
+    });
+    return exact || ciMatch;
+  };
+
+  const partNodes = {
+    torso: findNode('torso'),
+    head: findNode('head'),
+    arm_L: findNode('arm_L'),
+    arm_R: findNode('arm_R'),
+    thigh_L: findNode('thigh_L'),
+    thigh_R: findNode('thigh_R'),
+    tail: findNode('tail')
+  };
+  const sockNodes = {
+    socket_arm_L: findNode('socket_arm_L'),
+    socket_arm_R: findNode('socket_arm_R'),
+    socket_leg_L: findNode('socket_leg_L'),
+    socket_leg_R: findNode('socket_leg_R'),
+    socket_core: findNode('socket_core'),
+    socket_back: findNode('socket_back')
+  };
+
+  const getWorldTRS = (node) => {
+    if (!node) return null;
+    const pos = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    node.matrixWorld.decompose(pos, quat, scale);
+    return { pos, quat, scale };
+  };
+
+  // Salva tutte le trasformazioni mondo e il bounding box PRIMA di smontare la gerarchia
+  const bbox = new THREE.Box3().setFromObject(clone);
+  const partTRS = {};
+  Object.keys(partNodes).forEach(k => { partTRS[k] = getWorldTRS(partNodes[k]); });
+  const sockTRS = {};
+  Object.keys(sockNodes).forEach(k => { sockTRS[k] = getWorldTRS(sockNodes[k]); });
+
+  const hCfg = getHeroCalib(heroKey);
+
+  // Scala uniforme automatica: allinea l'altezza dal ginocchio alla testa a quella standard di gioco
+  const kneeYRaw = (sockTRS.socket_leg_L && sockTRS.socket_leg_R)
+    ? (sockTRS.socket_leg_L.pos.y + sockTRS.socket_leg_R.pos.y) * 0.5
+    : bbox.min.y;
+  const rawBodySpan = Math.max(0.1, bbox.max.y - kneeYRaw);
+  const targetSpan = (typeof hCfg.unifiedHeight === 'number' && hCfg.unifiedHeight > 0) ? hCfg.unifiedHeight : 2.92;
+  const S = (typeof hCfg.unifiedScale === 'number' && hCfg.unifiedScale > 0) ? hCfg.unifiedScale : (targetSpan / rawBodySpan);
+
+  // Centratura automatica X/Z rispetto ai giunti di spalle/anche e torso
+  let cxSum = 0, cxCnt = 0;
+  if (partTRS.arm_L && partTRS.arm_R) { cxSum += (partTRS.arm_L.pos.x + partTRS.arm_R.pos.x) * 0.5; cxCnt++; }
+  if (partTRS.thigh_L && partTRS.thigh_R) { cxSum += (partTRS.thigh_L.pos.x + partTRS.thigh_R.pos.x) * 0.5; cxCnt++; }
+  const cx = cxCnt > 0 ? (cxSum / cxCnt) : (partTRS.torso ? partTRS.torso.pos.x : (bbox.min.x + bbox.max.x) * 0.5);
+  const cz = partTRS.torso ? partTRS.torso.pos.z : (bbox.min.z + bbox.max.z) * 0.5;
+  // Con bodyGroup.y = 0.62, kneeTargetY = 0.18 porta i pomelli ginocchia a Y = 0.80 (perfetto per le MOD stivali)
+  const kneeTargetY = 0.18;
+
+  const toBodyPos = (v) => new THREE.Vector3(
+    (v.x - cx) * S,
+    (v.y - kneeYRaw) * S + kneeTargetY,
+    (v.z - cz) * S
+  );
+
+  // Scollega i nodi socket_* di Blender dai mesh prima di scalare e spostare i 6 pezzi
+  Object.values(sockNodes).forEach(sn => {
+    if (sn && sn.parent) sn.parent.remove(sn);
+  });
+
+  const attachPartTo = (node, trs, parentGroup, localPos) => {
+    if (!node || !trs || !parentGroup) return null;
+    if (node.parent) node.parent.remove(node);
+    node.position.set(localPos ? localPos.x : 0, localPos ? localPos.y : 0, localPos ? localPos.z : 0);
+    node.quaternion.copy(trs.quat);
+    node.scale.set(trs.scale.x * S, trs.scale.y * S, trs.scale.z * S);
+    node.traverse(o => {
+      if (o.isMesh) {
+        o.userData.isBodyPart = true;
+        o.userData.isGlbMesh = true;
+      }
+    });
+    parentGroup.add(node);
+    return node;
+  };
+
+  // 1. Torso + socket Nucleo & Schiena (usa le posizioni mondo anche se annidati fra loro)
+  if (partNodes.torso && partTRS.torso) {
+    anim._cal.torsoMesh = attachPartTo(partNodes.torso, partTRS.torso, upperBody, toBodyPos(partTRS.torso.pos));
+  }
+  upperBody.add(sockets.socket_core);
+  if (sockTRS.socket_core) sockets.socket_core.position.copy(toBodyPos(sockTRS.socket_core.pos));
+  upperBody.add(sockets.socket_back);
+  if (sockTRS.socket_back) sockets.socket_back.position.copy(toBodyPos(sockTRS.socket_back.pos));
+
+  // 2. Testa (ruota attorno al perno sul collo)
+  if (partNodes.head && partTRS.head) {
+    anim.headGroup.position.copy(toBodyPos(partTRS.head.pos));
+    anim._cal.headMesh = attachPartTo(partNodes.head, partTRS.head, anim.headGroup, null);
+    anim.unifiedNameplateY = (bbox.max.y - partTRS.head.pos.y) * S + 0.16;
+  }
+
+  // 3. Braccia superiori SX / DX + socket polsi (non scalati, così le MOD restano a scala 1:1)
+  if (partNodes.arm_L && partTRS.arm_L) {
+    anim.shoulderL.position.copy(toBodyPos(partTRS.arm_L.pos));
+    anim._cal.armMeshL = attachPartTo(partNodes.arm_L, partTRS.arm_L, anim.shoulderL, null);
+    anim.shoulderL.add(sockets.socket_arm_L);
+    if (sockTRS.socket_arm_L) {
+      sockets.socket_arm_L.position.copy(sockTRS.socket_arm_L.pos).sub(partTRS.arm_L.pos).multiplyScalar(S);
+    }
+  }
+  if (partNodes.arm_R && partTRS.arm_R) {
+    anim.shoulderR.position.copy(toBodyPos(partTRS.arm_R.pos));
+    anim._cal.armMeshR = attachPartTo(partNodes.arm_R, partTRS.arm_R, anim.shoulderR, null);
+    anim.shoulderR.add(sockets.socket_arm_R);
+    if (sockTRS.socket_arm_R) {
+      sockets.socket_arm_R.position.copy(sockTRS.socket_arm_R.pos).sub(partTRS.arm_R.pos).multiplyScalar(S);
+    }
+  }
+
+  // 4. Cosce SX / DX + socket ginocchia (non scalati)
+  if (partNodes.thigh_L && partTRS.thigh_L) {
+    anim.hipL.position.copy(toBodyPos(partTRS.thigh_L.pos));
+    anim._cal.thighMeshL = attachPartTo(partNodes.thigh_L, partTRS.thigh_L, anim.hipL, null);
+    anim.hipL.add(sockets.socket_leg_L);
+    if (sockTRS.socket_leg_L) {
+      sockets.socket_leg_L.position.copy(sockTRS.socket_leg_L.pos).sub(partTRS.thigh_L.pos).multiplyScalar(S);
+    }
+  }
+  if (partNodes.thigh_R && partTRS.thigh_R) {
+    anim.hipR.position.copy(toBodyPos(partTRS.thigh_R.pos));
+    anim._cal.thighMeshR = attachPartTo(partNodes.thigh_R, partTRS.thigh_R, anim.hipR, null);
+    anim.hipR.add(sockets.socket_leg_R);
+    if (sockTRS.socket_leg_R) {
+      sockets.socket_leg_R.position.copy(sockTRS.socket_leg_R.pos).sub(partTRS.thigh_R.pos).multiplyScalar(S);
+    }
+  }
+
+  // 5. Coda opzionale (per futuri Speedster unificati)
+  if (partNodes.tail && partTRS.tail) {
+    const tailGroup = new THREE.Group();
+    tailGroup.position.copy(toBodyPos(partTRS.tail.pos));
+    const tailMesh = attachPartTo(partNodes.tail, partTRS.tail, tailGroup, null);
+    lowerBody.add(tailGroup);
+    anim.tailSegments.push(tailGroup);
+    anim._cal.tailGroup = tailGroup;
+    anim._cal.tailMesh = tailMesh;
+  }
+
+  anim.isUnifiedGlbHero = true;
+  return true;
 }
 
 function preloadRegisteredModels(attempt = 0) {
@@ -2125,10 +2296,13 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
 
   if (heroKey === 'base') {
     const baseGlb = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.herobots && MODEL_REGISTRY.herobots.brawler) || null;
-    const useBaseGlb = !!(baseGlb && GLB_CACHE.has(baseGlb.head) && GLB_CACHE.has(baseGlb.torso) && GLB_CACHE.has(baseGlb.arm) && GLB_CACHE.has(baseGlb.thigh));
+    const useBaseUnified = !!(baseGlb && baseGlb.unified && GLB_CACHE.has(baseGlb.unified));
+    const useBaseGlb = useBaseUnified || !!(baseGlb && GLB_CACHE.has(baseGlb.head) && GLB_CACHE.has(baseGlb.torso) && GLB_CACHE.has(baseGlb.arm) && GLB_CACHE.has(baseGlb.thigh));
     anim.isGlbHero = useBaseGlb;
 
-    if (useBaseGlb) {
+    if (useBaseUnified) {
+      buildUnifiedGlbHero('base', baseGlb.unified, upperBody, lowerBody, anim, sockets);
+    } else if (useBaseGlb) {
       buildGlbHeroParts('base', baseGlb, upperBody, lowerBody, anim, sockets);
     } else {
 
@@ -2288,10 +2462,13 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
     }
   } else if (heroKey === 'speedster') {
     const spdGlb = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.herobots && MODEL_REGISTRY.herobots.speedster) || null;
-    const useSpdGlb = !!(spdGlb && GLB_CACHE.has(spdGlb.head) && GLB_CACHE.has(spdGlb.torso) && GLB_CACHE.has(spdGlb.arm) && GLB_CACHE.has(spdGlb.thigh));
+    const useSpdUnified = !!(spdGlb && spdGlb.unified && GLB_CACHE.has(spdGlb.unified));
+    const useSpdGlb = useSpdUnified || !!(spdGlb && GLB_CACHE.has(spdGlb.head) && GLB_CACHE.has(spdGlb.torso) && GLB_CACHE.has(spdGlb.arm) && GLB_CACHE.has(spdGlb.thigh));
     anim.isGlbHero = useSpdGlb;
 
-    if (useSpdGlb) {
+    if (useSpdUnified) {
+      buildUnifiedGlbHero('speedster', spdGlb.unified, upperBody, lowerBody, anim, sockets);
+    } else if (useSpdGlb) {
       buildGlbHeroParts('speedster', spdGlb, upperBody, lowerBody, anim, sockets);
     } else {
     // =====================================================================
@@ -2422,10 +2599,13 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
     }
   } else {
     const tankGlb = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.herobots && MODEL_REGISTRY.herobots.tank) || null;
-    const useTankGlb = !!(tankGlb && GLB_CACHE.has(tankGlb.head) && GLB_CACHE.has(tankGlb.torso) && GLB_CACHE.has(tankGlb.arm) && GLB_CACHE.has(tankGlb.thigh));
+    const useTankUnified = !!(tankGlb && tankGlb.unified && GLB_CACHE.has(tankGlb.unified));
+    const useTankGlb = useTankUnified || !!(tankGlb && GLB_CACHE.has(tankGlb.head) && GLB_CACHE.has(tankGlb.torso) && GLB_CACHE.has(tankGlb.arm) && GLB_CACHE.has(tankGlb.thigh));
     anim.isGlbHero = useTankGlb;
 
-    if (useTankGlb) {
+    if (useTankUnified) {
+      buildUnifiedGlbHero('tank', tankGlb.unified, upperBody, lowerBody, anim, sockets);
+    } else if (useTankGlb) {
       buildGlbHeroParts('tank', tankGlb, upperBody, lowerBody, anim, sockets);
     } else {
     // =====================================================================
@@ -2569,7 +2749,9 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
   });
 
   const nameplateAnchor = new THREE.Object3D();
-  const anchorY = heroKey === 'base' ? (anim.isGlbHero ? 1.54 : 1.48) : (heroKey === 'speedster' ? (anim.isGlbHero ? 1.46 : 1.32) : (anim.isGlbHero ? 1.04 : 1.00));
+  const anchorY = (anim.isUnifiedGlbHero && typeof anim.unifiedNameplateY === 'number')
+    ? anim.unifiedNameplateY
+    : (heroKey === 'base' ? (anim.isGlbHero ? 1.54 : 1.48) : (heroKey === 'speedster' ? (anim.isGlbHero ? 1.46 : 1.32) : (anim.isGlbHero ? 1.04 : 1.00)));
   nameplateAnchor.position.set(0, anchorY, 0);
   anim.headGroup.add(nameplateAnchor);
   anim.nameplateAnchor = nameplateAnchor;
