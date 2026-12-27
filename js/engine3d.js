@@ -465,7 +465,10 @@ function applyGlbCalibrationToAnim(anim) {
     const p = normCalibVec3(mCfg.pos, [0, -0.16, -0.07]);
     const r = normCalibVec3(mCfg.rot, [0, 0, 0]);
     const s = normCalibVec3(mCfg.scale, [0.34, 0.34, 0.34]);
-    entry.mesh.position.set(p[0] * cScale, p[1] * cScale, p[2] * cScale);
+    const uCoreOff = (anim.isUnifiedGlbHero && mCfg.socket !== 'back')
+      ? (heroKey === 'base' ? [0, 0.02, 0.078] : (heroKey === 'speedster' ? [0, 0.02, 0.062] : [0, 0, 0.015]))
+      : [0, 0, 0];
+    entry.mesh.position.set(p[0] * cScale + uCoreOff[0], p[1] * cScale + uCoreOff[1], p[2] * cScale + uCoreOff[2]);
     entry.mesh.rotation.set(r[0], r[1], r[2]);
     entry.mesh.scale.set(s[0] * cScale, s[1] * cScale, s[2] * cScale);
   }
@@ -617,25 +620,39 @@ function buildUnifiedGlbHero(heroKey, unifiedUrl, upperBody, lowerBody, anim, so
     return node;
   };
 
+  // Pivot del busto esattamente all'altezza delle anche: così inclinazioni, torsioni e respiro non staccano mai il bacino dalle cosce
+  const hipLPos = partTRS.thigh_L ? toBodyPos(partTRS.thigh_L.pos) : null;
+  const hipRPos = partTRS.thigh_R ? toBodyPos(partTRS.thigh_R.pos) : null;
+  const hipPivotY = (hipLPos && hipRPos)
+    ? (hipLPos.y + hipRPos.y) * 0.5
+    : (partTRS.torso ? toBodyPos(partTRS.torso.pos).y : 0.70);
+  anim.upperBodyBaseY = hipPivotY;
+  upperBody.position.y = hipPivotY;
+  const toUpperPos = (v) => {
+    const p = toBodyPos(v);
+    p.y -= hipPivotY;
+    return p;
+  };
+
   // 1. Torso + socket Nucleo & Schiena (usa le posizioni mondo anche se annidati fra loro)
   if (partNodes.torso && partTRS.torso) {
-    anim._cal.torsoMesh = attachPartTo(partNodes.torso, partTRS.torso, upperBody, toBodyPos(partTRS.torso.pos));
+    anim._cal.torsoMesh = attachPartTo(partNodes.torso, partTRS.torso, upperBody, toUpperPos(partTRS.torso.pos));
   }
   upperBody.add(sockets.socket_core);
-  if (sockTRS.socket_core) sockets.socket_core.position.copy(toBodyPos(sockTRS.socket_core.pos));
+  if (sockTRS.socket_core) sockets.socket_core.position.copy(toUpperPos(sockTRS.socket_core.pos));
   upperBody.add(sockets.socket_back);
-  if (sockTRS.socket_back) sockets.socket_back.position.copy(toBodyPos(sockTRS.socket_back.pos));
+  if (sockTRS.socket_back) sockets.socket_back.position.copy(toUpperPos(sockTRS.socket_back.pos));
 
   // 2. Testa (ruota attorno al perno sul collo)
   if (partNodes.head && partTRS.head) {
-    anim.headGroup.position.copy(toBodyPos(partTRS.head.pos));
+    anim.headGroup.position.copy(toUpperPos(partTRS.head.pos));
     anim._cal.headMesh = attachPartTo(partNodes.head, partTRS.head, anim.headGroup, null);
     anim.unifiedNameplateY = (bbox.max.y - partTRS.head.pos.y) * S + 0.16;
   }
 
   // 3. Braccia superiori SX / DX + socket polsi (non scalati, così le MOD restano a scala 1:1)
   if (partNodes.arm_L && partTRS.arm_L) {
-    anim.shoulderL.position.copy(toBodyPos(partTRS.arm_L.pos));
+    anim.shoulderL.position.copy(toUpperPos(partTRS.arm_L.pos));
     anim._cal.armMeshL = attachPartTo(partNodes.arm_L, partTRS.arm_L, anim.shoulderL, null);
     anim.shoulderL.add(sockets.socket_arm_L);
     if (sockTRS.socket_arm_L) {
@@ -643,7 +660,7 @@ function buildUnifiedGlbHero(heroKey, unifiedUrl, upperBody, lowerBody, anim, so
     }
   }
   if (partNodes.arm_R && partTRS.arm_R) {
-    anim.shoulderR.position.copy(toBodyPos(partTRS.arm_R.pos));
+    anim.shoulderR.position.copy(toUpperPos(partTRS.arm_R.pos));
     anim._cal.armMeshR = attachPartTo(partNodes.arm_R, partTRS.arm_R, anim.shoulderR, null);
     anim.shoulderR.add(sockets.socket_arm_R);
     if (sockTRS.socket_arm_R) {
@@ -653,7 +670,7 @@ function buildUnifiedGlbHero(heroKey, unifiedUrl, upperBody, lowerBody, anim, so
 
   // 4. Cosce SX / DX + socket ginocchia (non scalati)
   if (partNodes.thigh_L && partTRS.thigh_L) {
-    anim.hipL.position.copy(toBodyPos(partTRS.thigh_L.pos));
+    anim.hipL.position.copy(hipLPos);
     anim._cal.thighMeshL = attachPartTo(partNodes.thigh_L, partTRS.thigh_L, anim.hipL, null);
     anim.hipL.add(sockets.socket_leg_L);
     if (sockTRS.socket_leg_L) {
@@ -661,12 +678,51 @@ function buildUnifiedGlbHero(heroKey, unifiedUrl, upperBody, lowerBody, anim, so
     }
   }
   if (partNodes.thigh_R && partTRS.thigh_R) {
-    anim.hipR.position.copy(toBodyPos(partTRS.thigh_R.pos));
+    anim.hipR.position.copy(hipRPos);
     anim._cal.thighMeshR = attachPartTo(partNodes.thigh_R, partTRS.thigh_R, anim.hipR, null);
     anim.hipR.add(sockets.socket_leg_R);
     if (sockTRS.socket_leg_R) {
       sockets.socket_leg_R.position.copy(sockTRS.socket_leg_R.pos).sub(partTRS.thigh_R.pos).multiplyScalar(S);
     }
+  }
+
+  // 4b. Snodi meccanici interni nascosti nei tagli di collo, anche e spalle: invisibili a riposo, impediscono fessure trasparenti in Arena
+  const jointMat = new THREE.MeshStandardMaterial({ color: 0x1e2532, roughness: 0.72, metalness: 0.35 });
+  const unitSphereGeo = getCachedGeo('unified_inner_joint_sph', () => new THREE.SphereGeometry(1, 10, 8));
+  const unitCylGeo = getCachedGeo('unified_inner_hip_axle', () => new THREE.CylinderGeometry(1, 1, 1, 10));
+  if (partNodes.head && partTRS.head) {
+    const neckSph = new THREE.Mesh(unitSphereGeo, jointMat);
+    neckSph.position.set(0, -0.02, 0);
+    neckSph.scale.set(0.115, 0.125, 0.115);
+    neckSph.userData.isBodyPart = true;
+    anim.headGroup.add(neckSph);
+  }
+  if (hipLPos && hipRPos) {
+    const hipSpan = Math.max(0.25, hipLPos.distanceTo(hipRPos));
+    const hipR = hipSpan * 0.145;
+    [anim.hipL, anim.hipR].forEach(hip => {
+      const sph = new THREE.Mesh(unitSphereGeo, jointMat);
+      sph.scale.setScalar(hipR);
+      sph.userData.isBodyPart = true;
+      hip.add(sph);
+    });
+    const axle = new THREE.Mesh(unitCylGeo, jointMat);
+    const axleR = hipSpan * 0.088;
+    axle.position.copy(hipLPos).add(hipRPos).multiplyScalar(0.5);
+    axle.rotation.z = Math.PI / 2;
+    axle.scale.set(axleR, hipSpan * 0.92, axleR);
+    axle.userData.isBodyPart = true;
+    lowerBody.add(axle);
+  }
+  if (partTRS.arm_L && partTRS.arm_R) {
+    const shSpan = Math.max(0.4, toBodyPos(partTRS.arm_L.pos).distanceTo(toBodyPos(partTRS.arm_R.pos)));
+    const shR = shSpan * 0.080;
+    [anim.shoulderL, anim.shoulderR].forEach(sh => {
+      const sph = new THREE.Mesh(unitSphereGeo, jointMat);
+      sph.scale.setScalar(shR);
+      sph.userData.isBodyPart = true;
+      sh.add(sph);
+    });
   }
 
   // 5. Coda opzionale (per futuri Speedster unificati)
@@ -3067,7 +3123,7 @@ function animateHerobot3D(anim, t, dt, opts = {}) {
     anim.bodyGroup.scale.set(1, 1, 1);
     anim.bodyGroup.rotation.set(0, 0, 0);
     anim.lowerBody.rotation.set(0, 0, 0);
-    anim.upperBody.position.set(0, 0, 0);
+    anim.upperBody.position.set(0, anim.upperBodyBaseY || 0, 0);
     anim.upperBody.rotation.set(0, 0, 0);
     anim.upperBody.scale.set(1, 1, 1);
     anim.headGroup.rotation.set(0, 0, 0);
@@ -3138,29 +3194,12 @@ function animateHerobot3D(anim, t, dt, opts = {}) {
   let idleYaw = 0;
 
   if (isPreview) {
-    if (anim.heroKey === 'speedster') {
-      // Speedster: chino in avanti, rapido e scattante con spostamento peso elastico
-      const snap = Math.sin(t * prof.idleSpeed * 0.5);
-      idleY = idleBounce * prof.idleBob * 0.85 - 0.03;
-      idleSquash = (idleBounce - 0.5) * prof.idleSquash * 1.4;
-      idleTiltX = prof.previewTilt + idleS * 0.025;
-      idleRollZ = snap * 0.042;
-      idleYaw = prof.previewYaw + snap * 0.055;
-    } else if (anim.heroKey === 'tank') {
-      // Tank: lento, pesante, respiro profondo e oscillazione possente delle spalle
-      idleY = idleS * prof.idleBob;
-      idleSquash = idleC * prof.idleSquash * 0.9;
-      idleTiltX = prof.previewTilt + idleS * 0.018;
-      idleRollZ = Math.sin(t * prof.idleSpeed * 0.5) * 0.045;
-      idleYaw = prof.previewYaw + Math.sin(t * prof.idleSpeed * 0.5) * 0.035;
-    } else {
-      // Base: molleggio atletico da brawler pronto all'azione
-      idleY = (idleBounce - 0.35) * prof.idleBob;
-      idleSquash = (idleBounce - 0.45) * prof.idleSquash * 1.35;
-      idleTiltX = prof.previewTilt + idleS * 0.02;
-      idleRollZ = Math.sin(t * prof.idleSpeed * 0.5) * 0.028;
-      idleYaw = prof.previewYaw + Math.sin(t * prof.idleSpeed * 0.5) * 0.04;
-    }
+    // Lobby e Garage: posa neutra statica pulita (nessuna animazione o posa personalizzata)
+    idleY = 0;
+    idleSquash = 0;
+    idleTiltX = 0;
+    idleRollZ = 0;
+    idleYaw = 0;
   } else if (isDefeat) {
     idleY = Math.sin(t * 1.5) * 0.02 - 0.05;
     idleSquash = -0.04 + Math.sin(t * 1.5) * 0.015;
@@ -3284,18 +3323,15 @@ function animateHerobot3D(anim, t, dt, opts = {}) {
   anim.upperBody.position.x = -Math.sin(finalUpperYaw) * kickShift;
   anim.upperBody.position.z = -Math.cos(finalUpperYaw) * kickShift;
 
-  // Respiro toracico sottile in Lobby/Garage (extra volume sul petto, specie su Tank)
-  if (isPreview) {
-    const bAmp = anim.heroKey === 'tank' ? 0.022 : 0.013;
-    const breath = 1 + Math.sin(t * prof.idleSpeed - 0.5) * bAmp;
-    anim.upperBody.scale.set(breath, 1 + (breath - 1) * 0.5, breath);
-  } else {
-    anim.upperBody.scale.set(1, 1, 1);
-  }
+  anim.upperBody.scale.set(1, 1, 1);
 
-  // Oscillazione elastica del bacino/lowerBody in corsa
-  anim.lowerBody.rotation.x += (leanAmt * 0.28 * rb - anim.lowerBody.rotation.x) * smooth10;
-  anim.lowerBody.rotation.z += (-runRoll * 0.85 - anim.lowerBody.rotation.z) * smooth14;
+  // Oscillazione elastica del bacino/lowerBody in corsa (in Lobby/Garage resta neutro)
+  if (isPreview) {
+    anim.lowerBody.rotation.set(0, 0, 0);
+  } else {
+    anim.lowerBody.rotation.x += (leanAmt * 0.28 * rb - anim.lowerBody.rotation.x) * smooth10;
+    anim.lowerBody.rotation.z += (-runRoll * 0.85 - anim.lowerBody.rotation.z) * smooth14;
+  }
 
   // 10. Testa: stabilizzata sul bersaglio in corsa, espressiva per personalità in Lobby/Garage
   let headY = 0;
@@ -3311,22 +3347,9 @@ function animateHerobot3D(anim, t, dt, opts = {}) {
     headY = Math.sin(t * 1.1) * 0.06;
     headZ = 0.05;
   } else if (isPreview) {
-    if (anim.heroKey === 'speedster') {
-      // Sguardi scattanti da sprinter
-      headY = -idleYaw * 0.72 + Math.tanh(Math.sin(t * 1.45) * 2.2) * 0.12;
-      headX = -idleTiltX * 0.72 + Math.sin(t * prof.idleSpeed) * 0.025;
-      headZ = -idleRollZ * 0.65 + Math.sin(t * 1.9) * 0.035;
-    } else if (anim.heroKey === 'tank') {
-      // Sguardo pesante, fermo e imponente
-      headY = -idleYaw * 0.6 + Math.sin(t * 0.85) * 0.045;
-      headX = -idleTiltX * 0.5 + Math.sin(t * prof.idleSpeed) * 0.015;
-      headZ = -idleRollZ * 0.45;
-    } else {
-      // Base: sguardo atletico e sicuro
-      headY = -idleYaw * 0.7 + Math.sin(t * 1.35) * 0.075;
-      headX = -idleTiltX * 0.55 + Math.sin(t * prof.idleSpeed) * 0.02;
-      headZ = -idleRollZ * 0.6 + Math.sin(t * 0.95) * 0.025;
-    }
+    headY = 0;
+    headX = 0;
+    headZ = 0;
   } else {
     // In arena: contro-stabilizzazione forte per tenere la testa fissa verso il bersaglio/mira
     headY = -(runTwist + armTwist * 0.55) * 0.85;
@@ -3361,13 +3384,8 @@ function animateHerobot3D(anim, t, dt, opts = {}) {
     anim.hipL.rotation.z = -0.03 * rb;
     anim.hipR.rotation.z =  0.03 * rb;
   } else if (isPreview) {
-    const spreadZ = prof.previewSpreadZ;
-    const stanceL = anim.heroKey === 'speedster' ? 0.14 : (anim.heroKey === 'tank' ? 0.03 : 0.06);
-    const stanceR = anim.heroKey === 'speedster' ? -0.14 : (anim.heroKey === 'tank' ? -0.04 : -0.07);
-    anim.hipL.rotation.x += ((stanceL - spawnAirTuck * 0.28) - anim.hipL.rotation.x) * smooth10;
-    anim.hipR.rotation.x += ((stanceR + spawnAirTuck * 0.18) - anim.hipR.rotation.x) * smooth10;
-    anim.hipL.rotation.z = -spreadZ - spawnAirTuck * 0.06;
-    anim.hipR.rotation.z =  spreadZ + spawnAirTuck * 0.06;
+    anim.hipL.rotation.set(0, 0, 0);
+    anim.hipR.rotation.set(0, 0, 0);
   } else {
     anim.hipL.rotation.x = anim.hipL.rotation.x * 0.82 - spawnAirTuck * 0.24;
     anim.hipR.rotation.x = anim.hipR.rotation.x * 0.82 + spawnAirTuck * 0.16;
@@ -3405,9 +3423,8 @@ function animateHerobot3D(anim, t, dt, opts = {}) {
       restSwingL = -rSin * prof.armSwing * rb - 0.10 * rb;
       restSwingR =  rSin * prof.armSwing * rb - 0.10 * rb;
     } else if (isPreview) {
-      const aAmp = anim.heroKey === 'tank' ? 0.075 : (anim.heroKey === 'speedster' ? 0.095 : 0.065);
-      restSwingL = prof.previewArmL + idleS * aAmp;
-      restSwingR = prof.previewArmR - idleS * aAmp;
+      restSwingL = 0;
+      restSwingR = 0;
     } else if (isDefeat) {
       restSwingL = 0.10;
       restSwingR = 0.10;
@@ -3424,8 +3441,8 @@ function animateHerobot3D(anim, t, dt, opts = {}) {
     anim.shoulderL.rotation.x = (restSwingL + extraLift) * (1 - anim.aimL) + firePoseL * anim.aimL;
     anim.shoulderR.rotation.x = (restSwingR + extraLift) * (1 - anim.aimR) + firePoseR * anim.aimR;
 
-    const armFlair = isPreview ? prof.previewArmFlair : (rb * 0.06);
-    const flairPulse = isPreview ? (idleS * (anim.heroKey === 'tank' ? 0.045 : 0.025)) : 0;
+    const armFlair = isPreview ? 0 : (rb * 0.06);
+    const flairPulse = 0;
     const hopFlair = spawnAirTuck * 0.14 + hurtImp * 0.12;
     anim.shoulderL.rotation.z = (-armFlair - flairPulse - hopFlair) * (1 - anim.aimL);
     anim.shoulderR.rotation.z = ( armFlair + flairPulse + hopFlair) * (1 - anim.aimR);
@@ -3659,9 +3676,7 @@ function rebuildPreviewHero3D(opts = {}) {
   if (previewHeroAnim) previewScene.remove(previewHeroAnim.root);
   previewHeroAnim = createHerobotModel(activeChar, activeLoadout);
   previewScene.add(previewHeroAnim.root);
-  if (!IS_CALIBRA_MODE && !(opts && opts.skipPop)) {
-    triggerHeroSpawnPop(previewHeroAnim, 1.0);
-  }
+  // Nessun saltello/animazione d'ingresso in Lobby e Garage (resta attivo solo in Arena)
   if (previewPedestal) previewPedestal.visible = (currentView === 'garage');
   if (IS_CALIBRA_MODE && typeof window.onCalibraHeroRebuilt === 'function') {
     window.onCalibraHeroRebuilt(previewHeroAnim, activeChar, activeLoadout);
