@@ -3420,6 +3420,23 @@ window.addEventListener('resize', resizeShared3D);
 
 let _lastRealSelectedChar = null;
 
+function setPreviewLoadingIndicator(show) {
+  const activeHostId = currentView === 'garage' ? 'garage3dHost' : (currentView === 'lobby' ? 'lobby3dHost' : null);
+  ['lobby3dHost', 'garage3dHost'].forEach(hostId => {
+    const host = document.getElementById(hostId);
+    if (!host) return;
+    let loader = host.querySelector('.preview-glb-loader');
+    const visibleHere = !!show && hostId === activeHostId;
+    if (visibleHere && !loader) {
+      loader = document.createElement('div');
+      loader.className = 'preview-glb-loader';
+      loader.innerHTML = '<div class="preview-glb-spinner"></div><div class="preview-glb-label">CARICAMENTO...</div>';
+      host.appendChild(loader);
+    }
+    if (loader) loader.classList.toggle('hidden', !visibleHere);
+  });
+}
+
 function rebuildPreviewHero3D(opts = {}) {
   init3DResources();
   if (!previewScene) return;
@@ -3438,10 +3455,12 @@ function rebuildPreviewHero3D(opts = {}) {
       previewHeroAnim = null;
     }
     if (previewPedestal) previewPedestal.visible = (currentView === 'garage');
+    setPreviewLoadingIndicator(true);
     const tag = document.getElementById('lobbyHeroTag');
     if (tag && currentView === 'lobby') tag.style.visibility = 'hidden';
     return;
   }
+  setPreviewLoadingIndicator(false);
   if (previewHeroAnim) previewScene.remove(previewHeroAnim.root);
   previewHeroAnim = createHerobotModel(activeChar, activeLoadout);
   previewScene.add(previewHeroAnim.root);
@@ -3559,6 +3578,7 @@ function startPreviewLoop() {
 
 function stopPreviewLoop() {
   if (previewLoopId) { cancelAnimationFrame(previewLoopId); previewLoopId = null; }
+  setPreviewLoadingIndicator(false);
 }
 
 function applyQuality3DSetting() {

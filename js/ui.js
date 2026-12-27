@@ -4,6 +4,15 @@
 const activeInputs = new Set();
 const mobileActions = new Set();
 const mobileMove = { x: 0, y: 0 };
+const bufferedActions = { leftArm: 0, rightArm: 0, legs: 0, core: 0, override: 0 };
+function queueBattleAction(action, duration = 0.18) {
+  if (action in bufferedActions) {
+    bufferedActions[action] = Math.max(bufferedActions[action], duration);
+  }
+}
+function clearBufferedActions() {
+  for (const k in bufferedActions) bufferedActions[k] = 0;
+}
 const mobileAim = {
   leftArm: { active: false, manual: false, angle: -Math.PI / 2, mag: 0, pointerId: null, seq: 0 },
   rightArm: { active: false, manual: false, angle: -Math.PI / 2, mag: 0, pointerId: null, seq: 0 }
@@ -117,10 +126,13 @@ window.addEventListener('keydown', (e) => {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     const firstPress = !activeInputs.has(e.code);
     activeInputs.add(e.code);
-    if (firstPress && battleState && !battleState.ended && battleState.countdown <= 0 && battleState.player.hp > 0) {
-      if (e.code === state.keybinds.legs) activateLegs(battleState.player);
-      if (e.code === state.keybinds.core) activateCore(battleState.player);
-      if (e.code === state.keybinds.override) activateOverride(battleState.player);
+    if (firstPress) {
+      if (e.code === state.keybinds.leftArm) queueBattleAction('leftArm', 0.16);
+      if (e.code === state.keybinds.rightArm) queueBattleAction('rightArm', 0.16);
+      const canActNow = battleState && !battleState.ended && battleState.countdown <= 0 && battleState.player.hp > 0;
+      if (e.code === state.keybinds.legs) { if (!canActNow || !activateLegs(battleState.player)) queueBattleAction('legs', 0.18); }
+      if (e.code === state.keybinds.core) { if (!canActNow || !activateCore(battleState.player)) queueBattleAction('core', 0.18); }
+      if (e.code === state.keybinds.override) { if (!canActNow || !activateOverride(battleState.player)) queueBattleAction('override', 0.18); }
     }
   }
 });
@@ -137,10 +149,13 @@ window.addEventListener('mousedown', (e) => {
     const code = `Mouse${e.button}`;
     const firstPress = !activeInputs.has(code);
     activeInputs.add(code);
-    if (firstPress && battleState && !battleState.ended && battleState.countdown <= 0 && battleState.player.hp > 0) {
-      if (code === state.keybinds.legs) activateLegs(battleState.player);
-      if (code === state.keybinds.core) activateCore(battleState.player);
-      if (code === state.keybinds.override) activateOverride(battleState.player);
+    if (firstPress) {
+      if (code === state.keybinds.leftArm) queueBattleAction('leftArm', 0.16);
+      if (code === state.keybinds.rightArm) queueBattleAction('rightArm', 0.16);
+      const canActNow = battleState && !battleState.ended && battleState.countdown <= 0 && battleState.player.hp > 0;
+      if (code === state.keybinds.legs) { if (!canActNow || !activateLegs(battleState.player)) queueBattleAction('legs', 0.18); }
+      if (code === state.keybinds.core) { if (!canActNow || !activateCore(battleState.player)) queueBattleAction('core', 0.18); }
+      if (code === state.keybinds.override) { if (!canActNow || !activateOverride(battleState.player)) queueBattleAction('override', 0.18); }
     }
   }
 });
@@ -149,6 +164,7 @@ window.addEventListener('contextmenu', (e) => { if (currentView === 'battle' || 
 window.addEventListener('blur', () => {
   activeInputs.clear();
   mobileActions.clear();
+  clearBufferedActions();
   mobileMove.x = 0;
   mobileMove.y = 0;
   resetAimControls();
@@ -1389,7 +1405,7 @@ function renderChallenges() {
 
 function openBattlePauseModal() {
   if (currentView !== 'battle' || !battleState || battleState.ended) return;
-  battlePaused = true; activeInputs.clear(); mobileActions.clear(); mobileMove.x = 0; mobileMove.y = 0; resetAimControls(); if (typeof hideArmAimPreviews3D === 'function') hideArmAimPreviews3D();
+  battlePaused = true; activeInputs.clear(); mobileActions.clear(); clearBufferedActions(); mobileMove.x = 0; mobileMove.y = 0; resetAimControls(); if (typeof hideArmAimPreviews3D === 'function') hideArmAimPreviews3D();
   mountSettingsInto('pauseSettingsMount');
   document.getElementById('battlePauseModal')?.classList.remove('hidden');
   const card = document.getElementById('battlePauseCard');

@@ -319,7 +319,12 @@ function startMatch() {
 
 function stopBattleLoop() {
   if (battleAnimId) { cancelAnimationFrame(battleAnimId); battleAnimId = null; }
+  if (typeof window._cleanupMobileBattleInput === 'function') {
+    window._cleanupMobileBattleInput();
+    window._cleanupMobileBattleInput = null;
+  }
   mobileActions.clear();
+  if (typeof clearBufferedActions === 'function') clearBufferedActions();
   mobileMove.x = 0;
   mobileMove.y = 0;
   resetAimControls();
@@ -344,11 +349,20 @@ function updateMobileControlsScale() {
 }
 
 function setupMobileBattleControls(player) {
+  if (typeof window._cleanupMobileBattleInput === 'function') {
+    window._cleanupMobileBattleInput();
+    window._cleanupMobileBattleInput = null;
+  }
   const overlay = document.getElementById('mobileControlsOverlay');
   if (!overlay) return;
   overlay.innerHTML = '';
-  if (state.controlMode !== 'mobile') { overlay.classList.add('hidden'); return; }
-  overlay.classList.remove('hidden');
+  if (state.controlMode !== 'mobile') {
+    overlay.classList.add('hidden', 'pointer-events-none');
+    overlay.classList.remove('pointer-events-auto');
+    return;
+  }
+  overlay.classList.remove('hidden', 'pointer-events-none');
+  overlay.classList.add('pointer-events-auto');
   const f = updateMobileControlsScale();
 
   const joyCfg = state.mobileLayout.joystick;
@@ -364,20 +378,10 @@ function setupMobileBattleControls(player) {
 
   const joyBase = joyWrap.querySelector('.joystick-base');
   const joyKnob = joyWrap.querySelector('.joystick-knob');
-  let joyPid = null;
-  const updateJoy = (cx, cy) => {
-    const r = joyBase.getBoundingClientRect();
-    const dx = (cx - (r.left + r.width / 2)) / (joyCfg.scale * battleMobileScaleFactor || 1);
-    const dy = (cy - (r.top + r.height / 2)) / (joyCfg.scale * battleMobileScaleFactor || 1);
-    const d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx), cd = Math.min(36, d);
-    joyKnob.style.transform = `translate(${Math.cos(ang) * cd}px, ${Math.sin(ang) * cd}px)`;
-    mobileMove.x = d > 6 ? (Math.cos(ang) * cd) / 36 : 0;
-    mobileMove.y = d > 6 ? (Math.sin(ang) * cd) / 36 : 0;
+
+  const controls = {
+    joystick: { id: 'joystick', kind: 'joystick', el: joyBase, knob: joyKnob, pad: null, extraHit: 26 }
   };
-  joyBase.addEventListener('pointerdown', e => { if (battlePaused) return; e.preventDefault(); joyPid = e.pointerId; joyBase.classList.add('active'); try { joyBase.setPointerCapture(e.pointerId); } catch (_) {} updateJoy(e.clientX, e.clientY); });
-  joyBase.addEventListener('pointermove', e => { if (e.pointerId === joyPid) { e.preventDefault(); updateJoy(e.clientX, e.clientY); } });
-  joyBase.addEventListener('pointerup', e => { if (e.pointerId === joyPid) { joyPid = null; joyBase.classList.remove('active'); joyKnob.style.transform = 'translate(0,0)'; mobileMove.x = mobileMove.y = 0; } });
-  joyBase.addEventListener('pointercancel', e => { if (e.pointerId === joyPid) { joyPid = null; joyBase.classList.remove('active'); joyKnob.style.transform = 'translate(0,0)'; mobileMove.x = mobileMove.y = 0; } });
 
   ['leftArm', 'rightArm', 'legs', 'core', 'override'].forEach(actId => {
     const cfg = state.mobileLayout[actId];
@@ -396,129 +400,309 @@ function setupMobileBattleControls(player) {
       : btnMarkup;
     overlay.appendChild(wrap);
     const btn = wrap.querySelector('.mobile-action-btn');
-
-    if (isArm) {
-      const pad = wrap.querySelector('.mobile-aim-pad');
-      const knob = wrap.querySelector('.mobile-aim-knob');
-      // Sensibilità ridotta: origine ancorata al punto di tocco, deadzone con isteresi e corsa ampia in pixel reali
-      const DEADZONE_ENTER = 22;
-      const DEADZONE_EXIT = 14;
-      const MAX_DRAG = 96;
-      const VISUAL_MAX_DRAG = 48;
-      const aimState = mobileAim[actId];
-
-      const updateArmAim = (cx, cy) => {
-        const originX = typeof aimState.startX === 'number' ? aimState.startX : cx;
-        const originY = typeof aimState.startY === 'number' ? aimState.startY : cy;
-        const dx = cx - originX;
-        const dy = cy - originY;
-        const d = Math.hypot(dx, dy);
-
-        const entered = aimState.manual ? (d > DEADZONE_EXIT) : (d > DEADZONE_ENTER);
-
-        if (entered) {
-          const rawAng = Math.atan2(dy, dx);
-          const t = clamp((d - DEADZONE_ENTER) / (MAX_DRAG - DEADZONE_ENTER), 0, 1);
-          // Curva progressiva: lanci corti e medi molto più facili da dosare
-          const rawMag = clamp(0.15 + 0.85 * Math.pow(t, 1.35), 0.15, 1);
-          const visualDist = (0.18 + 0.82 * t) * VISUAL_MAX_DRAG;
-
-          if (!aimState.manual) {
-            aimState.manual = true;
-            aimState.angle = rawAng;
-            aimState.mag = rawMag;
-            aimState.visualDist = visualDist;
-            aimState.targetAngle = rawAng;
-          } else if (d >= DEADZONE_ENTER * 0.85) {
-            aimState.targetAngle = rawAng;
-          }
-          aimState.targetMag = rawMag;
-          aimState.targetVisualDist = visualDist;
-          aimState.pullT = t;
-          aimState.seq = ++mobileAimSeq;
-          pad.classList.add('manual');
-          knob.style.transform = `translate(${Math.cos(aimState.angle) * aimState.visualDist}px, ${Math.sin(aimState.angle) * aimState.visualDist}px)`;
-        } else {
-          // Click/tap senza direzionare o ritorno al centro -> mira automatica sul nemico più vicino
-          aimState.manual = false;
-          aimState.mag = 0;
-          aimState.targetMag = 0;
-          aimState.targetAngle = null;
-          aimState.visualDist = 0;
-          aimState.targetVisualDist = 0;
-          aimState.pullT = 0;
-          pad.classList.remove('manual');
-          knob.style.transform = 'translate(0px, 0px)';
-        }
-      };
-
-      const releaseArm = (e) => {
-        if (e && e.pointerId !== aimState.pointerId) return;
-        aimState.pointerId = null;
-        aimState.active = false;
-        aimState.manual = false;
-        aimState.mag = 0;
-        aimState.targetMag = 0;
-        aimState.targetAngle = null;
-        aimState.visualDist = 0;
-        aimState.targetVisualDist = 0;
-        aimState.pullT = 0;
-        aimState.startX = null;
-        aimState.startY = null;
-        btn.classList.remove('pressed');
-        pad.classList.remove('aiming', 'manual');
-        knob.style.transform = 'translate(0px, 0px)';
-        mobileActions.delete(actId);
-      };
-
-      btn.addEventListener('pointerdown', e => {
-        if (battlePaused) return;
-        e.preventDefault();
-        aimState.pointerId = e.pointerId;
-        aimState.active = true;
-        aimState.manual = false;
-        aimState.mag = 0;
-        aimState.targetMag = 0;
-        aimState.targetAngle = null;
-        aimState.visualDist = 0;
-        aimState.targetVisualDist = 0;
-        aimState.pullT = 0;
-        aimState.startX = e.clientX;
-        aimState.startY = e.clientY;
-        aimState.seq = ++mobileAimSeq;
-        try { btn.setPointerCapture(e.pointerId); } catch (_) {}
-        btn.classList.add('pressed');
-        pad.classList.add('aiming');
-        // Sparo immediato già al tocco (auto-aim) e passa a mira manuale precisa appena si trascina oltre la deadzone
-        mobileActions.add(actId);
-        updateArmAim(e.clientX, e.clientY);
-      });
-      btn.addEventListener('pointermove', e => {
-        if (e.pointerId === aimState.pointerId) {
-          e.preventDefault();
-          updateArmAim(e.clientX, e.clientY);
-        }
-      });
-      btn.addEventListener('pointerup', e => { e.preventDefault(); releaseArm(e); });
-      btn.addEventListener('pointercancel', e => releaseArm(e));
-    } else {
-      btn.addEventListener('pointerdown', e => {
-        if (battlePaused) return;
-        e.preventDefault();
-        btn.classList.add('pressed');
-        mobileActions.add(actId);
-        if (battleState && !battleState.ended && battleState.countdown <= 0 && battleState.player.hp > 0) {
-          if (actId === 'legs') activateLegs(battleState.player);
-          if (actId === 'core') activateCore(battleState.player);
-          if (actId === 'override') activateOverride(battleState.player);
-        }
-      });
-      btn.addEventListener('pointerup', e => { e.preventDefault(); btn.classList.remove('pressed'); mobileActions.delete(actId); });
-      btn.addEventListener('pointercancel', () => { btn.classList.remove('pressed'); mobileActions.delete(actId); });
-    }
+    controls[actId] = {
+      id: actId,
+      kind: isArm ? 'arm' : 'skill',
+      el: btn,
+      pad: isArm ? wrap.querySelector('.mobile-aim-pad') : null,
+      knob: isArm ? wrap.querySelector('.mobile-aim-knob') : null,
+      extraHit: 14
+    };
   });
-}
 
+  // Tracciamento multi-touch nativo per iOS Safari / Android (zero ritardi, zero selezione testo, tolleranza bordo)
+  const DEADZONE_ENTER = 22;
+  const DEADZONE_EXIT = 14;
+  const MAX_DRAG = 96;
+  const VISUAL_MAX_DRAG = 48;
+  const activeTouches = new Map(); // id -> { ctrlId }
+  let joyTouchId = null;
+
+  const updateJoy = (cx, cy) => {
+    const r = joyBase.getBoundingClientRect();
+    const dx = (cx - (r.left + r.width / 2)) / (joyCfg.scale * battleMobileScaleFactor || 1);
+    const dy = (cy - (r.top + r.height / 2)) / (joyCfg.scale * battleMobileScaleFactor || 1);
+    const d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx), cd = Math.min(36, d);
+    joyKnob.style.transform = `translate(${Math.cos(ang) * cd}px, ${Math.sin(ang) * cd}px)`;
+    mobileMove.x = d > 6 ? (Math.cos(ang) * cd) / 36 : 0;
+    mobileMove.y = d > 6 ? (Math.sin(ang) * cd) / 36 : 0;
+  };
+
+  const resetJoy = () => {
+    joyTouchId = null;
+    joyBase.classList.remove('active');
+    joyKnob.style.transform = 'translate(0,0)';
+    mobileMove.x = 0;
+    mobileMove.y = 0;
+  };
+
+  const updateArmAim = (actId, cx, cy) => {
+    const ctrl = controls[actId];
+    const aimState = mobileAim[actId];
+    const originX = typeof aimState.startX === 'number' ? aimState.startX : cx;
+    const originY = typeof aimState.startY === 'number' ? aimState.startY : cy;
+    const dx = cx - originX;
+    const dy = cy - originY;
+    const d = Math.hypot(dx, dy);
+
+    const entered = aimState.manual ? (d > DEADZONE_EXIT) : (d > DEADZONE_ENTER);
+
+    if (entered) {
+      const rawAng = Math.atan2(dy, dx);
+      const t = clamp((d - DEADZONE_ENTER) / (MAX_DRAG - DEADZONE_ENTER), 0, 1);
+      const rawMag = clamp(0.15 + 0.85 * Math.pow(t, 1.35), 0.15, 1);
+      const visualDist = (0.18 + 0.82 * t) * VISUAL_MAX_DRAG;
+
+      if (!aimState.manual) {
+        aimState.manual = true;
+        aimState.angle = rawAng;
+        aimState.mag = rawMag;
+        aimState.visualDist = visualDist;
+        aimState.targetAngle = rawAng;
+      } else if (d >= DEADZONE_ENTER * 0.85) {
+        aimState.targetAngle = rawAng;
+      }
+      aimState.targetMag = rawMag;
+      aimState.targetVisualDist = visualDist;
+      aimState.pullT = t;
+      aimState.seq = ++mobileAimSeq;
+      if (ctrl.pad) ctrl.pad.classList.add('manual');
+      if (ctrl.knob) ctrl.knob.style.transform = `translate(${Math.cos(aimState.angle) * aimState.visualDist}px, ${Math.sin(aimState.angle) * aimState.visualDist}px)`;
+    } else {
+      aimState.manual = false;
+      aimState.mag = 0;
+      aimState.targetMag = 0;
+      aimState.targetAngle = null;
+      aimState.visualDist = 0;
+      aimState.targetVisualDist = 0;
+      aimState.pullT = 0;
+      if (ctrl.pad) ctrl.pad.classList.remove('manual');
+      if (ctrl.knob) ctrl.knob.style.transform = 'translate(0px, 0px)';
+    }
+  };
+
+  const releaseArm = (actId, tid) => {
+    const ctrl = controls[actId];
+    const aimState = mobileAim[actId];
+    if (tid !== undefined && aimState.pointerId !== tid) return;
+    const wasManual = !!aimState.manual;
+    aimState.pointerId = null;
+    aimState.active = false;
+    aimState.manual = false;
+    aimState.mag = 0;
+    aimState.targetMag = 0;
+    aimState.targetAngle = null;
+    aimState.visualDist = 0;
+    aimState.targetVisualDist = 0;
+    aimState.pullT = 0;
+    aimState.startX = null;
+    aimState.startY = null;
+    if (ctrl.el) ctrl.el.classList.remove('pressed');
+    if (ctrl.pad) ctrl.pad.classList.remove('aiming', 'manual');
+    if (ctrl.knob) ctrl.knob.style.transform = 'translate(0px, 0px)';
+    mobileActions.delete(actId);
+    // Se il giocatore stava mirando manualmente e rilascia, non sparare un colpo auto-aim residuo;
+    // se era un tap veloce (< 1 frame), mantiene bufferedActions[actId] così il colpo parte sempre!
+    if (wasManual && typeof bufferedActions !== 'undefined') {
+      bufferedActions[actId] = 0;
+    }
+  };
+
+  const releaseTouchById = (tid) => {
+    const entry = activeTouches.get(tid);
+    if (!entry) return;
+    activeTouches.delete(tid);
+    const { ctrlId } = entry;
+    if (ctrlId === 'joystick') {
+      if (joyTouchId === tid) resetJoy();
+      return;
+    }
+    const ctrl = controls[ctrlId];
+    if (!ctrl) return;
+    if (ctrl.kind === 'arm') {
+      releaseArm(ctrlId, tid);
+    } else {
+      let stillHeld = false;
+      for (const v of activeTouches.values()) {
+        if (v.ctrlId === ctrlId) { stillHeld = true; break; }
+      }
+      if (!stillHeld) {
+        if (ctrl.el) ctrl.el.classList.remove('pressed');
+        mobileActions.delete(ctrlId);
+      }
+    }
+  };
+
+  const findControlAtPoint = (cx, cy) => {
+    let bestDirect = null, bestDirectD = Infinity;
+    let bestHalo = null, bestHaloOverflow = Infinity;
+
+    for (const key in controls) {
+      const ctrl = controls[key];
+      if (!ctrl.el) continue;
+      const r = ctrl.el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      const centerX = r.left + r.width / 2;
+      const centerY = r.top + r.height / 2;
+      const radius = Math.max(r.width, r.height) / 2;
+      const d = Math.hypot(cx - centerX, cy - centerY);
+
+      if (d <= radius) {
+        if (d < bestDirectD) { bestDirectD = d; bestDirect = key; }
+      } else if (d <= radius + ctrl.extraHit) {
+        const overflow = d - radius;
+        if (overflow < bestHaloOverflow) { bestHaloOverflow = overflow; bestHalo = key; }
+      }
+    }
+    return bestDirect || bestHalo;
+  };
+
+  const startControlTouch = (tid, cx, cy) => {
+    if (battlePaused || !battleState || battleState.ended) return;
+    const ctrlId = findControlAtPoint(cx, cy);
+    if (!ctrlId) return;
+
+    const ctrl = controls[ctrlId];
+    if (ctrlId === 'joystick') {
+      if (joyTouchId !== null && joyTouchId !== tid) activeTouches.delete(joyTouchId);
+      joyTouchId = tid;
+      activeTouches.set(tid, { ctrlId: 'joystick' });
+      joyBase.classList.add('active');
+      updateJoy(cx, cy);
+      return;
+    }
+
+    if (ctrl.kind === 'arm') {
+      const aimState = mobileAim[ctrlId];
+      if (aimState.pointerId !== null && aimState.pointerId !== tid) {
+        activeTouches.delete(aimState.pointerId);
+      }
+      activeTouches.set(tid, { ctrlId });
+      aimState.pointerId = tid;
+      aimState.active = true;
+      aimState.manual = false;
+      aimState.mag = 0;
+      aimState.targetMag = 0;
+      aimState.targetAngle = null;
+      aimState.visualDist = 0;
+      aimState.targetVisualDist = 0;
+      aimState.pullT = 0;
+      aimState.startX = cx;
+      aimState.startY = cy;
+      aimState.seq = ++mobileAimSeq;
+      if (ctrl.el) ctrl.el.classList.add('pressed');
+      if (ctrl.pad) ctrl.pad.classList.add('aiming');
+      mobileActions.add(ctrlId);
+      if (typeof queueBattleAction === 'function') queueBattleAction(ctrlId, 0.18);
+      updateArmAim(ctrlId, cx, cy);
+      return;
+    }
+
+    // Abilità (Gambe, Nucleo, Super): esecuzione immediata + buffer 180ms se premuto un attimo prima della fine del cooldown
+    activeTouches.set(tid, { ctrlId });
+    if (ctrl.el) ctrl.el.classList.add('pressed');
+    mobileActions.add(ctrlId);
+    const canActNow = battleState && !battleState.ended && battleState.countdown <= 0 && battleState.player.hp > 0;
+    let fired = false;
+    if (canActNow) {
+      if (ctrlId === 'legs') fired = !!activateLegs(battleState.player);
+      else if (ctrlId === 'core') fired = !!activateCore(battleState.player);
+      else if (ctrlId === 'override') fired = !!activateOverride(battleState.player);
+    }
+    if (!fired && typeof queueBattleAction === 'function') {
+      queueBattleAction(ctrlId, 0.18);
+    } else if (fired && typeof bufferedActions !== 'undefined') {
+      bufferedActions[ctrlId] = 0;
+    }
+  };
+
+  const moveControlTouch = (tid, cx, cy) => {
+    const entry = activeTouches.get(tid);
+    if (!entry) return;
+    if (entry.ctrlId === 'joystick') {
+      if (joyTouchId === tid) updateJoy(cx, cy);
+    } else if (controls[entry.ctrlId]?.kind === 'arm') {
+      if (mobileAim[entry.ctrlId].pointerId === tid) updateArmAim(entry.ctrlId, cx, cy);
+    }
+  };
+
+  const syncStaleTouches = (touchList) => {
+    const alive = new Set();
+    for (let i = 0; i < touchList.length; i++) alive.add(touchList[i].identifier);
+    for (const tid of Array.from(activeTouches.keys())) {
+      if (typeof tid === 'number' && !alive.has(tid)) {
+        releaseTouchById(tid);
+      }
+    }
+  };
+
+  let lastTouchEventAt = 0;
+  const onTouchStart = (e) => {
+    lastTouchEventAt = performance.now();
+    if (battlePaused || !battleState || battleState.ended) return;
+    e.preventDefault();
+    syncStaleTouches(e.touches);
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      startControlTouch(t.identifier, t.clientX, t.clientY);
+    }
+  };
+  const onTouchMove = (e) => {
+    lastTouchEventAt = performance.now();
+    if (battlePaused || !battleState || battleState.ended) return;
+    e.preventDefault();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      moveControlTouch(t.identifier, t.clientX, t.clientY);
+    }
+  };
+  const onTouchEndOrCancel = (e) => {
+    lastTouchEventAt = performance.now();
+    if (!battlePaused && battleState && !battleState.ended) e.preventDefault();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      releaseTouchById(e.changedTouches[i].identifier);
+    }
+    syncStaleTouches(e.touches);
+  };
+
+  // Fallback Mouse (per chi prova i controlli mobile dal computer)
+  const MOUSE_TID = 'mouse';
+  const onMouseDown = (e) => {
+    if (performance.now() - lastTouchEventAt < 650) return;
+    if (e.button !== 0 || battlePaused || !battleState || battleState.ended) return;
+    e.preventDefault();
+    startControlTouch(MOUSE_TID, e.clientX, e.clientY);
+  };
+  const onMouseMove = (e) => {
+    if (!activeTouches.has(MOUSE_TID)) return;
+    e.preventDefault();
+    moveControlTouch(MOUSE_TID, e.clientX, e.clientY);
+  };
+  const onMouseUp = () => {
+    if (!activeTouches.has(MOUSE_TID)) return;
+    releaseTouchById(MOUSE_TID);
+  };
+
+  overlay.addEventListener('touchstart', onTouchStart, { passive: false });
+  overlay.addEventListener('touchmove', onTouchMove, { passive: false });
+  overlay.addEventListener('touchend', onTouchEndOrCancel, { passive: false });
+  overlay.addEventListener('touchcancel', onTouchEndOrCancel, { passive: false });
+  overlay.addEventListener('mousedown', onMouseDown);
+  window.addEventListener('mousemove', onMouseMove);
+  window.addEventListener('mouseup', onMouseUp);
+
+  window._cleanupMobileBattleInput = () => {
+    overlay.removeEventListener('touchstart', onTouchStart);
+    overlay.removeEventListener('touchmove', onTouchMove);
+    overlay.removeEventListener('touchend', onTouchEndOrCancel);
+    overlay.removeEventListener('touchcancel', onTouchEndOrCancel);
+    overlay.removeEventListener('mousedown', onMouseDown);
+    window.removeEventListener('mousemove', onMouseMove);
+    window.removeEventListener('mouseup', onMouseUp);
+    for (const tid of Array.from(activeTouches.keys())) releaseTouchById(tid);
+    resetJoy();
+  };
+}
 function setupBattleRosterBanner(fighters) {
   const banner = document.getElementById('battleRosterBanner');
   if (!banner) return;
@@ -960,7 +1144,7 @@ function getArmMuzzlePos2D(f, slotKey, aimAngle) {
 }
 
 function fireArm(f, slotKey, aimOpts = null) {
-  if (f.hp <= 0 || f.reload[slotKey] > 0 || f.cd[slotKey] > 0 || f.ammo[slotKey] <= 0) return;
+  if (f.hp <= 0 || f.reload[slotKey] > 0 || f.cd[slotKey] > 0 || f.ammo[slotKey] <= 0) return false;
   f.autoReloadProg[slotKey] = 0;
   f.autoReloadIdle[slotKey] = 0;
   f.autoReloadUiSpan[slotKey] = 0;
@@ -1097,10 +1281,11 @@ function fireArm(f, slotKey, aimOpts = null) {
   }
 
   playSound(item.damage >= 110 ? 'heavy' : 'shoot');
+  return true;
 }
 
 function activateLegs(f) {
-  if (f.cd.legs > 0 || f.hp <= 0) return;
+  if (f.cd.legs > 0 || f.hp <= 0) return false;
   const item = ITEMS[f.loadout.legs] || ITEMS.dash;
   f.cd.legs = item.cooldown;
   playSound('dash');
@@ -1117,10 +1302,11 @@ function activateLegs(f) {
     f.dashTimer = item.dashDur;
     f.dashInvuln = !!item.invuln;
   }
+  return true;
 }
 
 function activateCore(f) {
-  if (f.cd.core > 0 || f.hp <= 0) return;
+  if (f.cd.core > 0 || f.hp <= 0) return false;
   const item = ITEMS[f.loadout.core] || ITEMS.shield;
   f.cd.core = item.cooldown;
   playSound('dash');
@@ -1142,10 +1328,11 @@ function activateCore(f) {
     spawnParticles(f.x, f.y, '#facc15', 14, 150);
     spawnFloatingText(f.x, f.y - 34, '✈️ VOLO!', '#fde047', 15);
   }
+  return true;
 }
 
 function activateOverride(f) {
-  if (f.overrideCharge < 100 || f.hp <= 0) return;
+  if (f.overrideCharge < 100 || f.hp <= 0) return false;
   const item = ITEMS[f.loadout.override] || ITEMS.superlaser;
   if (item.type !== 'overclock') {
     revealFighterInBush(f);
@@ -1233,6 +1420,7 @@ function activateOverride(f) {
     spawnParticles(f.x, f.y, '#facc15', 18, 160);
     spawnFloatingText(f.x, f.y - 36, '🌟 OVERCLOCK!', '#fde047', 17);
   }
+  return true;
 }
 
 function damageFighter(target, amount, attacker, opts = null) {
@@ -1779,6 +1967,11 @@ function updateBattle(dt) {
       document.getElementById('countdownOverlay').classList.add('hidden');
       playSound('super');
     }
+    if (typeof bufferedActions !== 'undefined') {
+      for (const k in bufferedActions) {
+        if (bufferedActions[k] > 0) bufferedActions[k] = Math.max(0, bufferedActions[k] - dt);
+      }
+    }
     // Continua ad animare (incluso atterraggio spawn) durante il 3-2-1
     for (const f of bs.fighters) {
       if (f.anim3d) animateHerobot3D(f.anim3d, t, dt, { isMoving: false, baseUpperYaw: f.aimYaw, moveYaw: f.legYaw });
@@ -1903,9 +2096,19 @@ function updateBattle(dt) {
 
         const moveAngle = l > 0.1 ? Math.atan2(f.vy, f.vx) : null;
         const nearestTgt = findNearestEnemy(f);
-        const wantL = isActionActive('leftArm');
-        const wantR = isActionActive('rightArm');
-        f._wantFire = { leftArm: !!wantL, rightArm: !!wantR };
+        const holdL = isActionActive('leftArm');
+        const holdR = isActionActive('rightArm');
+        const bufL = typeof bufferedActions !== 'undefined' && bufferedActions.leftArm > 0;
+        const bufR = typeof bufferedActions !== 'undefined' && bufferedActions.rightArm > 0;
+        const wantL = holdL || bufL;
+        const wantR = holdR || bufR;
+        f._wantFire = { leftArm: !!holdL, rightArm: !!holdR };
+
+        if (typeof bufferedActions !== 'undefined') {
+          if (bufferedActions.legs > 0 && activateLegs(f)) bufferedActions.legs = 0;
+          if (bufferedActions.core > 0 && activateCore(f)) bufferedActions.core = 0;
+          if (bufferedActions.override > 0 && activateOverride(f)) bufferedActions.override = 0;
+        }
 
         // Risoluzione mira per singolo braccio:
         // - Mobile: tap/centro = mira automatica al centro del nemico più vicino; trascinamento = manuale immediata nella direzione puntata
@@ -2026,12 +2229,23 @@ function updateBattle(dt) {
         const usingManual = (aimL && aimL.manual) || (aimR && aimR.manual) || (state.controlMode === 'pc' && pcMouse.hasAim);
         playerLockedTarget = usingManual ? null : nearestTgt;
 
-        if (wantL && f.reload.leftArm <= 0) { fireArm(f, 'leftArm', aimL); f.firingL = true; }
-        if (wantR && f.reload.rightArm <= 0) { fireArm(f, 'rightArm', aimR); f.firingR = true; }
+        if (wantL && f.reload.leftArm <= 0) {
+          if (fireArm(f, 'leftArm', aimL) && typeof bufferedActions !== 'undefined') bufferedActions.leftArm = 0;
+          f.firingL = true;
+        }
+        if (wantR && f.reload.rightArm <= 0) {
+          if (fireArm(f, 'rightArm', aimR) && typeof bufferedActions !== 'undefined') bufferedActions.rightArm = 0;
+          f.firingR = true;
+        }
+        if (typeof bufferedActions !== 'undefined') {
+          for (const k in bufferedActions) {
+            if (bufferedActions[k] > 0) bufferedActions[k] = Math.max(0, bufferedActions[k] - dt);
+          }
+        }
 
         // Salva le anteprime da aggiornare dopo la risoluzione del movimento del frame
-        f._pendingAimL = aimL;
-        f._pendingAimR = aimR;
+        f._pendingAimL = holdL ? aimL : null;
+        f._pendingAimR = holdR ? aimR : null;
       } else {
         f._wantFire = { leftArm: false, rightArm: false };
         updateAI(f, dt);
@@ -3202,6 +3416,14 @@ function syncAppViewportHeight() {
 // Protezione comandi nativi Safari iOS su tutta l'area di gioco (menu + arena)
 (function initSafariGameGuard() {
   const getEl = (t) => (t instanceof Element ? t : t?.parentElement);
+  const isEditable = (el) => !!(el && el.closest('input, textarea, select, [contenteditable="true"]'));
+  const clearNonInputSelection = () => {
+    if (isEditable(document.activeElement)) return;
+    const sel = window.getSelection && window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      try { sel.removeAllRanges(); } catch (_) {}
+    }
+  };
 
   syncAppViewportHeight();
   window.addEventListener('resize', syncAppViewportHeight);
@@ -3218,7 +3440,24 @@ function syncAppViewportHeight() {
     document.addEventListener(evt, e => e.preventDefault(), { passive: false });
   });
 
-  // 2. Blocca scorrimento/rimbalzo del browser fuori dai menu interni scorrevoli
+  // 2. Blocca selezione testo / barra blu di Safari iOS al doppio tap o pressione prolungata
+  document.addEventListener('selectstart', e => {
+    const el = getEl(e.target);
+    if (!isEditable(el)) e.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener('selectionchange', clearNonInputSelection);
+
+  document.addEventListener('touchstart', e => {
+    const el = getEl(e.target);
+    if (!el || isEditable(el)) return;
+    // Nell'arena 3D impedisce a Safari di avviare la selezione parola o la lente sul doppio tap
+    if (el.closest('#arena3dHost, #arenaHudCanvas') && !el.closest('#battlePauseModal, #matchEndOverlay, button')) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  // 3. Blocca scorrimento/rimbalzo del browser fuori dai menu interni scorrevoli
   document.addEventListener('touchmove', e => {
     if (typeof e.scale === 'number' && e.scale !== 1) {
       e.preventDefault();
@@ -3234,10 +3473,13 @@ function syncAppViewportHeight() {
     }
   }, { passive: false });
 
-  // 3. Blocca lo zoom da doppio tap/click ovunque (senza bloccare click rapidi su pulsanti/input)
+  // 4. Blocca lo zoom e la selezione parola da doppio tap/click ovunque
   document.addEventListener('dblclick', e => {
     const el = getEl(e.target);
-    if (!el || !el.closest('input, textarea')) e.preventDefault();
+    if (!isEditable(el)) {
+      e.preventDefault();
+      clearNonInputSelection();
+    }
   }, { passive: false });
 
   let lastTouchEnd = 0;
@@ -3249,12 +3491,13 @@ function syncAppViewportHeight() {
       e.preventDefault();
     }
     lastTouchEnd = now;
+    if (!isEditable(el)) clearNonInputSelection();
   }, { passive: false });
 
-  // 4. Blocca il menu a pressione prolungata (tranne nei campi di testo del Login)
+  // 5. Blocca il menu a pressione prolungata (tranne nei campi di testo del Login)
   document.addEventListener('contextmenu', e => {
     const el = getEl(e.target);
-    if (listeningAction || !el || !el.closest('input, textarea')) {
+    if (listeningAction || !isEditable(el)) {
       e.preventDefault();
     }
   });
