@@ -15,8 +15,8 @@ function clearArena3DDynamic() {
   if (typeof hideArmAimPreviews3D === 'function') hideArmAimPreviews3D();
 }
 
-function isPointInBush(x, y) {
-  return ARENA_BUSHES.some(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+function isPointInBush(x, y, pad = 0) {
+  return ARENA_BUSHES.some(b => x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad);
 }
 
 function isFighterHiddenFrom(t, vt) {
@@ -943,6 +943,7 @@ function getArmMuzzlePos2D(f, slotKey, aimAngle) {
     ub.rotation.set(prevRotX, prevYaw, prevRotZ);
     ub.position.x = prevUbX; ub.position.z = prevUbZ;
     if (sh) { sh.rotation.x = prevShX; sh.rotation.z = prevShZ; }
+    f.anim3d.root.updateMatrixWorld(true);
 
     return {
       x: _muzzleTmpVec.x / WORLD_SCALE + ARENA_W / 2,
@@ -1263,13 +1264,20 @@ function damageFighter(target, amount, attacker, opts = null) {
   }
 
   if (target.hp <= 0) {
+    target.hitFlash = 0;
     target.minimapFireTimer = 0;
     ['leftArm', 'rightArm'].forEach(k => {
       target.autoReloadProg[k] = 0;
       target.autoReloadIdle[k] = 0;
       target.autoReloadUiSpan[k] = 0;
     });
-    if (target.anim3d) target.anim3d.root.visible = false;
+    if (target.anim3d) {
+      target.anim3d.root.visible = false;
+      target.anim3d.muzzleTimerL = 0;
+      target.anim3d.muzzleTimerR = 0;
+      if (target.anim3d.muzzleL) target.anim3d.muzzleL.visible = false;
+      if (target.anim3d.muzzleR) target.anim3d.muzzleR.visible = false;
+    }
     spawnExplosion(target.x, target.y, target.color);
     if (battleState?.ctf) {
       const c = getCarriedFlag(target);
@@ -1794,10 +1802,24 @@ function updateBattle(dt) {
         if ((bs.ctf || bs.escort) && f.respawnTimer > 0) {
           f.respawnTimer -= dt;
           if (f.respawnTimer <= 0) {
+            const respawnAngle = f.team === 'blue' ? -Math.PI / 2 : Math.PI / 2;
+            const respawnYaw = angle2dToYaw3d(respawnAngle);
             f.hp = f.maxHp;
             f.x = f.spawnX;
             f.y = f.spawnY;
+            f.vx = 0;
+            f.vy = 0;
+            f.angle = respawnAngle;
+            f.legYaw = respawnYaw;
+            f.aimYaw = respawnYaw;
+            f.fireFaceTimer = 0;
+            f.hitFlash = 0;
             f.shieldTimer = 1.4;
+            f.stealthTimer = 0;
+            f.flyTimer = 0;
+            f.dashTimer = 0;
+            f.turboTimer = 0;
+            f.overclockTimer = 0;
             f.slowTimer = 0;
             f.slowMult = 1;
             f.inBush = false;
@@ -1815,8 +1837,26 @@ function updateBattle(dt) {
               f.cd[k] = 0;
             });
             if (f.anim3d) {
-              f.anim3d.root.visible = true;
+              f.anim3d.aimL = 0; f.anim3d.aimR = 0;
+              f.anim3d.recoilL = 0; f.anim3d.recoilR = 0;
+              f.anim3d.spinL = 0; f.anim3d.spinR = 0;
+              f.anim3d.bodyKick = 0; f.anim3d.hurtTimer = 0;
+              f.anim3d.muzzleTimerL = 0; f.anim3d.muzzleTimerR = 0;
+              f.anim3d.root.position.set(toWorldX(f.x), 0, toWorldZ(f.y));
+              f.anim3d.lowerBody.rotation.set(0, respawnYaw, 0);
+              f.anim3d.upperBody.rotation.set(0, respawnYaw, 0);
+              f.anim3d.upperBody.position.set(0, 0, 0);
               if (typeof triggerHeroSpawnPop === 'function') triggerHeroSpawnPop(f.anim3d, 1.1);
+              animateHerobot3D(f.anim3d, t, 0, {
+                isMoving: false,
+                isShielded: true,
+                baseUpperYaw: respawnYaw,
+                moveYaw: respawnYaw,
+                stealthVisual: false,
+                hitFlash: false
+              });
+              f.anim3d.root.updateMatrixWorld(true);
+              f.anim3d.root.visible = true;
             }
             spawnParticles(f.x, f.y, '#38bdf8', 14, 150);
             if (f.isPlayer) spawnFloatingText(f.x, f.y - 34, '⚡ RIENTRATO!', '#7dd3fc', 16);
@@ -2090,8 +2130,9 @@ function updateBattle(dt) {
         f.aimYaw = lerpAngle(f.aimYaw, desiredAimYaw, Math.min(1, dt * 16));
       }
 
-      // Cespugli blu: invisibilità + timer 3s rigenerazione vita
-      const nowInBush = f.flyTimer <= 0 && isPointInBush(f.x, f.y);
+      // Cespugli blu: invisibilità + timer 3s rigenerazione vita (con isteresi sul bordo)
+      const wasInBush = !!f.inBush;
+      const nowInBush = f.flyTimer <= 0 && isPointInBush(f.x, f.y, wasInBush ? 6 : 0);
       if (nowInBush) {
         f.inBush = true;
         if (f.bushRevealTimer <= 0) {
@@ -2118,7 +2159,7 @@ function updateBattle(dt) {
       } else {
         f.inBush = false;
         f.bushStayTimer = 0;
-        f.bushRevealTimer = 0;
+        f.bushRevealTimer = wasInBush ? Math.max(f.bushRevealTimer, 0.18) : 0;
         f.bushHealAccum = 0;
       }
 

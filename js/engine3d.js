@@ -60,7 +60,9 @@ let studioEnvMap = null;
 // --- Sistema Caricamento & Cache Modelli .GLB Esterni (Three.js r128 GLTFLoader) ---
 const GLB_CACHE = new Map();
 const GLB_INFLIGHT = new Set();
+const GLB_FAILED = new Set();
 let glbPreloadStarted = false;
+let glbLoaderUnavailable = false;
 let glbRebuildTimer = null;
 
 function createStudioEnvMap(renderer) {
@@ -118,13 +120,47 @@ function collectRegisteredGlbUrls() {
   return Array.from(urls);
 }
 
+function getRequiredGlbUrlsForHero(charId, loadout) {
+  const urls = [];
+  if (typeof MODEL_REGISTRY === 'undefined' || !MODEL_REGISTRY) return urls;
+  const heroKey = charId === 'brawler' ? 'brawler' : (charId === 'speedster' ? 'speedster' : 'tank');
+  const hMap = MODEL_REGISTRY.herobots && MODEL_REGISTRY.herobots[heroKey];
+  if (hMap && typeof hMap === 'object') {
+    ['head', 'torso', 'arm', 'thigh', 'tail'].forEach(part => {
+      if (typeof hMap[part] === 'string' && /\.glb(\?|$)/i.test(hMap[part])) {
+        urls.push(hMap[part]);
+      }
+    });
+  }
+  if (loadout) {
+    ['leftArm', 'rightArm'].forEach(slot => {
+      const id = loadout[slot];
+      const u = id && MODEL_REGISTRY.arms && MODEL_REGISTRY.arms[id];
+      if (typeof u === 'string' && /\.glb(\?|$)/i.test(u)) urls.push(u);
+    });
+    const legUrl = loadout.legs && MODEL_REGISTRY.legs && MODEL_REGISTRY.legs[loadout.legs];
+    if (typeof legUrl === 'string' && /\.glb(\?|$)/i.test(legUrl)) urls.push(legUrl);
+    const coreUrl = loadout.core && MODEL_REGISTRY.cores && MODEL_REGISTRY.cores[loadout.core];
+    if (typeof coreUrl === 'string' && /\.glb(\?|$)/i.test(coreUrl)) urls.push(coreUrl);
+  }
+  return Array.from(new Set(urls));
+}
+
+function isHeroGlbPending(charId, loadout) {
+  if (glbLoaderUnavailable) return false;
+  const req = getRequiredGlbUrlsForHero(charId, loadout);
+  if (!req.length) return false;
+  return req.some(url => !GLB_CACHE.has(url) && !GLB_FAILED.has(url));
+}
+
 function schedulePreviewGlbRefresh() {
   clearTimeout(glbRebuildTimer);
   glbRebuildTimer = setTimeout(() => {
     if (currentView === 'lobby' || currentView === 'garage') {
-      rebuildPreviewHero3D({ skipPop: true });
+      const wasEmpty = !previewHeroAnim;
+      rebuildPreviewHero3D({ skipPop: !wasEmpty });
     }
-  }, 60);
+  }, 40);
 }
 
 function scheduleArenaPropsGlbRefresh() {
@@ -469,16 +505,29 @@ function preloadRegisteredModels(attempt = 0) {
   if (typeof THREE.GLTFLoader !== 'function') {
     if (attempt < 12) {
       setTimeout(() => preloadRegisteredModels(attempt + 1), 250);
+    } else {
+      glbLoaderUnavailable = true;
+      schedulePreviewGlbRefresh();
     }
     return;
   }
   if (glbPreloadStarted) return;
-  const urls = collectRegisteredGlbUrls();
-  if (!urls.length) return;
+  const allUrls = collectRegisteredGlbUrls();
+  if (!allUrls.length) return;
   glbPreloadStarted = true;
 
+  // Scarica prima i .glb dell'Herobot attualmente visibile in Lobby/Garage
+  let priorityUrls = [];
+  try {
+    const selChar = (typeof state !== 'undefined' && state && state.selectedChar) ? state.selectedChar : 'brawler';
+    const selLoadout = typeof getCharLoadout === 'function' ? getCharLoadout(selChar) : null;
+    priorityUrls = getRequiredGlbUrlsForHero(selChar, selLoadout);
+  } catch (_) {}
+  const prioritySet = new Set(priorityUrls);
+  const orderedUrls = [...priorityUrls, ...allUrls.filter(u => !prioritySet.has(u))];
+
   const loader = new THREE.GLTFLoader();
-  urls.forEach(url => {
+  orderedUrls.forEach(url => {
     if (GLB_CACHE.has(url) || GLB_INFLIGHT.has(url)) return;
     GLB_INFLIGHT.add(url);
     const fetchUrl = IS_CALIBRA_MODE
@@ -489,7 +538,11 @@ function preloadRegisteredModels(attempt = 0) {
       (gltf) => {
         GLB_INFLIGHT.delete(url);
         const sceneRoot = gltf.scene || (gltf.scenes && gltf.scenes[0]);
-        if (!sceneRoot) return;
+        if (!sceneRoot) {
+          GLB_FAILED.add(url);
+          schedulePreviewGlbRefresh();
+          return;
+        }
         sceneRoot.traverse(o => {
           if (o.isMesh) {
             o.userData.isBodyPart = true;
@@ -509,13 +562,25 @@ function preloadRegisteredModels(attempt = 0) {
         if (arenaReg && (url === arenaReg.crate || url === arenaReg.bush)) {
           scheduleArenaPropsGlbRefresh();
         } else {
-          schedulePreviewGlbRefresh();
+          const activeChar = (IS_CALIBRA_MODE && window.__calibraPreviewChar)
+            ? window.__calibraPreviewChar
+            : (typeof state !== 'undefined' && state ? state.selectedChar : 'brawler');
+          const baseLoadout = typeof getCharLoadout === 'function' ? getCharLoadout(activeChar) : null;
+          const activeLoadout = (IS_CALIBRA_MODE && window.__calibraPreviewLoadout && baseLoadout)
+            ? Object.assign({}, baseLoadout, window.__calibraPreviewLoadout)
+            : baseLoadout;
+          const req = getRequiredGlbUrlsForHero(activeChar, activeLoadout);
+          if (!previewHeroAnim || req.includes(url)) {
+            schedulePreviewGlbRefresh();
+          }
         }
       },
       undefined,
       (err) => {
         GLB_INFLIGHT.delete(url);
+        GLB_FAILED.add(url);
         console.warn('Errore caricamento GLB (uso fallback procedurale):', url, err);
+        schedulePreviewGlbRefresh();
       }
     );
   });
@@ -3231,9 +3296,14 @@ function animateHerobot3D(anim, t, dt, opts = {}) {
         m.material = window.HIT_FLASH_MAT;
       } else if (stealthOn) {
         if (!m.userData._stealthMat) {
-          m.userData._stealthMat = m.userData._origMat.clone();
-          m.userData._stealthMat.transparent = true;
-          m.userData._stealthMat.opacity = 0.36;
+          const orig = m.userData._origMat;
+          const makeStealth = (mat) => {
+            const c = mat.clone();
+            c.transparent = true;
+            c.opacity = 0.36;
+            return c;
+          };
+          m.userData._stealthMat = Array.isArray(orig) ? orig.map(makeStealth) : makeStealth(orig);
         }
         m.material = m.userData._stealthMat;
       } else {
@@ -3306,6 +3376,7 @@ function updateLobbyHeroTag(pitchVal) {
   const tiltX = clamp((pitchVal - 0.18) * -28, -14, 14);
   const tiltY = Math.sin(previewCamYaw - 0.22) * -14;
   tag.style.transform = `translate3d(${tagX.toFixed(1)}px, ${tagY.toFixed(1)}px, 0) translate(-50%, -100%) perspective(460px) rotateX(${tiltX.toFixed(1)}deg) rotateY(${tiltY.toFixed(1)}deg)`;
+  tag.style.visibility = '';
 }
 
 function resizeShared3D() {
@@ -3361,6 +3432,16 @@ function rebuildPreviewHero3D(opts = {}) {
   const activeLoadout = (IS_CALIBRA_MODE && window.__calibraPreviewLoadout)
     ? Object.assign({}, baseLoadout, window.__calibraPreviewLoadout)
     : baseLoadout;
+  if (isHeroGlbPending(activeChar, activeLoadout)) {
+    if (previewHeroAnim) {
+      previewScene.remove(previewHeroAnim.root);
+      previewHeroAnim = null;
+    }
+    if (previewPedestal) previewPedestal.visible = (currentView === 'garage');
+    const tag = document.getElementById('lobbyHeroTag');
+    if (tag && currentView === 'lobby') tag.style.visibility = 'hidden';
+    return;
+  }
   if (previewHeroAnim) previewScene.remove(previewHeroAnim.root);
   previewHeroAnim = createHerobotModel(activeChar, activeLoadout);
   previewScene.add(previewHeroAnim.root);
