@@ -86,7 +86,7 @@ function createFighter({ id, team, isPlayer, charId, loadout, x, y, diff, isCtf 
     overrideCharge: 0,
     dashTimer: 0, dashVx: 0, dashVy: 0, dashInvuln: false,
     turboTimer: 0, shieldTimer: 0, stealthTimer: 0, flyTimer: 0, overclockTimer: 0,
-    inBush: false, bushStayTimer: 0, bushRevealTimer: 0, bushHealFxTimer: 0, bushHealAccum: 0,
+    inBush: false, bushStayTimer: 0, bushHealTime: 0, bushRevealTimer: 0, bushHealFxTimer: 0, bushHealAccum: 0,
     hitFlash: 0,
     aiStrafeDir: Math.random() < 0.5 ? -1 : 1,
     aiStrafeTimer: 1 + Math.random() * 1.5,
@@ -1036,6 +1036,7 @@ function revealFighterInBush(f) {
   if (f?.inBush) {
     f.bushRevealTimer = 1.25;
     f.bushStayTimer = 0;
+    f.bushHealTime = 0;
     f.bushHealAccum = 0;
   }
 }
@@ -2017,6 +2018,7 @@ function updateBattle(dt) {
             f.slowMult = 1;
             f.inBush = false;
             f.bushStayTimer = 0;
+            f.bushHealTime = 0;
             f.bushRevealTimer = 0;
             ['leftArm', 'rightArm'].forEach(k => {
               const w = ITEMS[f.loadout[k]] || ITEMS.blaster;
@@ -2344,7 +2346,7 @@ function updateBattle(dt) {
         f.aimYaw = lerpAngle(f.aimYaw, desiredAimYaw, Math.min(1, dt * 16));
       }
 
-      // Cespugli blu: invisibilità + timer 3s rigenerazione vita (con isteresi sul bordo)
+      // Cespugli blu: invisibilità + timer 3s rigenerazione vita progressiva 10%/s -> 30%/s (con isteresi sul bordo)
       const wasInBush = !!f.inBush;
       const nowInBush = f.flyTimer <= 0 && isPointInBush(f.x, f.y, wasInBush ? 6 : 0);
       if (nowInBush) {
@@ -2352,8 +2354,11 @@ function updateBattle(dt) {
         if (f.bushRevealTimer <= 0) {
           f.bushStayTimer += dt;
           if (f.bushStayTimer >= 3.0 && f.hp < f.maxHp) {
-            const healTick = f.maxHp * 0.06 * dt;
+            const healRamp = clamp((f.bushHealTime || 0) / 4.0, 0, 1);
+            const healRate = 0.10 + 0.20 * healRamp;
+            const healTick = f.maxHp * healRate * dt;
             f.hp = Math.min(f.maxHp, f.hp + healTick);
+            f.bushHealTime = (f.bushHealTime || 0) + dt;
             f.bushHealAccum = (f.bushHealAccum || 0) + healTick;
             if (f.bushHealFxTimer <= 0) {
               f.bushHealFxTimer = 0.55;
@@ -2365,14 +2370,19 @@ function updateBattle(dt) {
                 }
               }
             }
+          } else if (f.hp >= f.maxHp) {
+            f.bushHealTime = 0;
+            f.bushHealAccum = 0;
           }
         } else {
           f.bushStayTimer = 0;
+          f.bushHealTime = 0;
           f.bushHealAccum = 0;
         }
       } else {
         f.inBush = false;
         f.bushStayTimer = 0;
+        f.bushHealTime = 0;
         f.bushRevealTimer = wasInBush ? Math.max(f.bushRevealTimer, 0.18) : 0;
         f.bushHealAccum = 0;
       }
@@ -3196,7 +3206,8 @@ function drawArenaHudOverlay(ctx, bs) {
     let topY = by - 6;
     if (f.isPlayer && f.inBush && f.bushRevealTimer <= 0) {
       const healing = f.bushStayTimer >= 3.0 && f.hp < f.maxHp;
-      const badge = healing ? '🌿 +HP' : (f.hp < f.maxHp ? `👁️ ${(3 - f.bushStayTimer).toFixed(1)}s` : '👁️ NASCOSTO');
+      const healPct = Math.round((0.10 + 0.20 * clamp((f.bushHealTime || 0) / 4.0, 0, 1)) * 100);
+      const badge = healing ? `🌿 +${healPct}%/s` : (f.hp < f.maxHp ? `👁️ ${(3 - f.bushStayTimer).toFixed(1)}s` : '👁️ NASCOSTO');
       ctx.font = '900 10px Nunito, sans-serif';
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#090d1a';

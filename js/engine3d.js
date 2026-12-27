@@ -5311,13 +5311,10 @@ function buildArenaBushes3D() {
       instMesh.frustumCulled = false;
 
       cellList.forEach((cell, idx) => {
-        const seed = bi * 31 + cell.r * 11 + cell.c * 17;
-        const baseRotY = ((seed * 1.618) % 1) * Math.PI * 2;
-        const varXZ = 0.94 + ((seed * 7) % 13) * 0.012;
-        const varY = 0.92 + ((seed * 5) % 11) * 0.016;
-        const baseSX = (tw * 1.24 * varXZ) / glbBush.sizeX;
-        const baseSY = (1.88 * varY) / glbBush.sizeY;
-        const baseSZ = (td * 1.24 * varXZ) / glbBush.sizeZ;
+        const baseRotY = 0;
+        const baseSX = (tw * 1.24) / glbBush.sizeX;
+        const baseSY = 1.88 / glbBush.sizeY;
+        const baseSZ = (td * 1.24) / glbBush.sizeZ;
 
         _propDummy.position.set(cell.cx, 0, cell.cz);
         _propDummy.rotation.set(0, baseRotY, 0);
