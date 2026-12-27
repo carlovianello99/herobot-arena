@@ -542,6 +542,18 @@ function buildUnifiedGlbHero(heroKey, unifiedUrl, upperBody, lowerBody, anim, so
     socket_back: findNode('socket_back')
   };
 
+  // Auto-rilevamento orientamento (-Z -> +Z): se il petto (socket_core) è dietro la schiena (socket_back), ruota di 180° su Y
+  if (sockNodes.socket_core && sockNodes.socket_back) {
+    const scTmp = new THREE.Vector3();
+    const sbTmp = new THREE.Vector3();
+    sockNodes.socket_core.getWorldPosition(scTmp);
+    sockNodes.socket_back.getWorldPosition(sbTmp);
+    if (scTmp.z < sbTmp.z) {
+      clone.rotation.y += Math.PI;
+      clone.updateMatrixWorld(true);
+    }
+  }
+
   const getWorldTRS = (node) => {
     if (!node) return null;
     const pos = new THREE.Vector3();
@@ -560,12 +572,13 @@ function buildUnifiedGlbHero(heroKey, unifiedUrl, upperBody, lowerBody, anim, so
 
   const hCfg = getHeroCalib(heroKey);
 
-  // Scala uniforme automatica: allinea l'altezza dal ginocchio alla testa a quella standard di gioco
+  // Scala uniforme automatica: allinea l'altezza dal ginocchio alla testa a quella standard di gioco (Tank leggermente più compatto prima del root scale3d 1.08)
   const kneeYRaw = (sockTRS.socket_leg_L && sockTRS.socket_leg_R)
     ? (sockTRS.socket_leg_L.pos.y + sockTRS.socket_leg_R.pos.y) * 0.5
     : bbox.min.y;
   const rawBodySpan = Math.max(0.1, bbox.max.y - kneeYRaw);
-  const targetSpan = (typeof hCfg.unifiedHeight === 'number' && hCfg.unifiedHeight > 0) ? hCfg.unifiedHeight : 2.92;
+  const defaultSpan = heroKey === 'tank' ? 2.70 : 2.92;
+  const targetSpan = (typeof hCfg.unifiedHeight === 'number' && hCfg.unifiedHeight > 0) ? hCfg.unifiedHeight : defaultSpan;
   const S = (typeof hCfg.unifiedScale === 'number' && hCfg.unifiedScale > 0) ? hCfg.unifiedScale : (targetSpan / rawBodySpan);
 
   // Centratura automatica X/Z rispetto ai giunti di spalle/anche e torso

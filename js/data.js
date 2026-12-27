@@ -58,17 +58,10 @@ const MODEL_REGISTRY = {
       unified: 'assets/herobot_base.glb?v=1'
     },
     speedster: {
-      head: 'assets/speedster_testa.glb',
-      torso: 'assets/speedster_torso.glb?v=2',
-      arm: 'assets/speedster_braccio.glb',
-      thigh: 'assets/speedster_coscia.glb',
-      tail: null
+      unified: 'assets/herobot_speedster.glb?v=1'
     },
     tank: {
-      head: 'assets/tank_testa.glb?v=1',
-      torso: 'assets/tank_torso.glb?v=1',
-      arm: 'assets/tank_braccio.glb?v=1',
-      thigh: 'assets/tank_coscia.glb?v=1'
+      unified: 'assets/herobot_tank.glb?v=1'
     }
   },
   arms: {
