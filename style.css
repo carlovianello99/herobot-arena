@@ -7,13 +7,28 @@
 
 * {
   box-sizing: border-box;
-  user-select: none;
-  -webkit-user-select: none;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-tap-highlight-color: transparent;
 }
 
-input {
-  user-select: text;
-  -webkit-user-select: text;
+*::selection {
+  background: transparent;
+  color: inherit;
+}
+
+input,
+textarea {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  -webkit-touch-callout: default !important;
+}
+
+input::selection,
+textarea::selection {
+  background: #38bdf8;
+  color: #090d1a;
 }
 
 html {
@@ -601,6 +616,12 @@ body {
   z-index: 1;
 }
 
+.mobile-action-btn > *,
+.mobile-action-btn svg,
+.mobile-action-btn span {
+  pointer-events: none;
+}
+
 .mobile-action-btn.pressed {
   transform: translateY(2px) scale(0.93);
   filter: brightness(1.16);
@@ -926,9 +947,9 @@ input[type="email"],
 textarea,
 select {
   font-size: 16px !important;
-  user-select: text;
-  -webkit-user-select: text;
-  -webkit-touch-callout: default;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  -webkit-touch-callout: default !important;
 }
 
 /* Blocca ogni gesto browser in Arena 3D, anteprime 3D ed editor comandi mobile */
@@ -980,4 +1001,63 @@ select {
 #garageItemList::-webkit-scrollbar,
 #battlePauseCard::-webkit-scrollbar {
   display: none;
+}
+
+/* Indicatore compatto di caricamento modelli 3D .glb sulla pedana (Lobby & Garage) */
+@keyframes previewGlbSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes previewGlbPulse {
+  0%, 100% { opacity: 0.72; transform: scale(0.97); }
+  50% { opacity: 1; transform: scale(1.03); }
+}
+
+.preview-glb-loader {
+  position: absolute;
+  left: 50%;
+  bottom: 20%;
+  transform: translateX(-50%);
+  z-index: 16;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.preview-glb-loader.hidden {
+  display: none !important;
+}
+
+#garage3dHost .preview-glb-loader {
+  bottom: 26%;
+}
+
+.preview-glb-spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border: 3.5px solid rgba(56, 189, 248, 0.24);
+  border-top-color: #38e8ff;
+  border-right-color: #fde047;
+  box-shadow: 0 0 14px rgba(56, 232, 255, 0.6), inset 0 0 8px rgba(56, 189, 248, 0.25);
+  animation: previewGlbSpin 0.8s linear infinite;
+}
+
+.preview-glb-label {
+  font-family: 'Lilita One', 'Bangers', cursive;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  color: #bae6fd;
+  background: rgba(15, 23, 42, 0.88);
+  border: 2px solid #090d1a;
+  border-radius: 9999px;
+  padding: 2px 9px;
+  box-shadow: 0 2px 0 #090d1a;
+  text-shadow: 0 1px 0 #090d1a;
+  white-space: nowrap;
+  animation: previewGlbPulse 1.25s ease-in-out infinite;
 }
