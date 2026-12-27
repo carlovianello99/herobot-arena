@@ -1278,69 +1278,72 @@ function renderMarket() {
 
     const controlsHtml = canSell
       ? `
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-700/60">
-          <div class="flex items-center gap-1">
-            <span class="text-[9px] font-black text-slate-400 mr-0.5">QUANTITÀ</span>
-            <button onclick="stepMarketSellQty('${it.id}', -1)" ${selQty <= 0 ? 'disabled' : ''} class="brawl-btn w-7 h-7 flex items-center justify-center text-sm bg-slate-700 leading-none">−</button>
-            <div class="min-w-[38px] h-7 px-1.5 rounded-lg bg-[#0f172a] border-2 border-[#090d1a] flex items-center justify-center font-brawl text-sm ${selQty > 0 ? 'text-yellow-300' : 'text-slate-400'} leading-none">${selQty}</div>
-            <button onclick="stepMarketSellQty('${it.id}', 1)" ${selQty >= info.maxSellable ? 'disabled' : ''} class="brawl-btn w-7 h-7 flex items-center justify-center text-sm bg-slate-700 leading-none">+</button>
-            <button onclick="setMarketSellQtyMax('${it.id}')" ${selQty >= info.maxSellable ? 'disabled' : ''} class="brawl-btn h-7 px-2 text-[10px] bg-sky-600 leading-none">MAX</button>
-          </div>
-          <div class="flex items-center gap-2 ml-auto">
-            <span class="text-[9px] font-extrabold text-slate-400 whitespace-nowrap">Restano: x${remainAfter}</span>
-            <button onclick="sellMarketMod('${it.id}')" ${selQty <= 0 ? 'disabled' : ''} class="brawl-btn px-3 py-1.5 text-xs ${selQty > 0 ? 'bg-amber-500' : 'bg-slate-700 opacity-60'} whitespace-nowrap flex items-center gap-1">
+        <div class="pt-2 border-t border-slate-700/60 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="stepMarketSellQty('${it.id}', -1)" ${selQty <= 0 ? 'disabled' : ''} class="brawl-btn w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center text-sm bg-slate-700 leading-none">−</button>
+              <div class="min-w-[34px] sm:min-w-[40px] h-7 sm:h-8 px-1.5 rounded-lg bg-[#0f172a] border-2 border-[#090d1a] flex items-center justify-center font-brawl text-sm ${selQty > 0 ? 'text-yellow-300' : 'text-slate-400'} leading-none">${selQty}</div>
+              <button onclick="stepMarketSellQty('${it.id}', 1)" ${selQty >= info.maxSellable ? 'disabled' : ''} class="brawl-btn w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center text-sm bg-slate-700 leading-none">+</button>
+              <button onclick="setMarketSellQtyMax('${it.id}')" ${selQty >= info.maxSellable ? 'disabled' : ''} class="brawl-btn h-7 sm:h-8 px-2 text-[9.5px] sm:text-[10px] bg-sky-600 leading-none">MAX</button>
+            </div>
+            <button onclick="sellMarketMod('${it.id}')" ${selQty <= 0 ? 'disabled' : ''} class="brawl-btn h-7 sm:h-8 px-2.5 sm:px-3 text-[11px] sm:text-xs ${selQty > 0 ? 'bg-amber-500' : 'bg-slate-700 opacity-60'} whitespace-nowrap flex items-center justify-center gap-1 shrink-0">
               <span>${selQty > 0 ? `VENDI +${gainTotal}` : 'VENDI'}</span>${selQty > 0 ? COIN_SVG : ''}
             </button>
           </div>
+          ${selQty > 0 ? `<div class="flex items-center justify-between text-[9.5px] font-bold text-slate-400 px-0.5"><span>Selezionate: <b class="text-yellow-300">x${selQty}</b></span><span>Restano in inventario: <b class="text-slate-200">x${remainAfter}</b></span></div>` : ''}
         </div>
       `
       : `
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-700/60">
-          <div class="flex items-center gap-1 opacity-55">
-            <span class="text-[9px] font-black text-slate-400 mr-0.5">QUANTITÀ</span>
-            <button disabled class="brawl-btn w-7 h-7 flex items-center justify-center text-sm bg-slate-700 leading-none">−</button>
-            <div class="min-w-[38px] h-7 px-1.5 rounded-lg bg-[#0f172a] border-2 border-[#090d1a] flex items-center justify-center font-brawl text-sm text-slate-400 leading-none">0</div>
-            <button disabled class="brawl-btn w-7 h-7 flex items-center justify-center text-sm bg-slate-700 leading-none">+</button>
-          </div>
-          <span class="text-[10px] font-black text-amber-300 bg-amber-500/15 border border-amber-400/50 rounded-lg px-2 py-1">🔒 Tutte equipaggiate — rimuovile dal Garage per venderle</span>
+        <div class="pt-2 border-t border-slate-700/60">
+          <div class="text-[10px] font-black text-amber-300 bg-amber-500/15 border border-amber-400/50 rounded-lg px-2.5 py-1.5 text-center leading-snug">🔒 Tutte le copie sono equipaggiate — rimuovile dal Garage per venderle</div>
         </div>
       `;
 
     return `
-      <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-2.5 sm:p-3 space-y-2" style="border-left: 4px solid ${rar.border};">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0 flex-1">
-            <div class="w-9 h-9 rounded-lg bg-[#0f172a] border border-[#090d1a] flex items-center justify-center text-lg leading-none shrink-0">${it.icon}</div>
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="font-brawl text-sm sm:text-base text-white leading-none">${it.name}</span>
-                <span class="px-1.5 py-0.5 rounded text-[8px] font-black leading-none ${rar.bg} ${rar.text}">${rar.label}</span>
-                ${renderModSetBadge(it)}
+      <div class="bg-[#151c33] border-2 border-[#090d1a] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between gap-2" style="border-left: 4px solid ${rar.border};">
+        <div class="space-y-2">
+          <!-- Riga 1: Icona, Nome, Badge e Prezzo unitario -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <div class="w-10 h-10 rounded-lg bg-[#0f172a] border border-[#090d1a] flex items-center justify-center text-xl leading-none shrink-0">${it.icon}</div>
+              <div class="min-w-0 flex-1">
+                <div class="font-brawl text-sm sm:text-base text-white leading-tight truncate">${it.name}</div>
+                <div class="flex items-center gap-1 flex-wrap mt-1">
+                  <span class="px-1.5 py-0.5 rounded text-[8px] font-black leading-none whitespace-nowrap ${rar.bg} ${rar.text}">${rar.label}</span>
+                  ${renderModSetBadge(it)}
+                </div>
               </div>
-              <div class="text-[10px] font-bold text-slate-300 mt-0.5">Valore vendita: <b class="text-yellow-300">+${unitPrice}</b> ${COIN_SVG} / copia</div>
+            </div>
+            <div class="shrink-0 bg-[#0f172a] border border-[#090d1a] rounded-lg px-2 py-1 text-right leading-tight">
+              <div class="text-[7px] sm:text-[7.5px] font-black text-slate-400 whitespace-nowrap">VALORE COPIA</div>
+              <div class="font-brawl text-xs sm:text-sm text-yellow-300 flex items-center justify-end gap-0.5 leading-none mt-0.5 whitespace-nowrap"><span>+${unitPrice}</span>${COIN_SVG}</div>
             </div>
           </div>
-          <div class="grid grid-cols-3 gap-1 shrink-0 text-center">
-            <div class="bg-[#0f172a] border border-[#090d1a] rounded-lg px-1.5 py-1 leading-tight">
-              <div class="text-[7px] sm:text-[8px] font-black text-sky-300">IN POSSESSO</div>
-              <div class="font-brawl text-xs sm:text-sm text-white">${info.owned}</div>
+
+          <!-- Riga 2: Contatori copie a piena larghezza -->
+          <div class="grid grid-cols-3 gap-1.5 text-center">
+            <div class="bg-[#0f172a] border border-[#090d1a] rounded-lg px-1 py-1 leading-tight">
+              <div class="text-[7px] min-[390px]:text-[7.5px] sm:text-[8px] font-black text-sky-300 whitespace-nowrap">IN POSSESSO</div>
+              <div class="font-brawl text-sm text-white leading-tight mt-0.5">${info.owned}</div>
             </div>
-            <div class="bg-[#0f172a] border border-[#090d1a] rounded-lg px-1.5 py-1 leading-tight">
-              <div class="text-[7px] sm:text-[8px] font-black text-amber-300">EQUIPAGG.</div>
-              <div class="font-brawl text-xs sm:text-sm ${info.equipped > 0 ? 'text-amber-300' : 'text-slate-400'}">${info.equipped}</div>
+            <div class="bg-[#0f172a] border border-[#090d1a] rounded-lg px-1 py-1 leading-tight">
+              <div class="text-[7px] min-[390px]:text-[7.5px] sm:text-[8px] font-black text-amber-300 whitespace-nowrap">EQUIPAGGIATE</div>
+              <div class="font-brawl text-sm ${info.equipped > 0 ? 'text-amber-300' : 'text-slate-400'} leading-tight mt-0.5">${info.equipped}</div>
             </div>
-            <div class="bg-[#0f172a] border border-[#090d1a] rounded-lg px-1.5 py-1 leading-tight">
-              <div class="text-[7px] sm:text-[8px] font-black text-emerald-300">VENDIBILI</div>
-              <div class="font-brawl text-xs sm:text-sm ${canSell ? 'text-emerald-300' : 'text-rose-300'}">${info.maxSellable}</div>
+            <div class="bg-[#0f172a] border border-[#090d1a] rounded-lg px-1 py-1 leading-tight">
+              <div class="text-[7px] min-[390px]:text-[7.5px] sm:text-[8px] font-black text-emerald-300 whitespace-nowrap">VENDIBILI</div>
+              <div class="font-brawl text-sm ${canSell ? 'text-emerald-300' : 'text-rose-300'} leading-tight mt-0.5">${info.maxSellable}</div>
             </div>
           </div>
         </div>
+
+        <!-- Riga 3: Selettore quantità e pulsante Vendi -->
         ${controlsHtml}
       </div>
     `;
   }).join('');
 
-  container.innerHTML = infoBanner + `<div class="space-y-2">${cardsHtml}</div>`;
+  container.innerHTML = infoBanner + `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${cardsHtml}</div>`;
 }
 
 function claimChallenge(id) {
