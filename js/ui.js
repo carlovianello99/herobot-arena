@@ -790,6 +790,45 @@ function renderGarage() {
     }
   }
 
+  // 2b. Abilità passiva del personaggio (tra banner livello e anteprima 3D)
+  const passiveBox = document.getElementById('garagePassiveBox');
+  if (passiveBox) {
+    const passive = activeChar.passive;
+    if (passive) {
+      const reqItem = ITEMS[passive.reqMod];
+      const reqEquipped = hasPassiveReqMod(activeChar.id, activeLoadout);
+      const passiveIconHtml = getPassiveIconSvg(activeChar.id, reqEquipped);
+
+      passiveBox.className = 'relative w-full rounded-xl border-2 border-[#090d1a] px-2.5 py-2 overflow-hidden transition-all bg-[#151c33]';
+      passiveBox.style.borderLeft = `4px solid ${reqEquipped ? '#eab308' : '#64748b'}`;
+
+      passiveBox.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-start gap-2 min-w-0 flex-1">
+            <div class="w-8 h-8 rounded-lg bg-[#0f172a] border border-[#090d1a] flex items-center justify-center text-lg leading-none shrink-0 mt-0.5">
+              ${passiveIconHtml}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[8px] font-black tracking-wide px-1.5 py-0.5 rounded ${reqEquipped ? 'bg-amber-500/20 border border-amber-400/60 text-yellow-300' : 'bg-slate-600/30 border border-slate-500/50 text-slate-300'} leading-none">PASSIVA</span>
+                <span class="font-brawl text-sm sm:text-base text-white leading-none">${passive.name}</span>
+                ${reqItem ? `<span class="px-1 py-0.5 rounded text-[8px] font-black leading-none whitespace-nowrap ${reqEquipped ? 'bg-amber-500/25 border border-amber-400/75 text-yellow-200' : 'bg-slate-700/70 border border-slate-500/70 text-slate-300'}">${reqEquipped ? '✓ ' : ''}${reqItem.name}</span>` : ''}
+              </div>
+              <p class="text-[10px] sm:text-[11px] text-slate-300 leading-snug mt-1">${passive.desc}</p>
+            </div>
+          </div>
+          <div class="shrink-0 bg-[#0f172a]/90 border border-[#090d1a] rounded-lg px-2 py-1 text-center leading-tight">
+            <div class="text-[7.5px] font-black ${reqEquipped ? 'text-yellow-300' : 'text-slate-400'} tracking-wide">STATO</div>
+            <div class="text-[10.5px] sm:text-xs font-extrabold ${reqEquipped ? 'text-yellow-300' : 'text-slate-400'} whitespace-nowrap">${reqEquipped ? 'ATTIVA' : 'INATTIVA'}</div>
+          </div>
+        </div>
+      `;
+    } else {
+      passiveBox.className = 'hidden';
+      passiveBox.innerHTML = '';
+    }
+  }
+
   // 3. Pulsanti MOD nelle due corsie laterali (supportano lo stato VUOTO)
   const laneSlots = [
     { key: 'leftArm', label: 'BRACCIO SX' },

@@ -46,6 +46,52 @@ const MOD_ICONS = {
 
 const JET_SVG = MOD_ICONS.jetwings;
 
+function getPassiveIconSvg(charId, active = true) {
+  const outerFill = active ? '#eab308' : '#475569';
+  const topHighlight = active ? '#fde047' : '#94a3b8';
+  const bottomShade = active ? '#b45309' : '#334155';
+  const innerRing = active ? '#fef08a' : '#64748b';
+  const symFill = active ? '#ffffff' : '#cbd5e1';
+  const symAccent = active ? '#fef9c3' : '#94a3b8';
+
+  const baseBg =
+    `<circle cx="20" cy="20" r="17" fill="${outerFill}" stroke="#090d1a" stroke-width="2.4"/>` +
+    `<path d="M7.5 16.5 C10 8.5 30 8.5 32.5 16.5 C27 12.2 13 12.2 7.5 16.5 Z" fill="${topHighlight}" opacity="0.88"/>` +
+    `<path d="M6.8 24 C10.5 32.8 29.5 32.8 33.2 24 C28 29.5 12 29.5 6.8 24 Z" fill="${bottomShade}" opacity="0.65"/>` +
+    `<circle cx="20" cy="20" r="13.8" fill="none" stroke="${innerRing}" stroke-width="1.3" opacity="0.65"/>`;
+
+  let symbol = '';
+  let label = 'Passiva';
+  if (charId === 'brawler') {
+    label = 'One Gun Army';
+    symbol =
+      `<path d="M20 7.2 L22.4 10.6 L22.4 13.8 L17.6 13.8 L17.6 10.6 Z" fill="${symAccent}" stroke="#090d1a" stroke-width="1.7" stroke-linejoin="round"/>` +
+      `<path d="M13.2 16.2 C9.6 16.2 7.4 18.8 7.4 22.2 C7.4 25.6 9.6 28.2 13.2 28.2 C16.3 28.2 18.2 25.8 20 23.2 C21.8 25.8 23.7 28.2 26.8 28.2 C30.4 28.2 32.6 25.6 32.6 22.2 C32.6 18.8 30.4 16.2 26.8 16.2 C23.7 16.2 21.8 18.6 20 21.2 C18.2 18.6 16.3 16.2 13.2 16.2 Z" fill="none" stroke="#090d1a" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<path d="M13.2 16.2 C9.6 16.2 7.4 18.8 7.4 22.2 C7.4 25.6 9.6 28.2 13.2 28.2 C16.3 28.2 18.2 25.8 20 23.2 C21.8 25.8 23.7 28.2 26.8 28.2 C30.4 28.2 32.6 25.6 32.6 22.2 C32.6 18.8 30.4 16.2 26.8 16.2 C23.7 16.2 21.8 18.6 20 21.2 C18.2 18.6 16.3 16.2 13.2 16.2 Z" fill="none" stroke="${symFill}" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>`;
+  } else if (charId === 'speedster') {
+    label = 'Catch Me If You Can';
+    symbol =
+      `<line x1="7.5" y1="15.5" x2="12.5" y2="15.5" stroke="#090d1a" stroke-width="3.6" stroke-linecap="round"/>` +
+      `<line x1="7.5" y1="15.5" x2="12.5" y2="15.5" stroke="${symAccent}" stroke-width="1.8" stroke-linecap="round"/>` +
+      `<line x1="8.8" y1="24.8" x2="14.2" y2="24.8" stroke="#090d1a" stroke-width="3.6" stroke-linecap="round"/>` +
+      `<line x1="8.8" y1="24.8" x2="14.2" y2="24.8" stroke="${symAccent}" stroke-width="1.8" stroke-linecap="round"/>` +
+      `<polygon points="23.4,7.6 12.6,21.2 19.6,21.2 16.8,32.6 29.2,18.2 21.8,18.2" fill="${symFill}" stroke="#090d1a" stroke-width="2.1" stroke-linejoin="round"/>`;
+  } else {
+    label = 'Armored Skin';
+    symbol =
+      `<path d="M20 8.2 L30.2 12.2 L30.2 20.6 C30.2 26.5 25.8 30.6 20 32.8 C14.2 30.6 9.8 26.5 9.8 20.6 L9.8 12.2 Z" fill="${symFill}" stroke="#090d1a" stroke-width="2.2" stroke-linejoin="round"/>` +
+      `<path d="M20 10.6 L20 30.2 C15.6 28.4 12.2 25.1 12.2 20.4 L12.2 13.8 Z" fill="${symAccent}" opacity="0.85"/>` +
+      `<path d="M14.2 18.8 L20 22.4 L25.8 18.8" fill="none" stroke="#090d1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  return `<svg class="passive-icon-svg" viewBox="0 0 40 40" aria-label="${label}">${baseBg}${symbol}</svg>`;
+}
+
+const PASSIVE_ICONS = {
+  brawler: getPassiveIconSvg('brawler', true),
+  speedster: getPassiveIconSvg('speedster', true),
+  tank: getPassiveIconSvg('tank', true)
+};
+
 // =========================================================================
 // 2. DATI DI GIOCO & REGISTRO FUTURI MODELLI .GLB
 // =========================================================================
@@ -97,21 +143,69 @@ const CHARACTERS = {
     id: 'brawler', name: 'Herobot Base', desc: 'Equilibrato in ogni parametro, ideale per ogni build.',
     hp: 1000, speed: 135, hpRating: 3, speedRating: 3, dmgMult: 1.0, defaultSuper: 'superlaser',
     defaultLoadout: { leftArm: 'blaster', rightArm: 'minigun', legs: 'dash', core: 'shield' },
+    passive: {
+      id: 'one_gun_army',
+      name: 'One Gun Army',
+      reqMod: 'blaster',
+      reqSlot: 'arm',
+      desc: 'Se equipaggi P-STL, P-STL ottiene caricatore infinito e cadenza 4/s.'
+    },
     color: '#3b82f6', accent: '#60a5fa', scale3d: 1.00
   },
   speedster: {
     id: 'speedster', name: 'Herobot Speedster', desc: 'Agilissimo e letale nelle schivate, ma con meno vita.',
     hp: 820, speed: 166, hpRating: 2, speedRating: 5, dmgMult: 1.0, defaultSuper: 'overclock',
     defaultLoadout: { leftArm: 'pulse_rifle', rightArm: 'triple', legs: 'turbo', core: 'stealth' },
+    passive: {
+      id: 'catch_me_if_you_can',
+      name: 'Catch Me If You Can',
+      reqMod: 'turbo',
+      reqSlot: 'legs',
+      desc: 'Se equipaggi TURBOOTS, per ogni colpo subito hai il 25% di possibilità di schivarlo senza subire danni.'
+    },
     color: '#10b981', accent: '#34d399', scale3d: 0.94
   },
   tank: {
     id: 'tank', name: 'Herobot Tank', desc: 'Corazza pesantissima e alta resistenza, ma più lento.',
     hp: 1420, speed: 110, hpRating: 5, speedRating: 2, dmgMult: 1.0, defaultSuper: 'shockwave',
     defaultLoadout: { leftArm: 'charged_fist', rightArm: 'bomber', legs: 'harvesting_boots', core: 'repair_core' },
+    passive: {
+      id: 'armored_skin',
+      name: 'Armored Skin',
+      reqMod: 'charged_fist',
+      reqSlot: 'arm',
+      desc: 'Se equipaggi Charged Fist, quando la vita scende al 25% o meno ogni danno subito viene dimezzato.'
+    },
     color: '#f59e0b', accent: '#fbbf24', scale3d: 1.08
   }
 };
+
+function hasPassiveReqMod(charId, loadout) {
+  const passive = CHARACTERS[charId]?.passive;
+  if (!passive || !loadout) return false;
+  if (passive.reqSlot === 'arm') {
+    return loadout.leftArm === passive.reqMod || loadout.rightArm === passive.reqMod;
+  }
+  return loadout[passive.reqSlot] === passive.reqMod;
+}
+
+function isFighterPassiveActive(fighter) {
+  if (!fighter || !hasPassiveReqMod(fighter.charId, fighter.loadout)) return false;
+  if (fighter.charId === 'tank') {
+    return fighter.hp > 0 && fighter.hp <= fighter.maxHp * 0.25;
+  }
+  return true;
+}
+
+function hasInfiniteArmAmmo(fighter, slotKey) {
+  return Boolean(fighter && fighter.charId === 'brawler' && fighter.loadout?.[slotKey] === 'blaster');
+}
+
+function getEffectiveArmCooldown(fighter, slotKey) {
+  const item = ITEMS[fighter?.loadout?.[slotKey]] || ITEMS.blaster;
+  if (hasInfiniteArmAmmo(fighter, slotKey)) return 0.25;
+  return item.cooldown;
+}
 
 const ITEMS = {
   blaster: { id: 'blaster', setChar: 'brawler', name: 'P-STL', slot: 'arm', rarity: 'common', isDefault: true, icon: MOD_ICONS.blaster, color: '#38bdf8', desc: 'Colpi precisi e bilanciati. Arma iniziale standard.', damage: 70, range: 620, cooldown: 0.42, magSize: 8, reloadTime: 1.4, projSpeed: 470, projRadius: 6, count: 1, spread: 0 },
@@ -250,7 +344,7 @@ function getMobileLabelFontSize(text, compact = false) {
   return compact ? 5.3 : 5.9;
 }
 
-function buildMobileCtrlMarkup(ctrlId, itemId, isSelected = false, isBattle = false) {
+function buildMobileCtrlMarkup(ctrlId, itemId, isSelected = false, isBattle = false, opts = null) {
   const meta = MOBILE_CONTROL_META[ctrlId] || MOBILE_CONTROL_META.joystick;
   const selRing = isSelected ? 'ring-4 ring-yellow-300' : '';
   if (ctrlId === 'joystick') {
@@ -267,8 +361,12 @@ function buildMobileCtrlMarkup(ctrlId, itemId, isSelected = false, isBattle = fa
   if (showDualNameAndStat) {
     let statusTxt = '0%';
     if (ctrlId === 'leftArm' || ctrlId === 'rightArm') {
-      const mag = (itemId && ITEMS[itemId]?.magSize) || ITEMS.blaster.magSize;
-      statusTxt = `${mag}/${mag}`;
+      if (opts && opts.infiniteAmmo) {
+        statusTxt = '∞';
+      } else {
+        const mag = (itemId && ITEMS[itemId]?.magSize) || ITEMS.blaster.magSize;
+        statusTxt = `${mag}/${mag}`;
+      }
     }
     const nameFs = getMobileLabelFontSize(modName, true);
     const nowrapCls = modName.length <= 8 ? ' whitespace-nowrap' : '';

@@ -394,7 +394,9 @@ function setupMobileBattleControls(player) {
     wrap.style.transform = `translate(-50%, -50%) scale(${cfg.scale * f})`;
 
     const isArm = actId === 'leftArm' || actId === 'rightArm';
-    const btnMarkup = buildMobileCtrlMarkup(actId, player.loadout[actId], false, true);
+    const btnMarkup = buildMobileCtrlMarkup(actId, player.loadout[actId], false, true, {
+      infiniteAmmo: isArm && hasInfiniteArmAmmo(player, actId)
+    });
     wrap.innerHTML = isArm
       ? `<div id="mpad-${actId}" class="mobile-aim-pad"><div class="mobile-aim-ring"></div>${btnMarkup}<div id="mknob-${actId}" class="mobile-aim-knob"></div></div>`
       : btnMarkup;
@@ -1145,7 +1147,8 @@ function getArmMuzzlePos2D(f, slotKey, aimAngle) {
 }
 
 function fireArm(f, slotKey, aimOpts = null) {
-  if (f.hp <= 0 || f.reload[slotKey] > 0 || f.cd[slotKey] > 0 || f.ammo[slotKey] <= 0) return false;
+  const infAmmo = hasInfiniteArmAmmo(f, slotKey);
+  if (f.hp <= 0 || f.reload[slotKey] > 0 || f.cd[slotKey] > 0 || (!infAmmo && f.ammo[slotKey] <= 0)) return false;
   f.autoReloadProg[slotKey] = 0;
   f.autoReloadIdle[slotKey] = 0;
   f.autoReloadUiSpan[slotKey] = 0;
@@ -1271,14 +1274,23 @@ function fireArm(f, slotKey, aimOpts = null) {
     });
   }
 
-  // Scala 1 colpo per raffica/ventaglio; a caricatore vuoto parte la ricarica automatica
-  f.ammo[slotKey] = Math.max(0, f.ammo[slotKey] - 1);
-  if (f.ammo[slotKey] === 0) {
-    f.reload[slotKey] = item.reloadTime;
-    f.reloadMax[slotKey] = item.reloadTime;
-    f.cd[slotKey] = 0;
+  const effCd = getEffectiveArmCooldown(f, slotKey);
+  if (infAmmo) {
+    // Passiva One Gun Army: caricatore infinito e cadenza 4/s su P-STL
+    f.ammo[slotKey] = f.maxAmmo[slotKey];
+    f.reload[slotKey] = 0;
+    f.reloadMax[slotKey] = 0;
+    f.cd[slotKey] = effCd * (f.overclockTimer > 0 ? 0.5 : 1) * (f.team === 'red' ? battleState.diff.fireDelay : 1);
   } else {
-    f.cd[slotKey] = item.cooldown * (f.overclockTimer > 0 ? 0.5 : 1) * (f.team === 'red' ? battleState.diff.fireDelay : 1);
+    // Scala 1 colpo per raffica/ventaglio; a caricatore vuoto parte la ricarica automatica
+    f.ammo[slotKey] = Math.max(0, f.ammo[slotKey] - 1);
+    if (f.ammo[slotKey] === 0) {
+      f.reload[slotKey] = item.reloadTime;
+      f.reloadMax[slotKey] = item.reloadTime;
+      f.cd[slotKey] = 0;
+    } else {
+      f.cd[slotKey] = effCd * (f.overclockTimer > 0 ? 0.5 : 1) * (f.team === 'red' ? battleState.diff.fireDelay : 1);
+    }
   }
 
   playSound(item.damage >= 110 ? 'heavy' : 'shoot');
@@ -1431,7 +1443,16 @@ function damageFighter(target, amount, attacker, opts = null) {
     spawnFloatingText(target.x, target.y - 26, 'BLOCCATO', '#7dd3fc', 13);
     return;
   }
-  const finalAmount = Math.max(1, Math.round(amount * (1 - (target.dmgReduction || 0))));
+  // Passiva Speedster (Catch Me If You Can): 25% di schivare ogni colpo con TURBOOTS equipaggiati
+  if (target.charId === 'speedster' && isFighterPassiveActive(target) && Math.random() < 0.25) {
+    playSound('dash');
+    spawnParticles(target.x, target.y, '#fde047', 6, 135, { life: 0.28, size: 2.8 });
+    spawnFloatingText(target.x, target.y - 30, 'SCHIVATO!', '#fde047', 14);
+    return;
+  }
+  // Passiva Tank (Armored Skin): danno dimezzato sotto il 25% HP con Charged Fist equipaggiato
+  const armoredSkinMult = (target.charId === 'tank' && isFighterPassiveActive(target)) ? 0.5 : 1;
+  const finalAmount = Math.max(1, Math.round(amount * (1 - (target.dmgReduction || 0)) * armoredSkinMult));
   target.hp = Math.max(0, target.hp - finalAmount);
   target.hitFlash = 0.14;
   if (target.hp > 0 && target.anim3d && typeof triggerHeroHurt === 'function') {
@@ -1755,7 +1776,8 @@ function steerAroundWalls(f, gx, gy) {
 function tryAiFireArms(f, d) {
   ['leftArm', 'rightArm'].forEach(slotKey => {
     const w = ITEMS[f.loadout[slotKey]] || ITEMS.blaster;
-    if (f.cd[slotKey] <= 0 && f.reload[slotKey] <= 0 && f.ammo[slotKey] > 0 && d <= w.range) {
+    const hasShot = hasInfiniteArmAmmo(f, slotKey) || f.ammo[slotKey] > 0;
+    if (f.cd[slotKey] <= 0 && f.reload[slotKey] <= 0 && hasShot && d <= w.range) {
       fireArm(f, slotKey);
       if (slotKey === 'leftArm') f.firingL = true; else f.firingR = true;
     }
@@ -2257,7 +2279,7 @@ function updateBattle(dt) {
       ['leftArm', 'rightArm'].forEach(k => {
         const w = ITEMS[f.loadout[k]] || ITEMS.blaster;
         const holding = !!(f._wantFire && f._wantFire[k]);
-        const canAutoReload = f.reload[k] <= 0 && f.ammo[k] > 0 && f.ammo[k] < f.maxAmmo[k];
+        const canAutoReload = !hasInfiniteArmAmmo(f, k) && f.reload[k] <= 0 && f.ammo[k] > 0 && f.ammo[k] < f.maxAmmo[k];
         if (!canAutoReload || holding) {
           f.autoReloadProg[k] = 0;
           f.autoReloadIdle[k] = 0;
@@ -2896,9 +2918,10 @@ function updateBattle(dt) {
     const ocSpeed = p.overclockTimer > 0 ? 2 : 1;
     ['leftArm', 'rightArm'].forEach(id => {
       const w = ITEMS[p.loadout[id]] || ITEMS.blaster;
-      const isEmptyReload = p.reload[id] > 0;
-      const isAutoReloadUi = !isEmptyReload && p.autoReloadIdle[id] >= 0.5 && p.autoReloadProg[id] > 0;
-      const effCdMax = w.cooldown / ocSpeed;
+      const infAmmo = hasInfiniteArmAmmo(p, id);
+      const isEmptyReload = !infAmmo && p.reload[id] > 0;
+      const isAutoReloadUi = !infAmmo && !isEmptyReload && p.autoReloadIdle[id] >= 0.5 && p.autoReloadProg[id] > 0;
+      const effCdMax = getEffectiveArmCooldown(p, id) / ocSpeed;
 
       let pctCd = 0;
       if (isEmptyReload) {
@@ -2925,7 +2948,10 @@ function updateBattle(dt) {
       // Il pomello resta pienamente attivo durante la ricarica automatica interrompibile
       if (btnEl) btnEl.classList.toggle('on-cd', isEmptyReload);
       if (lblEl) {
-        if (isEmptyReload) {
+        if (infAmmo) {
+          lblEl.textContent = '∞';
+          lblEl.style.color = '#fde047';
+        } else if (isEmptyReload) {
           lblEl.textContent = `${(p.reload[id] / ocSpeed).toFixed(1)}s`;
           lblEl.style.color = '#fde047';
         } else if (isAutoReloadUi) {
@@ -3043,6 +3069,138 @@ function project3DtoHud(wx, wy, wz) {
   };
 }
 
+function drawHudPassiveIcon(ctx, cx, cy, charId, active) {
+  const r = 7.5;
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Alone dorato leggero quando la passiva è attiva (stessa palette gialla del tasto Ulti)
+  if (active) {
+    ctx.shadowColor = 'rgba(250, 204, 21, 0.85)';
+    ctx.shadowBlur = 5;
+  }
+
+  const grad = ctx.createLinearGradient(0, -r, 0, r);
+  if (active) {
+    grad.addColorStop(0, '#fde047');
+    grad.addColorStop(0.6, '#f59e0b');
+    grad.addColorStop(1, '#b45309');
+  } else {
+    grad.addColorStop(0, '#94a3b8');
+    grad.addColorStop(0.6, '#64748b');
+    grad.addColorStop(1, '#334155');
+  }
+
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#090d1a';
+  ctx.stroke();
+
+  // Riflesso superiore stile cartoon
+  ctx.beginPath();
+  ctx.arc(0, -1, r - 1.6, Math.PI * 1.15, Math.PI * 1.85);
+  ctx.strokeStyle = active ? 'rgba(254, 249, 195, 0.65)' : 'rgba(226, 232, 240, 0.32)';
+  ctx.lineWidth = 1.2;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  const symFill = active ? '#ffffff' : '#cbd5e1';
+  const symAccent = active ? '#fef9c3' : '#94a3b8';
+
+  if (charId === 'brawler') {
+    // One Gun Army: simbolo infinito + punta proiettile
+    ctx.beginPath();
+    ctx.moveTo(0, -5.0);
+    ctx.lineTo(1.3, -3.1);
+    ctx.lineTo(1.3, -1.7);
+    ctx.lineTo(-1.3, -1.7);
+    ctx.lineTo(-1.3, -3.1);
+    ctx.closePath();
+    ctx.fillStyle = symAccent;
+    ctx.strokeStyle = '#090d1a';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fill();
+
+    const traceInf = () => {
+      ctx.beginPath();
+      ctx.moveTo(-2.7, -0.8);
+      ctx.bezierCurveTo(-5.1, -0.8, -5.1, 3.6, -2.7, 3.6);
+      ctx.bezierCurveTo(-1.0, 3.6, -0.4, 2.0, 0, 1.4);
+      ctx.bezierCurveTo(0.4, 2.0, 1.0, 3.6, 2.7, 3.6);
+      ctx.bezierCurveTo(5.1, 3.6, 5.1, -0.8, 2.7, -0.8);
+      ctx.bezierCurveTo(1.0, -0.8, 0.4, 0.8, 0, 1.4);
+      ctx.bezierCurveTo(-0.4, 0.8, -1.0, -0.8, -2.7, -0.8);
+    };
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    traceInf();
+    ctx.strokeStyle = '#090d1a';
+    ctx.lineWidth = 2.7;
+    ctx.stroke();
+    traceInf();
+    ctx.strokeStyle = symFill;
+    ctx.lineWidth = 1.35;
+    ctx.stroke();
+  } else if (charId === 'speedster') {
+    // Catch Me If You Can: fulmine + scia di velocità
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-4.6, -1.4); ctx.lineTo(-2.5, -1.4);
+    ctx.moveTo(-4.2, 2.0); ctx.lineTo(-2.0, 2.0);
+    ctx.strokeStyle = '#090d1a'; ctx.lineWidth = 2.0; ctx.stroke();
+    ctx.strokeStyle = symAccent; ctx.lineWidth = 0.9; ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(1.6, -5.0);
+    ctx.lineTo(-3.1, 0.6);
+    ctx.lineTo(-0.1, 0.6);
+    ctx.lineTo(-1.4, 5.1);
+    ctx.lineTo(3.9, -0.9);
+    ctx.lineTo(0.8, -0.9);
+    ctx.closePath();
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#090d1a';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.fillStyle = symFill;
+    ctx.fill();
+  } else {
+    // Armored Skin: scudo corazzato
+    ctx.beginPath();
+    ctx.moveTo(0, -4.7);
+    ctx.lineTo(4.2, -3.0);
+    ctx.lineTo(4.2, 0.5);
+    ctx.quadraticCurveTo(4.2, 3.4, 0, 5.0);
+    ctx.quadraticCurveTo(-4.2, 3.4, -4.2, 0.5);
+    ctx.lineTo(-4.2, -3.0);
+    ctx.closePath();
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#090d1a';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.fillStyle = symFill;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(-2.2, -0.3);
+    ctx.lineTo(0, 1.3);
+    ctx.lineTo(2.2, -0.3);
+    ctx.strokeStyle = '#090d1a';
+    ctx.lineWidth = 1.25;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
 function drawHudFlagBadge(ctx, x, y, team) {
   const col = team === 'blue' ? '#38bdf8' : '#f43f5e';
   ctx.save();
@@ -3068,7 +3226,8 @@ function drawPcSkillBar(ctx, p) {
   const slots = [
     {
       id: 'leftArm', isArm: true, label: armL.name.toUpperCase(),
-      cd: p.cd.leftArm, max: armL.cooldown / ocSpeed,
+      infiniteAmmo: hasInfiniteArmAmmo(p, 'leftArm'),
+      cd: p.cd.leftArm, max: getEffectiveArmCooldown(p, 'leftArm') / ocSpeed,
       ammo: p.ammo.leftArm, maxAmmo: p.maxAmmo.leftArm,
       reload: p.reload.leftArm, reloadMax: p.reloadMax.leftArm,
       reloadTime: armL.reloadTime,
@@ -3079,7 +3238,8 @@ function drawPcSkillBar(ctx, p) {
     },
     {
       id: 'rightArm', isArm: true, label: armR.name.toUpperCase(),
-      cd: p.cd.rightArm, max: armR.cooldown / ocSpeed,
+      infiniteAmmo: hasInfiniteArmAmmo(p, 'rightArm'),
+      cd: p.cd.rightArm, max: getEffectiveArmCooldown(p, 'rightArm') / ocSpeed,
       ammo: p.ammo.rightArm, maxAmmo: p.maxAmmo.rightArm,
       reload: p.reload.rightArm, reloadMax: p.reloadMax.rightArm,
       reloadTime: armR.reloadTime,
@@ -3100,8 +3260,8 @@ function drawPcSkillBar(ctx, p) {
   ctx.save();
   slots.forEach((s, idx) => {
     const x = startX + idx * (boxW + gap);
-    const isReloading = !!(s.isArm && s.reload > 0);
-    const isAutoReloadUi = !!(s.isArm && !isReloading && s.autoReloadIdle >= 0.5 && s.autoReloadProg > 0);
+    const isReloading = !!(s.isArm && !s.infiniteAmmo && s.reload > 0);
+    const isAutoReloadUi = !!(s.isArm && !s.infiniteAmmo && !isReloading && s.autoReloadIdle >= 0.5 && s.autoReloadProg > 0);
     ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
     ctx.strokeStyle = (s.id === 'override' && s.charge >= 100)
       ? '#fde047'
@@ -3148,11 +3308,13 @@ function drawPcSkillBar(ctx, p) {
     ctx.fillText(s.label, x + boxW / 2, y + 13, maxLabelW);
 
     if (s.isArm) {
-      ctx.font = '900 11px Nunito, sans-serif';
-      ctx.fillStyle = isReloading ? '#fde047' : (isAutoReloadUi ? '#7dd3fc' : '#ffffff');
-      const midText = isReloading
-        ? `${(s.reload / ocSpeed).toFixed(1)}s`
-        : (isAutoReloadUi ? `↻ ${s.ammo}/${s.maxAmmo}` : `${s.ammo}/${s.maxAmmo}`);
+      ctx.font = s.infiniteAmmo ? '900 13px Nunito, sans-serif' : '900 11px Nunito, sans-serif';
+      ctx.fillStyle = (s.infiniteAmmo || isReloading) ? '#fde047' : (isAutoReloadUi ? '#7dd3fc' : '#ffffff');
+      const midText = s.infiniteAmmo
+        ? '∞'
+        : (isReloading
+            ? `${(s.reload / ocSpeed).toFixed(1)}s`
+            : (isAutoReloadUi ? `↻ ${s.ammo}/${s.maxAmmo}` : `${s.ammo}/${s.maxAmmo}`));
       ctx.fillText(midText, x + boxW / 2, y + 29);
 
       ctx.font = '900 7.5px Nunito, sans-serif';
@@ -3202,6 +3364,9 @@ function drawArenaHudOverlay(ctx, bs) {
     ctx.fillStyle = '#ffffff';
     ctx.strokeText(Math.ceil(f.hp), pt.x, by + 8.5);
     ctx.fillText(Math.ceil(f.hp), pt.x, by + 8.5);
+
+    // Icona abilità passiva accanto alla barra vita (visibile a tutti i giocatori)
+    drawHudPassiveIcon(ctx, bx + barW + 10.5, by + barH / 2, f.charId, isFighterPassiveActive(f));
 
     let topY = by - 6;
     if (f.isPlayer && f.inBush && f.bushRevealTimer <= 0) {
