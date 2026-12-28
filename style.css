@@ -150,6 +150,84 @@ body {
   flex-shrink: 0;
 }
 
+/* Banner passiva in Garage: dimensioni e struttura sempre identiche tra tutti gli Herobot */
+.garage-passive-box {
+  height: 66px;
+  padding: 6px 10px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+@media (min-width: 640px) {
+  .garage-passive-box {
+    height: 70px;
+    padding: 7px 10px;
+  }
+}
+
+.garage-passive-row {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.garage-passive-main {
+  height: 100%;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.garage-passive-body {
+  height: 100%;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.garage-passive-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.garage-passive-badge,
+.garage-passive-title,
+.garage-passive-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.garage-passive-desc {
+  margin: 3px 0 0 0;
+  line-height: 1.22;
+  overflow: hidden;
+}
+
+.garage-passive-status {
+  width: 58px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  .garage-passive-status {
+    width: 66px;
+  }
+}
+
 #view-market .mod-icon-svg {
   width: 1.65em;
   height: 1.65em;
