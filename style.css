@@ -135,10 +135,19 @@ body {
   vertical-align: middle;
 }
 
-#garageDefaultUltiBox .mod-icon-svg {
+#garageDefaultUltiBox .mod-icon-svg,
+#garagePassiveBox .passive-icon-svg {
   width: 1.45em;
   height: 1.45em;
   vertical-align: middle;
+}
+
+.passive-icon-svg {
+  display: inline-block;
+  width: 1.45em;
+  height: 1.45em;
+  vertical-align: middle;
+  flex-shrink: 0;
 }
 
 #view-market .mod-icon-svg {
