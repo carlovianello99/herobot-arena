@@ -1276,7 +1276,7 @@ function fireArm(f, slotKey, aimOpts = null) {
 
   const effCd = getEffectiveArmCooldown(f, slotKey);
   if (infAmmo) {
-    // Passiva One Gun Army: caricatore infinito e cadenza 4/s su P-STL
+    // Passiva One Gun Army: caricatore infinito e cadenza 4.5/s su P-STL
     f.ammo[slotKey] = f.maxAmmo[slotKey];
     f.reload[slotKey] = 0;
     f.reloadMax[slotKey] = 0;
@@ -1443,14 +1443,14 @@ function damageFighter(target, amount, attacker, opts = null) {
     spawnFloatingText(target.x, target.y - 26, 'BLOCCATO', '#7dd3fc', 13);
     return;
   }
-  // Passiva Speedster (Catch Me If You Can): 25% di schivare ogni colpo con TURBOOTS equipaggiati
-  if (target.charId === 'speedster' && isFighterPassiveActive(target) && Math.random() < 0.25) {
+  // Passiva Speedster (Catch Me If You Can): 20% di schivare ogni colpo con TURBOOTS equipaggiati
+  if (target.charId === 'speedster' && isFighterPassiveActive(target) && Math.random() < 0.20) {
     playSound('dash');
     spawnParticles(target.x, target.y, '#fde047', 6, 135, { life: 0.28, size: 2.8 });
     spawnFloatingText(target.x, target.y - 30, 'SCHIVATO!', '#fde047', 14);
     return;
   }
-  // Passiva Tank (Armored Skin): danno dimezzato sotto il 25% HP con Charged Fist equipaggiato
+  // Passiva Tank (Armored Skin): danno dimezzato dal 35% HP in giù con Charged Fist equipaggiato
   const armoredSkinMult = (target.charId === 'tank' && isFighterPassiveActive(target)) ? 0.5 : 1;
   const finalAmount = Math.max(1, Math.round(amount * (1 - (target.dmgReduction || 0)) * armoredSkinMult));
   target.hp = Math.max(0, target.hp - finalAmount);
@@ -3587,6 +3587,7 @@ function syncAppViewportHeight() {
     window.scrollTo(0, 0);
   }
   resizeShared3D();
+  if (typeof fitGaragePassiveBanner === 'function' && currentView === 'garage') fitGaragePassiveBanner();
 }
 
 // Protezione comandi nativi Safari iOS su tutta l'area di gioco (menu + arena)

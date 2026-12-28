@@ -148,7 +148,7 @@ const CHARACTERS = {
       name: 'One Gun Army',
       reqMod: 'blaster',
       reqSlot: 'arm',
-      desc: 'Se equipaggi P-STL, P-STL ottiene caricatore infinito e cadenza 4/s.'
+      desc: 'Se equipaggi P-STL, P-STL ottiene caricatore infinito e cadenza 4.5/s.'
     },
     color: '#3b82f6', accent: '#60a5fa', scale3d: 1.00
   },
@@ -161,7 +161,7 @@ const CHARACTERS = {
       name: 'Catch Me If You Can',
       reqMod: 'turbo',
       reqSlot: 'legs',
-      desc: 'Se equipaggi TURBOOTS, per ogni colpo subito hai il 25% di possibilità di schivarlo senza subire danni.'
+      desc: 'Se equipaggi TURBOOTS, per ogni colpo subito hai il 20% di possibilità di schivarlo senza subire danni.'
     },
     color: '#10b981', accent: '#34d399', scale3d: 0.94
   },
@@ -174,7 +174,7 @@ const CHARACTERS = {
       name: 'Armored Skin',
       reqMod: 'charged_fist',
       reqSlot: 'arm',
-      desc: 'Se equipaggi Charged Fist, quando la vita scende al 25% o meno ogni danno subito viene dimezzato.'
+      desc: 'Se equipaggi Charged Fist, quando la vita scende al 35% o meno ogni danno subito viene dimezzato.'
     },
     color: '#f59e0b', accent: '#fbbf24', scale3d: 1.08
   }
@@ -192,7 +192,7 @@ function hasPassiveReqMod(charId, loadout) {
 function isFighterPassiveActive(fighter) {
   if (!fighter || !hasPassiveReqMod(fighter.charId, fighter.loadout)) return false;
   if (fighter.charId === 'tank') {
-    return fighter.hp > 0 && fighter.hp <= fighter.maxHp * 0.25;
+    return fighter.hp > 0 && fighter.hp <= fighter.maxHp * 0.35;
   }
   return true;
 }
@@ -203,7 +203,7 @@ function hasInfiniteArmAmmo(fighter, slotKey) {
 
 function getEffectiveArmCooldown(fighter, slotKey) {
   const item = ITEMS[fighter?.loadout?.[slotKey]] || ITEMS.blaster;
-  if (hasInfiniteArmAmmo(fighter, slotKey)) return 0.25;
+  if (hasInfiniteArmAmmo(fighter, slotKey)) return 1 / 4.5;
   return item.cooldown;
 }
 

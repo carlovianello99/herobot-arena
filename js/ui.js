@@ -738,6 +738,88 @@ function renderGarageModModal() {
   itemListEl.scrollTop = 0;
 }
 
+function fitGaragePassiveBanner() {
+  const box = document.getElementById('garagePassiveBox');
+  if (!box || box.classList.contains('hidden')) return;
+  const body = box.querySelector('.garage-passive-body');
+  const header = box.querySelector('.garage-passive-header');
+  const badge = box.querySelector('.garage-passive-badge');
+  const title = box.querySelector('.garage-passive-title');
+  const pill = box.querySelector('.garage-passive-pill');
+  const desc = box.querySelector('.garage-passive-desc');
+  if (!body || !header || !title || !desc) return;
+
+  const availW = header.clientWidth;
+  const bodyH = body.clientHeight;
+  if (availW <= 0 || bodyH <= 0) return;
+
+  const isWide = window.innerWidth >= 640;
+  const baseTitleFs = isWide ? 16 : 14;
+  const baseBadgeFs = 8;
+  const baseGap = 6;
+  const baseBadgePx = 6;
+  const basePillPx = 4;
+
+  const applyHeaderScale = (s) => {
+    title.style.fontSize = `${Math.max(8, baseTitleFs * s).toFixed(2)}px`;
+    const bFs = Math.max(5.8, baseBadgeFs * (0.2 + 0.8 * s));
+    const bPx = Math.max(2.5, baseBadgePx * s);
+    const pPx = Math.max(2.5, basePillPx * s);
+    if (badge) {
+      badge.style.fontSize = `${bFs.toFixed(2)}px`;
+      badge.style.paddingLeft = `${bPx.toFixed(1)}px`;
+      badge.style.paddingRight = `${bPx.toFixed(1)}px`;
+    }
+    if (pill) {
+      pill.style.fontSize = `${bFs.toFixed(2)}px`;
+      pill.style.paddingLeft = `${pPx.toFixed(1)}px`;
+      pill.style.paddingRight = `${pPx.toFixed(1)}px`;
+    }
+    header.style.gap = `${Math.max(2.5, baseGap * s).toFixed(1)}px`;
+  };
+
+  const measureHeaderW = () => {
+    const kids = [badge, title, pill].filter(Boolean);
+    const gapPx = parseFloat(header.style.gap) || baseGap;
+    let sumW = Math.max(0, kids.length - 1) * gapPx;
+    for (const el of kids) sumW += el.getBoundingClientRect().width;
+    return Math.max(header.scrollWidth, sumW);
+  };
+
+  // 1. Adatta la riga intestazione (PASSIVA + Nome + Pillola MOD) su una singola riga
+  applyHeaderScale(1);
+  let curHeaderW = measureHeaderW();
+  if (curHeaderW > availW + 0.5) {
+    let scale = clamp((availW / curHeaderW) * 0.98, 0.42, 1);
+    applyHeaderScale(scale);
+    for (let i = 0; i < 18 && measureHeaderW() > availW + 0.5 && scale > 0.42; i++) {
+      scale = Math.max(0.42, scale - 0.03);
+      applyHeaderScale(scale);
+    }
+  }
+
+  // 2. Adatta la descrizione allo spazio verticale residuo dentro il banner a dimensione fissa
+  const headerH = header.getBoundingClientRect().height;
+  const marginTop = 3;
+  const availDescH = Math.max(14, bodyH - headerH - marginTop);
+  let descFs = isWide ? 11 : 10;
+  desc.style.marginTop = `${marginTop}px`;
+  desc.style.lineHeight = '1.22';
+  desc.style.fontSize = `${descFs.toFixed(2)}px`;
+
+  for (let i = 0; i < 24 && Math.max(desc.scrollHeight, desc.getBoundingClientRect().height) > availDescH + 0.5 && descFs > 6.5; i++) {
+    descFs = Math.max(6.5, descFs - 0.25);
+    desc.style.fontSize = `${descFs.toFixed(2)}px`;
+    if (descFs <= 9.0) desc.style.lineHeight = '1.14';
+  }
+}
+
+if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => {
+    if (typeof currentView !== 'undefined' && currentView === 'garage') fitGaragePassiveBanner();
+  });
+}
+
 function renderGarage() {
   const activeChar = CHARACTERS[state.selectedChar] || CHARACTERS.brawler;
   const activeLoadout = getCharLoadout(activeChar.id);
@@ -799,30 +881,31 @@ function renderGarage() {
       const reqEquipped = hasPassiveReqMod(activeChar.id, activeLoadout);
       const passiveIconHtml = getPassiveIconSvg(activeChar.id, reqEquipped);
 
-      passiveBox.className = 'relative w-full rounded-xl border-2 border-[#090d1a] px-2.5 py-2 overflow-hidden transition-all bg-[#151c33]';
+      passiveBox.className = 'garage-passive-box relative w-full rounded-xl border-2 border-[#090d1a] transition-all bg-[#151c33]';
       passiveBox.style.borderLeft = `4px solid ${reqEquipped ? '#eab308' : '#64748b'}`;
 
       passiveBox.innerHTML = `
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex items-start gap-2 min-w-0 flex-1">
-            <div class="w-8 h-8 rounded-lg bg-[#0f172a] border border-[#090d1a] flex items-center justify-center text-lg leading-none shrink-0 mt-0.5">
+        <div class="garage-passive-row">
+          <div class="garage-passive-main">
+            <div class="w-8 h-8 rounded-lg bg-[#0f172a] border border-[#090d1a] flex items-center justify-center text-lg leading-none shrink-0">
               ${passiveIconHtml}
             </div>
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-[8px] font-black tracking-wide px-1.5 py-0.5 rounded ${reqEquipped ? 'bg-amber-500/20 border border-amber-400/60 text-yellow-300' : 'bg-slate-600/30 border border-slate-500/50 text-slate-300'} leading-none">PASSIVA</span>
-                <span class="font-brawl text-sm sm:text-base text-white leading-none">${passive.name}</span>
-                ${reqItem ? `<span class="px-1 py-0.5 rounded text-[8px] font-black leading-none whitespace-nowrap ${reqEquipped ? 'bg-amber-500/25 border border-amber-400/75 text-yellow-200' : 'bg-slate-700/70 border border-slate-500/70 text-slate-300'}">${reqEquipped ? '✓ ' : ''}${reqItem.name}</span>` : ''}
+            <div class="garage-passive-body">
+              <div class="garage-passive-header">
+                <span class="garage-passive-badge text-[8px] font-black tracking-wide px-1.5 py-0.5 rounded ${reqEquipped ? 'bg-amber-500/20 border border-amber-400/60 text-yellow-300' : 'bg-slate-600/30 border border-slate-500/50 text-slate-300'}">PASSIVA</span>
+                <span class="garage-passive-title font-brawl text-sm sm:text-base text-white">${passive.name}</span>
+                ${reqItem ? `<span class="garage-passive-pill px-1 py-0.5 rounded text-[8px] font-black ${reqEquipped ? 'bg-amber-500/25 border border-amber-400/75 text-yellow-200' : 'bg-slate-700/70 border border-slate-500/70 text-slate-300'}">${reqEquipped ? '✓ ' : ''}${reqItem.name}</span>` : ''}
               </div>
-              <p class="text-[10px] sm:text-[11px] text-slate-300 leading-snug mt-1">${passive.desc}</p>
+              <p class="garage-passive-desc text-[10px] sm:text-[11px] text-slate-300">${passive.desc}</p>
             </div>
           </div>
-          <div class="shrink-0 bg-[#0f172a]/90 border border-[#090d1a] rounded-lg px-2 py-1 text-center leading-tight">
+          <div class="garage-passive-status bg-[#0f172a]/90 border border-[#090d1a] rounded-lg px-1.5 py-1 text-center leading-tight">
             <div class="text-[7.5px] font-black ${reqEquipped ? 'text-yellow-300' : 'text-slate-400'} tracking-wide">STATO</div>
-            <div class="text-[10.5px] sm:text-xs font-extrabold ${reqEquipped ? 'text-yellow-300' : 'text-slate-400'} whitespace-nowrap">${reqEquipped ? 'ATTIVA' : 'INATTIVA'}</div>
+            <div class="text-[10px] sm:text-[11px] font-extrabold ${reqEquipped ? 'text-yellow-300' : 'text-slate-400'} whitespace-nowrap">${reqEquipped ? 'ATTIVA' : 'INATTIVA'}</div>
           </div>
         </div>
       `;
+      fitGaragePassiveBanner();
     } else {
       passiveBox.className = 'hidden';
       passiveBox.innerHTML = '';
@@ -931,7 +1014,7 @@ function renderGarage() {
   mount3DRenderer('garage3dHost');
   rebuildPreviewHero3D();
   startPreviewLoop();
-  requestAnimationFrame(resizeShared3D);
+  requestAnimationFrame(() => { resizeShared3D(); fitGaragePassiveBanner(); });
 }
 
 const gachaSpinState = { base: null, super: null };
