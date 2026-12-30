@@ -466,7 +466,7 @@ function applyGlbCalibrationToAnim(anim) {
     const r = normCalibVec3(mCfg.rot, [0, 0, 0]);
     const s = normCalibVec3(mCfg.scale, [0.34, 0.34, 0.34]);
     const uCoreOff = (anim.isUnifiedGlbHero && mCfg.socket !== 'back')
-      ? (heroKey === 'base' ? [0, 0.02, 0.078] : (heroKey === 'speedster' ? [0, 0.02, 0.062] : [0, 0, 0.015]))
+      ? (heroKey === 'base' ? [0, 0.02, 0.078] : (heroKey === 'speedster' ? [0, 0.02, 0.062] : [0, -0.095, -0.01]))
       : [0, 0, 0];
     entry.mesh.position.set(p[0] * cScale + uCoreOff[0], p[1] * cScale + uCoreOff[1], p[2] * cScale + uCoreOff[2]);
     entry.mesh.rotation.set(r[0], r[1], r[2]);
