@@ -734,9 +734,9 @@ window.GLB_CALIBRATION = {
         0
       ],
       "scale": [
-        0.34,
-        0.34,
-        0.34
+        0.4,
+        0.4,
+        0.4
       ],
       "socket": "front"
     },
@@ -1127,9 +1127,9 @@ window.GLB_CALIBRATION = {
             0
           ],
           "scale": [
-            0.34,
-            0.34,
-            0.34
+            0.4,
+            0.4,
+            0.4
           ],
           "socket": "front"
         }
