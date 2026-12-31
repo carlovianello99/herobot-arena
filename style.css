@@ -722,9 +722,32 @@ body {
   filter: saturate(0.58) brightness(0.9);
 }
 
+@keyframes grandTheftPulse {
+  0%, 100% {
+    box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.72), inset 0 -5px 8px rgba(9, 13, 26, 0.42), 0 4px 0 #090d1a, 0 0 12px rgba(236, 72, 153, 0.9);
+  }
+  50% {
+    box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.85), inset 0 -5px 8px rgba(9, 13, 26, 0.42), 0 4px 0 #090d1a, 0 0 24px rgba(244, 114, 182, 1);
+  }
+}
+
 .mobile-action-btn.super-ready {
   border-color: #fef08a;
   animation: superBtnPulse 1.2s ease-in-out infinite;
+}
+
+.mobile-action-btn.grand-theft-armed {
+  border-color: #f9a8d4;
+  animation: grandTheftPulse 0.95s ease-in-out infinite;
+}
+
+.mobile-action-btn.stolen-slot {
+  border-color: #f472b6;
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.65),
+    inset 0 -5px 8px rgba(9, 13, 26, 0.45),
+    0 4px 0 #090d1a,
+    0 0 12px rgba(236, 72, 153, 0.65);
 }
 
 .mobile-btn-icon {
