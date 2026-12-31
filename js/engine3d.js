@@ -20,7 +20,7 @@ let arenaFloorMat = null;
 let arenaBush3dGroups = [];
 let arenaLockReticle = null, arenaLockOuter = null;
 let arenaAimPreviewGroup = null;
-const arenaAimSlots = { leftArm: null, rightArm: null };
+const arenaAimSlots = { leftArm: null, rightArm: null, stolenArm: null };
 let arenaCtf3d = null;
 let arenaEscort3d = null;
 let arenaDynamicGroup = null;
@@ -123,7 +123,7 @@ function collectRegisteredGlbUrls() {
 function getRequiredGlbUrlsForHero(charId, loadout) {
   const urls = [];
   if (typeof MODEL_REGISTRY === 'undefined' || !MODEL_REGISTRY) return urls;
-  const heroKey = charId === 'brawler' ? 'brawler' : (charId === 'speedster' ? 'speedster' : 'tank');
+  const heroKey = (MODEL_REGISTRY.herobots && MODEL_REGISTRY.herobots[charId]) ? charId : 'brawler';
   const hMap = MODEL_REGISTRY.herobots && MODEL_REGISTRY.herobots[heroKey];
   if (hMap && typeof hMap === 'object') {
     if (typeof hMap.unified === 'string' && /\.glb(\?|$)/i.test(hMap.unified)) {
@@ -221,6 +221,20 @@ const DEFAULT_GLB_CALIBRATION = {
         coreSocket: [0, 1.37, 0.34], backSocket: [0, 1.42, -0.32], tail: [0, 0.72, -0.22]
       },
       modScales: { arm: 1.15, legXZ: 1.1, legY: 1, core: 1.18 }
+    },
+    kat: {
+      bodyY: 0.62, bodyYNoLegs: 0.92, rootScale: 1, nameplateY: 1.46,
+      torso: { pos: [0, 0.56, 0], rot: [0, 0, 0], scale: [1.24, 1.24, 1.24] },
+      head: { pos: [0, -0.08, 0.06], rot: [0, 0, 0], scale: [1.2, 1.2, 1.2] },
+      arm: { pos: [0.11, -0.68, -0.01], rot: [0, 0, 0], scale: [0.8, 0.8, 0.8] },
+      thigh: { pos: [0, -0.59, 0], rot: [0, 0, 0], scale: [0.61, 0.61, 0.61] },
+      tail: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] },
+      joints: {
+        head: [0, 1.8, -0.01], shoulder: [0.48, 1.6, -0.01], armSocket: [0.11, -0.55, -0.02],
+        hip: [0.23, 0.69, 0.01], legSocket: [0, -0.51, 0],
+        coreSocket: [0, 1.44, 0.35], backSocket: [0, 1.44, -0.31], tail: [0, 0.72, -0.22]
+      },
+      modScales: { arm: 0.92, legXZ: 0.92, legY: 1, core: 0.90 }
     }
   },
   arms: {
@@ -230,25 +244,29 @@ const DEFAULT_GLB_CALIBRATION = {
     triple: { pos: [0, -0.19, 0.7], rot: [0, 0, 0], scale: [1.12, 1.12, 1.12], muzzle: [0, 0, 1.15], flashScale: 1.05, mirrorR: false },
     bomber: { pos: [0, -0.21, 0.54], rot: [0, 0, 0], scale: [1.12, 1.12, 1.12], muzzle: [0, 0.02, 1.14], flashScale: 1.05, mirrorR: false },
     charged_fist: { pos: [0, -0.21, 0.54], rot: [0, 0, 0], scale: [1.1, 1.1, 1.1], muzzle: [0, 0, 1.12], flashScale: 1.15, mirrorR: false },
+    feral_claw: { pos: [0, -0.19, 0.54], rot: [0, 0, 0], scale: [1.05, 1.05, 1.05], muzzle: [0, 0.12, 1.05], flashScale: 0.95, mirrorR: false },
+    whiplash: { pos: [0, -0.15, 0.54], rot: [0, 0, 0], scale: [1.08, 1.08, 1.08], muzzle: [0, 0.11, 1.08], flashScale: 0.95, mirrorR: false },
     cannon: { pos: [0, -0.22, 0.36], rot: [0, 0, 0], scale: [0.9, 0.9, 0.9], muzzle: [0, 0.12, 0.85], flashScale: 0.92, mirrorR: false }
   },
   legs: {
     dash: { pos: [0, -0.73, 0.01], rot: [0, 0, 0], scale: [0.9, 0.9, 0.9], mirrorR: false },
+    feline_paws: { pos: [0, -0.73, 0.01], rot: [0, 0, 0], scale: [0.9, 0.9, 0.9], mirrorR: false },
     turbo: { pos: [0, -0.73, 0.01], rot: [0, 0, 0], scale: [0.86, 0.78, 0.86], mirrorR: false },
     harvesting_boots: { pos: [0, -0.73, 0.01], rot: [0, 0, 0], scale: [0.9, 0.9, 0.9], mirrorR: false },
-    agile_boots: { pos: [0, -0.73, 0.01], rot: [0, 0, 0], scale: [0.9, 0.9, 0.9], mirrorR: false },
     longdash: { pos: [0, -0.73, 0.01], rot: [0, 0, 0], scale: [0.9, 0.9, 0.9], mirrorR: false }
   },
   cores: {
     shield: { pos: [0, -0.16, -0.07], rot: [0, 0, 0], scale: [0.34, 0.34, 0.34], socket: 'front' },
     stealth: { pos: [0, -0.16, -0.09], rot: [0, 0, 0], scale: [0.34, 0.34, 0.34], socket: 'front' },
     repair_core: { pos: [0, -0.16, -0.07], rot: [0, 0, 0], scale: [0.4, 0.4, 0.4], socket: 'front' },
+    agility_plus: { pos: [0, -0.16, -0.09], rot: [0, 0, 0], scale: [0.34, 0.34, 0.34], socket: 'front' },
     jetwings: { pos: [0, -0.16, -0.07], rot: [0, 0, 0], scale: [0.34, 0.34, 0.34], socket: 'back' }
   },
   heroOverrides: {
     base: { arms: {}, legs: {}, cores: {} },
     speedster: { arms: {}, legs: {}, cores: {} },
-    tank: { arms: {}, legs: {}, cores: {} }
+    tank: { arms: {}, legs: {}, cores: {} },
+    kat: { arms: {}, legs: {}, cores: {} }
   }
 };
 
@@ -466,7 +484,7 @@ function applyGlbCalibrationToAnim(anim) {
     const r = normCalibVec3(mCfg.rot, [0, 0, 0]);
     const s = normCalibVec3(mCfg.scale, [0.34, 0.34, 0.34]);
     const uCoreOff = (anim.isUnifiedGlbHero && mCfg.socket !== 'back')
-      ? (heroKey === 'base' ? [0, 0.02, 0.078] : (heroKey === 'speedster' ? [0, 0.02, 0.062] : [0, -0.095, 0.04]))
+      ? (heroKey === 'base' ? [0, 0.02, 0.078] : ((heroKey === 'speedster' || heroKey === 'kat') ? [0, 0.02, 0.062] : [0, -0.095, 0.04]))
       : [0, 0, 0];
     entry.mesh.position.set(p[0] * cScale + uCoreOff[0], p[1] * cScale + uCoreOff[1], p[2] * cScale + uCoreOff[2]);
     entry.mesh.rotation.set(r[0], r[1], r[2]);
@@ -1414,6 +1432,7 @@ function init3DResources() {
   PROC_TEX.blobShadow = makeRadial('rgba(6,10,20,0.62)',  'rgba(6,10,20,0.28)',   'rgba(6,10,20,0)');
   PROC_TEX.glowPurple = makeRadial('rgba(245,220,255,1)', 'rgba(168,85,247,0.55)', 'rgba(168,85,247,0)');
   PROC_TEX.glowRed    = makeRadial('rgba(255,235,215,1)', 'rgba(239,68,68,0.55)',  'rgba(239,68,68,0)');
+  PROC_TEX.glowPink   = makeRadial('rgba(255,230,248,1)', 'rgba(236,72,153,0.62)', 'rgba(236,72,153,0)');
 
   PROC_TEX.muzzleStar = makeCanvasTex((ctx, w, h) => {
     const cx = w / 2, cy = h / 2;
@@ -2215,7 +2234,7 @@ function addGlowSprite(parent, tex, scale, pos) {
 
 // --- Costruzione 3 Herobot MAX-DETAIL (Tank, Base, Speedster) con Pomelli HD su Gomiti, Ginocchia e Petto ---
 function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = false) {
-  const heroKey = charId === 'brawler' ? 'base' : (charId === 'speedster' ? 'speedster' : 'tank');
+  const heroKey = charId === 'brawler' ? 'base' : (charId === 'speedster' ? 'speedster' : (charId === 'kat' ? 'kat' : 'tank'));
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
   const lowerBody = new THREE.Group();
@@ -2252,6 +2271,8 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
     muzzleR: null,
     shieldMesh: null,
     overclockRing: null,
+    agilityRing: null,
+    grandTheftRing: null,
     superReadyRing: null,
     healRing: null,
     teamRing: null,
@@ -2349,6 +2370,26 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
     ocRing.visible = false;
     root.add(ocRing);
     anim.overclockRing = ocRing;
+
+    const agRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.06, 1.24, 18),
+      new THREE.MeshBasicMaterial({ color: 0xf472b6, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    agRing.rotation.x = -Math.PI / 2;
+    agRing.position.y = 0.72;
+    agRing.visible = false;
+    root.add(agRing);
+    anim.agilityRing = agRing;
+
+    const gtRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.24, 1.46, 8),
+      new THREE.MeshBasicMaterial({ color: 0xec4899, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
+    );
+    gtRing.rotation.x = -Math.PI / 2;
+    gtRing.position.y = 0.08;
+    gtRing.visible = false;
+    root.add(gtRing);
+    anim.grandTheftRing = gtRing;
   }
 
   // Pomello sferico metallico HD con collare scuro, anello lucido e perni laterali incassati
@@ -2666,6 +2707,48 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
       addPomello(sock, 0.15);
     });
     }
+  } else if (heroKey === 'kat') {
+    const katGlb = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.herobots && MODEL_REGISTRY.herobots.kat) || null;
+    const useKatUnified = !!(katGlb && katGlb.unified && GLB_CACHE.has(katGlb.unified));
+    anim.isGlbHero = useKatUnified;
+
+    if (useKatUnified) {
+      buildUnifiedGlbHero('kat', katGlb.unified, upperBody, lowerBody, anim, sockets);
+    } else {
+      // Fallback procedurale felino se herobot_kat.glb non è ancora caricato
+      addToonMesh(upperBody, makeTaperedPlate(0.84, 0.56, 0.64, 0.46, 0.05), 0x312e47, { pos: [0, 1.50, 0], texName: 'speedsterHex', finish: 'armor' });
+      addToonMesh(lowerBody, makeTaperedPlate(0.60, 0.34, 0.30, 0.42, 0.045), 0x26233a, { pos: [0, 0.80, 0], finish: 'armor' });
+      sockets.socket_core.position.set(0, 1.46, 0.27);
+      upperBody.add(sockets.socket_core);
+      sockets.socket_back.position.set(0, 1.52, -0.27);
+      upperBody.add(sockets.socket_back);
+      anim.headGroup.position.set(0, 1.94, 0);
+      addToonMesh(anim.headGroup, getCachedGeo('kat_fb_head', () => new THREE.SphereGeometry(0.35, 16, 14)), 0x3b3854, { pos: [0, 0.34, 0], finish: 'armor' });
+      [-1, 1].forEach(s => {
+        addToonMesh(anim.headGroup, getCachedGeo('kat_fb_ear', () => new THREE.ConeGeometry(0.11, 0.28, 4)), 0x2d2b42, { pos: [s * 0.22, 0.68, 0], rot: [0, 0, -s * 0.24], finish: 'armor' });
+        addToonMesh(anim.headGroup, makeBeveledBox(0.16, 0.075, 0.045, 0.02, 0.008), 0xf472b6, { pos: [s * 0.135, 0.36, 0.32], rot: [0, s * 0.24, s * 0.22], emissive: 0xec4899, emissiveIntensity: 0.96, finish: 'glow', outline: false, isBodyPart: false });
+      });
+      anim.shoulderL.position.set(-0.54, 1.68, 0);
+      anim.shoulderR.position.set(0.54, 1.68, 0);
+      [-1, 1].forEach(side => {
+        const sh = side < 0 ? anim.shoulderL : anim.shoulderR;
+        addToonMesh(sh, getCachedGeo('kat_fb_bicep', () => new THREE.CylinderGeometry(0.125, 0.11, 0.43, 12)), 0x3b3854, { pos: [side * 0.02, -0.25, 0], finish: 'metal' });
+        const sock = side < 0 ? sockets.socket_arm_L : sockets.socket_arm_R;
+        sock.position.set(side * 0.02, -0.52, 0);
+        sh.add(sock);
+        addPomello(sock, 0.15);
+      });
+      anim.hipL.position.set(-0.22, 0.72, 0);
+      anim.hipR.position.set(0.22, 0.72, 0);
+      [-1, 1].forEach(side => {
+        const hip = side < 0 ? anim.hipL : anim.hipR;
+        addToonMesh(hip, makeTaperedPlate(0.29, 0.22, 0.48, 0.31, 0.045), 0x312e47, { pos: [0, -0.22, 0], finish: 'armor' });
+        const sock = side < 0 ? sockets.socket_leg_L : sockets.socket_leg_R;
+        sock.position.set(0, -0.52, 0);
+        hip.add(sock);
+        addPomello(sock, 0.15);
+      });
+    }
   } else {
     const tankGlb = (typeof MODEL_REGISTRY !== 'undefined' && MODEL_REGISTRY.herobots && MODEL_REGISTRY.herobots.tank) || null;
     const useTankUnified = !!(tankGlb && tankGlb.unified && GLB_CACHE.has(tankGlb.unified));
@@ -2820,7 +2903,7 @@ function createHerobotModel(charId, loadout, teamColorHex = null, isPlayer = fal
   const nameplateAnchor = new THREE.Object3D();
   const anchorY = (anim.isUnifiedGlbHero && typeof anim.unifiedNameplateY === 'number')
     ? anim.unifiedNameplateY
-    : (heroKey === 'base' ? (anim.isGlbHero ? 1.54 : 1.48) : (heroKey === 'speedster' ? (anim.isGlbHero ? 1.46 : 1.32) : (anim.isGlbHero ? 1.04 : 1.00)));
+    : (heroKey === 'base' ? (anim.isGlbHero ? 1.54 : 1.48) : ((heroKey === 'speedster' || heroKey === 'kat') ? (anim.isGlbHero ? 1.46 : 1.32) : (anim.isGlbHero ? 1.04 : 1.00)));
   nameplateAnchor.position.set(0, anchorY, 0);
   anim.headGroup.add(nameplateAnchor);
   anim.nameplateAnchor = nameplateAnchor;
@@ -2845,8 +2928,9 @@ function attachArmMod3D(socket, modId, side, anim) {
     socket.add(g);
 
     const mesh = addGlbPart(g, armGlbUrl, {});
+    const isPinkFlash = (modId === 'feral_claw' || modId === 'whiplash');
     const isCyanFlash = (modId === 'pulse_rifle' || modId === 'triple' || modId === 'charged_fist');
-    const flashTex = isCyanFlash ? (PROC_TEX.glowCyan || PROC_TEX.glowOrange) : (PROC_TEX.muzzleStar || PROC_TEX.glowOrange);
+    const flashTex = isPinkFlash ? (PROC_TEX.glowPink || PROC_TEX.glowPurple) : (isCyanFlash ? (PROC_TEX.glowCyan || PROC_TEX.glowOrange) : (PROC_TEX.muzzleStar || PROC_TEX.glowOrange));
     const flash = addGlowSprite(g, flashTex, 0.92, [0, 0.12, 0.85]);
     flash.visible = false;
     if (side < 0) {
@@ -2933,6 +3017,16 @@ function attachArmMod3D(socket, modId, side, anim) {
     addToonMesh(g, makeBeveledBox(0.46, 0.42, 0.44, 0.08, 0.04), 0x693c28, { pos: [0, -0.70, 0], texName: 'tankBronze', finish: 'armor' });
     addToonMesh(g, makeBeveledBox(0.38, 0.14, 0.14, 0.03, 0.015), 0x38e8ff, { pos: [0, -0.90, 0], emissive: 0x38e8ff, emissiveIntensity: 0.95, finish: 'glow', outline: false, isBodyPart: false });
     muzzleY = -0.98;
+  } else if (modId === 'feral_claw') {
+    addToonMesh(g, makeBeveledBox(0.30, 0.42, 0.30, 0.06, 0.03), 0x312e47, { pos: [0, -0.35, 0], texName: 'metalPanel', finish: 'armor' });
+    [-0.10, 0, 0.10].forEach(cx => {
+      addToonMesh(g, getCachedGeo('fc_blade', () => new THREE.ConeGeometry(0.042, 0.44, 6)), 0xf472b6, { pos: [cx, -0.76, 0], rot: [Math.PI, 0, 0], emissive: 0xec4899, emissiveIntensity: 0.92, finish: 'glow', outline: false, isBodyPart: false });
+    });
+    muzzleY = -0.94;
+  } else if (modId === 'whiplash') {
+    addToonMesh(g, makeBeveledBox(0.28, 0.46, 0.28, 0.05, 0.025), 0x312e47, { pos: [0, -0.36, 0], texName: 'metalPanel', finish: 'armor' });
+    addToonMesh(g, getCachedGeo('wl_tip', () => new THREE.CylinderGeometry(0.075, 0.10, 0.28, 12)), 0xd946ef, { pos: [0, -0.72, 0], emissive: 0xd946ef, emissiveIntensity: 0.92, finish: 'glow', outline: false, isBodyPart: false });
+    muzzleY = -0.90;
   }
 
   const flash = addGlowSprite(g, PROC_TEX.muzzleStar || PROC_TEX.glowOrange, 0.98, [0, muzzleY, 0]);
@@ -2961,12 +3055,10 @@ function attachLegMod3D(socket, modId, side, anim) {
     addToonMesh(g, makeBeveledBox(0.32, 0.21, 0.48, 0.06, 0.03), 0x364152, { pos: [0, -0.58, 0.08], finish: 'metal' });
     addToonMesh(g, makeBeveledBox(0.34, 0.055, 0.50, 0.03, 0.01), 0x1c222e, { pos: [0, -0.68, 0.08], finish: 'matte', outline: false });
     addToonMesh(g, makeBeveledBox(0.34, 0.08, 0.18, 0.02, 0.012), 0x4ce8ff, { pos: [0, -0.52, 0.25], emissive: 0x0284c7, emissiveIntensity: 0.68, finish: 'glow', isBodyPart: false });
-  } else if (modId === 'agile_boots') {
-    addToonMesh(g, getCachedGeo('ag_shin', () => new THREE.CylinderGeometry(0.142, 0.115, 0.46, 14)), 0xedf2f7, { pos: [0, -0.28, 0], texName: 'metalPanel', finish: 'armor' });
-    addToonMesh(g, makeBeveledBox(0.26, 0.18, 0.48, 0.06, 0.025), 0x16a34a, { pos: [0, -0.58, 0.09], finish: 'armor' });
-    addToonMesh(g, makeBeveledBox(0.28, 0.05, 0.50, 0.03, 0.01), 0x1b2620, { pos: [0, -0.66, 0.09], finish: 'matte', outline: false });
-    addToonMesh(g, makeBeveledBox(0.22, 0.07, 0.16, 0.02, 0.01), 0xedf2f7, { pos: [0, -0.52, 0.26], finish: 'armor' });
-    addToonMesh(g, makeTaperedPlate(0.05, 0.08, 0.24, 0.26, 0.015), 0x4ce8ff, { pos: [side * 0.15, -0.44, -0.14], rot: [0.35, 0, side * 0.18], emissive: 0x0284c7, emissiveIntensity: 0.65, finish: 'glow', isBodyPart: false });
+  } else if (modId === 'feline_paws') {
+    addToonMesh(g, makeTaperedPlate(0.26, 0.20, 0.46, 0.28, 0.04), 0x312e47, { pos: [0, -0.28, 0], texName: 'metalPanel', finish: 'armor' });
+    addToonMesh(g, makeBeveledBox(0.26, 0.18, 0.48, 0.06, 0.025), 0x26233a, { pos: [0, -0.58, 0.09], finish: 'armor' });
+    addToonMesh(g, makeBeveledBox(0.28, 0.06, 0.50, 0.03, 0.01), 0xec4899, { pos: [0, -0.66, 0.09], emissive: 0xec4899, emissiveIntensity: 0.72, finish: 'glow', outline: false, isBodyPart: false });
   } else if (modId === 'turbo') {
     addToonMesh(g, makeTaperedPlate(0.36, 0.32, 0.46, 0.36, 0.045), 0xf06d1a, { pos: [0, -0.28, 0], texName: 'metalPanel', finish: 'armor' });
     addToonMesh(g, makeBeveledBox(0.38, 0.23, 0.52, 0.06, 0.03), 0x262e3d, { pos: [0, -0.58, 0.08], finish: 'metal' });
@@ -3001,6 +3093,9 @@ function attachCoreMod3D(frontSock, backSock, modId, anim) {
   } else if (modId === 'stealth') {
     addToonMesh(frontSock, getCachedGeo('cr_st_base', () => new THREE.CylinderGeometry(0.175, 0.175, 0.07, 8)), 0x252038, { pos: [0, 0, 0.02], rot: [Math.PI / 2, 0, 0], finish: 'metal', isBodyPart: false });
     addToonMesh(frontSock, getCachedGeo('cr_st_gem', () => new THREE.OctahedronGeometry(0.145, 0)), 0xc084fc, { pos: [0, 0, 0.06], emissive: 0xa855f7, emissiveIntensity: 0.96, finish: 'glow', isBodyPart: false });
+  } else if (modId === 'agility_plus') {
+    addToonMesh(frontSock, getCachedGeo('cr_ag_base', () => new THREE.CylinderGeometry(0.175, 0.175, 0.07, 6)), 0x312e47, { pos: [0, 0, 0.02], rot: [Math.PI / 2, 0, 0], finish: 'metal', isBodyPart: false });
+    addToonMesh(frontSock, getCachedGeo('cr_ag_gem', () => new THREE.OctahedronGeometry(0.14, 0)), 0xf472b6, { pos: [0, 0, 0.06], emissive: 0xec4899, emissiveIntensity: 0.96, finish: 'glow', isBodyPart: false });
   } else if (modId === 'repair_core') {
     addToonMesh(frontSock, getCachedGeo('cr_rp_base', () => new THREE.CylinderGeometry(0.18, 0.18, 0.07, 14)), 0xedf2f7, { pos: [0, 0, 0.02], rot: [Math.PI / 2, 0, 0], finish: 'armor', isBodyPart: false });
     addToonMesh(frontSock, makeBeveledBox(0.24, 0.09, 0.08, 0.02, 0.01), 0x34d399, { pos: [0, 0, 0.05], emissive: 0x10b981, emissiveIntensity: 0.96, finish: 'glow', outline: false, isBodyPart: false });
@@ -3095,6 +3190,13 @@ const HERO_ANIM_PROFILES = {
     previewArmFlair: 0.175, previewArmL: -0.06, previewArmR: -0.04,
     strideFreq: 8.8, strideAmp: 0.48, armSwing: 0.34,
     leanFwd: 0.135, bounceH: 0.11, squashAmp: 0.108, torsoTwist: 0.15, hipRoll: 0.092
+  },
+  kat: {
+    idleSpeed: 4.0, idleBob: 0.055, idleSquash: 0.028,
+    previewTilt: 0.095, previewYaw: 0.12, previewSpreadZ: 0.068,
+    previewArmFlair: 0.13, previewArmL: -0.18, previewArmR: 0.08,
+    strideFreq: 13.8, strideAmp: 0.68, armSwing: 0.52,
+    leanFwd: 0.24, bounceH: 0.135, squashAmp: 0.082, torsoTwist: 0.23, hipRoll: 0.078
   }
 };
 
@@ -3487,6 +3589,23 @@ function animateHerobot3D(anim, t, dt, opts = {}) {
   if (anim.overclockRing) {
     anim.overclockRing.visible = !!opts.isOverclock;
     if (anim.overclockRing.visible) anim.overclockRing.rotation.z += dt * 4.5;
+  }
+
+  if (anim.agilityRing) {
+    anim.agilityRing.visible = !!opts.isAgility;
+    if (anim.agilityRing.visible) {
+      anim.agilityRing.rotation.z -= dt * 6.5;
+      anim.agilityRing.position.y = 0.72 + Math.sin(t * 14) * 0.22;
+      anim.agilityRing.scale.setScalar(1 + Math.sin(t * 12) * 0.08);
+    }
+  }
+
+  if (anim.grandTheftRing) {
+    anim.grandTheftRing.visible = !!opts.isGrandTheftArmed;
+    if (anim.grandTheftRing.visible) {
+      anim.grandTheftRing.rotation.z += dt * 3.8;
+      anim.grandTheftRing.scale.setScalar(1 + Math.sin(t * 9) * 0.1);
+    }
   }
 
   if (anim.superReadyRing) {
@@ -4841,7 +4960,8 @@ function initArena3DScene() {
   arenaScene.add(arenaAimPreviewGroup);
   arenaAimSlots.leftArm = createArmAimPreview3D();
   arenaAimSlots.rightArm = createArmAimPreview3D();
-  arenaAimPreviewGroup.add(arenaAimSlots.leftArm.grp, arenaAimSlots.rightArm.grp);
+  arenaAimSlots.stolenArm = createArmAimPreview3D();
+  arenaAimPreviewGroup.add(arenaAimSlots.leftArm.grp, arenaAimSlots.rightArm.grp, arenaAimSlots.stolenArm.grp);
 
   // Gruppo dinamico pulito ad ogni nuova partita (Fighters, Proiettili, CTF, VFX)
   arenaDynamicGroup = new THREE.Group();
@@ -5123,6 +5243,7 @@ function createArmAimPreview3D() {
 function hideArmAimPreviews3D() {
   if (arenaAimSlots.leftArm) arenaAimSlots.leftArm.grp.visible = false;
   if (arenaAimSlots.rightArm) arenaAimSlots.rightArm.grp.visible = false;
+  if (arenaAimSlots.stolenArm) arenaAimSlots.stolenArm.grp.visible = false;
 }
 
 function updateArmAimPreview3D(slotKey, opts) {
@@ -5210,6 +5331,7 @@ function createProjectileVisual3D(weaponId, colorHex, r3d, opts = {}) {
   else if (weaponId === 'triple') glowKey = 'glowPurple';
   else if (weaponId === 'cannon') glowKey = 'glowRed';
   else if (weaponId === 'pulse_rifle') glowKey = 'glowGreen';
+  else if (weaponId === 'whiplash' || weaponId === 'feral_claw') glowKey = 'glowPink';
 
   if (opts.homing) {
     const body = new THREE.Mesh(SHARED_GEO.projDart, outerMat);
@@ -5250,6 +5372,16 @@ function createProjectileVisual3D(weaponId, colorHex, r3d, opts = {}) {
     waveCore.scale.set(r3d * 0.95, r3d * 0.55, r3d * 0.72);
     grp.add(waveOuter, waveCore);
     addCachedGlowSprite(grp, 'glowOrange', r3d * 3.6, [0, 0, 0]);
+  } else if (weaponId === 'whiplash') {
+    const tipOuter = new THREE.Mesh(SHARED_GEO.projDart, outerMat);
+    tipOuter.scale.set(r3d * 1.15, r3d * 1.15, r3d * 1.55);
+    const tipCore = new THREE.Mesh(SHARED_GEO.projDart, coreMat);
+    tipCore.scale.set(r3d * 0.58, r3d * 0.58, r3d * 1.22);
+    const ring = new THREE.Mesh(SHARED_GEO.projRing, getBasicMat(0xfce7f3));
+    ring.scale.setScalar(r3d * 0.85);
+    grp.add(tipOuter, tipCore, ring);
+    grp.userData.spinRing = ring;
+    addCachedGlowSprite(grp, 'glowPink', r3d * 4.0, [0, 0, 0]);
   } else if (weaponId === 'pulse_rifle') {
     const outer = new THREE.Mesh(SHARED_GEO.projBolt, outerMat);
     outer.scale.set(r3d * 1.1, r3d * 1.1, r3d * 1.45);
@@ -5668,4 +5800,107 @@ function updateArenaBushes3D(dt, t, fighters) {
     }
     if (bg.instMesh) bg.instMesh.instanceMatrix.needsUpdate = true;
   }
+}
+
+
+// --- Effetto 3D Cono Artigliata Melee (Feral Claw) ---
+function createMeleeConeSlash3D(x, y, angle, rangePx, coneAngle, colorHex = '#ec4899') {
+  const grp = new THREE.Group();
+  const r3 = Math.max(1.2, rangePx * WORLD_SCALE);
+  const halfCone = (coneAngle || 1.35) * 0.5;
+  const col = new THREE.Color(colorHex);
+
+  // Ventaglio luminoso traslucido sul piano dell'attacco
+  const fanGeo = new THREE.CircleGeometry(r3, 18, -halfCone, halfCone * 2);
+  fanGeo.rotateX(-Math.PI / 2);
+  fanGeo.rotateY(Math.PI / 2);
+  const fanMat = new THREE.MeshBasicMaterial({
+    color: col, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+  });
+  const fanMesh = new THREE.Mesh(fanGeo, fanMat);
+  grp.add(fanMesh);
+
+  // 3 archi artiglio sovrapposti con scia rosa-bianca
+  const clawMats = [];
+  const clawMeshes = [];
+  [0.98, 0.82, 0.66].forEach((rFrac, idx) => {
+    const thick = idx === 0 ? 0.24 : 0.16;
+    const arcGeo = new THREE.RingGeometry(Math.max(0.1, r3 * rFrac - thick), r3 * rFrac, 18, 1, -halfCone, halfCone * 2);
+    arcGeo.rotateX(-Math.PI / 2);
+    arcGeo.rotateY(Math.PI / 2);
+    const arcMat = new THREE.MeshBasicMaterial({
+      color: idx === 1 ? 0xffffff : col,
+      transparent: true, opacity: idx === 1 ? 0.95 : 0.86,
+      side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    const arcMesh = new THREE.Mesh(arcGeo, arcMat);
+    arcMesh.position.y = (idx - 1) * 0.22;
+    grp.add(arcMesh);
+    clawMats.push(arcMat);
+    clawMeshes.push(arcMesh);
+  });
+
+  grp.position.set(toWorldX(x), 1.38, toWorldZ(y));
+  grp.rotation.y = angle2dToYaw3d(angle);
+  return { grp, fanMat, clawMats, clawMeshes, geos: [fanGeo, ...clawMeshes.map(m => m.geometry)] };
+}
+
+// --- Effetto 3D Frusta Energetica Dinamica (Whiplash) ---
+function createWhipLine3D(colorHex = '#d946ef', segments = 10) {
+  const grp = new THREE.Group();
+  const buildRibbon = (col, width, opacity) => {
+    const verts = new Float32Array((segments + 1) * 2 * 3);
+    const indices = [];
+    for (let i = 0; i < segments; i++) {
+      const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+      indices.push(a, b, c, b, d, c);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+    geo.setIndex(indices);
+    const mat = new THREE.MeshBasicMaterial({
+      color: col, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    grp.add(mesh);
+    return { geo, mat, width };
+  };
+  const outer = buildRibbon(colorHex, 0.42, 0.78);
+  const inner = buildRibbon(0xffffff, 0.16, 0.96);
+  return { grp, outer, inner, segments };
+}
+
+function updateWhipLine3D(whip, x1, y1, x2, y2, y3d = 1.4, waveAmp = 0.45, phase = 0) {
+  if (!whip) return;
+  const wx1 = toWorldX(x1), wz1 = toWorldZ(y1);
+  const wx2 = toWorldX(x2), wz2 = toWorldZ(y2);
+  const dx = wx2 - wx1, dz = wz2 - wz1;
+  const len = Math.hypot(dx, dz) || 0.001;
+  const nx = -dz / len, nz = dx / len;
+  const segs = whip.segments;
+
+  [whip.outer, whip.inner].forEach(rib => {
+    const pos = rib.geo.attributes.position.array;
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      const env = Math.sin(u * Math.PI);
+      const wave = Math.sin(u * Math.PI * 2.2 + phase) * waveAmp * env;
+      const cx = wx1 + dx * u + nx * wave;
+      const cz = wz1 + dz * u + nz * wave;
+      const cy = y3d + Math.sin(u * Math.PI) * 0.18;
+      const hw = rib.width * (0.55 + 0.45 * (1 - u * 0.45)) * 0.5;
+      const idx = i * 6;
+      pos[idx]     = cx + nx * hw; pos[idx + 1] = cy; pos[idx + 2] = cz + nz * hw;
+      pos[idx + 3] = cx - nx * hw; pos[idx + 4] = cy; pos[idx + 5] = cz - nz * hw;
+    }
+    rib.geo.attributes.position.needsUpdate = true;
+  });
+}
+
+function disposeWhipLine3D(whip) {
+  if (!whip) return;
+  if (whip.grp && whip.grp.parent) whip.grp.parent.remove(whip.grp);
+  if (whip.outer) { whip.outer.geo.dispose(); whip.outer.mat.dispose(); }
+  if (whip.inner) { whip.inner.geo.dispose(); whip.inner.mat.dispose(); }
 }

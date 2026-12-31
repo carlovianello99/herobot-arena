@@ -320,20 +320,22 @@ function unlockCharacterWithStarterSet(charId) {
 function createInitialState() {
   const inventory = {};
   const charLoadouts = createInitialCharLoadouts();
-  const baseDef = getCharDefaultLoadout('brawler');
-  if (baseDef) {
+  const starterUnlocked = ['brawler', 'kat'];
+  for (const cid of starterUnlocked) {
+    const def = getCharDefaultLoadout(cid);
+    if (!def) continue;
     for (const slotKey of REQUIRED_MOD_SLOTS) {
-      const itemId = baseDef[slotKey];
+      const itemId = def[slotKey];
       if (!itemId || !ITEMS[itemId]) continue;
       inventory[itemId] = (inventory[itemId] || 0) + 1;
-      charLoadouts.brawler[slotKey] = itemId;
+      charLoadouts[cid][slotKey] = itemId;
     }
   }
   return {
     coins: 150, wins: 0, fastWins: 0, highHpWins: 0, packsOpened: 0,
     killsByChar: createInitialKillsByChar(),
-    selectedChar: 'brawler', unlockedChars: ['brawler'], claimedChallenges: [],
-    claimedCharStarterSets: ['brawler'],
+    selectedChar: 'brawler', unlockedChars: [...starterUnlocked], claimedChallenges: [],
+    claimedCharStarterSets: [...starterUnlocked],
     inventory, charProgress: createInitialCharProgress(), charOverrides: createInitialCharOverrides(),
     charLoadouts,
     keybinds: { ...DEFAULT_KEYBINDS }, controlMode: detectDeviceControlMode(),
@@ -344,16 +346,19 @@ function createInitialState() {
 function mergeSavedState(saved) {
   const base = createInitialState();
   if (!saved || typeof saved !== 'object') return base;
+  let migratedLegacyMod = false;
   const mergedInventory = {};
   if (saved.inventory && typeof saved.inventory === 'object') {
-    for (const [id, qty] of Object.entries(saved.inventory)) {
+    for (const [rawId, qty] of Object.entries(saved.inventory)) {
+      const id = rawId === 'agile_boots' ? 'feline_paws' : rawId;
+      if (rawId === 'agile_boots') migratedLegacyMod = true;
       if (ITEMS[id] && typeof qty === 'number') {
         const cleanQty = Math.max(0, Math.floor(qty));
-        if (cleanQty > 0) mergedInventory[id] = cleanQty;
+        if (cleanQty > 0) mergedInventory[id] = (mergedInventory[id] || 0) + cleanQty;
       }
     }
   }
-  const unlockedChars = Array.isArray(saved.unlockedChars) ? Array.from(new Set(['brawler', ...saved.unlockedChars.filter(c => CHARACTERS[c])])) : base.unlockedChars;
+  const unlockedChars = Array.isArray(saved.unlockedChars) ? Array.from(new Set(['brawler', 'kat', ...saved.unlockedChars.filter(c => CHARACTERS[c])])) : base.unlockedChars;
   const mergedCharProgress = createInitialCharProgress();
   if (saved.charProgress && typeof saved.charProgress === 'object') {
     for (const id of Object.keys(CHARACTERS)) {
@@ -389,7 +394,9 @@ function mergeSavedState(saved) {
       if (!cl || typeof cl !== 'object') continue;
       for (const slotKey of REQUIRED_MOD_SLOTS) {
         const expectedSlot = (slotKey === 'leftArm' || slotKey === 'rightArm') ? 'arm' : slotKey;
-        const itemId = cl[slotKey];
+        const rawItemId = cl[slotKey];
+        const itemId = rawItemId === 'agile_boots' ? 'feline_paws' : rawItemId;
+        if (rawItemId === 'agile_boots') migratedLegacyMod = true;
         if (itemId && ITEMS[itemId]?.slot === expectedSlot && canClaimMod(itemId)) {
           mergedCharLoadouts[id][slotKey] = itemId;
         }
@@ -425,7 +432,7 @@ function mergeSavedState(saved) {
     mergedClaimedStarterSets.push(charId);
     migratedStarterSet = true;
   }
-  if (migratedStarterSet) {
+  if (migratedStarterSet || migratedLegacyMod) {
     pendingStarterMigrationSave = true;
   }
 

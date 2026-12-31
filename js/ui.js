@@ -4,7 +4,7 @@
 const activeInputs = new Set();
 const mobileActions = new Set();
 const mobileMove = { x: 0, y: 0 };
-const bufferedActions = { leftArm: 0, rightArm: 0, legs: 0, core: 0, override: 0 };
+const bufferedActions = { leftArm: 0, rightArm: 0, stolenArm: 0, legs: 0, core: 0, override: 0 };
 function queueBattleAction(action, duration = 0.18) {
   if (action in bufferedActions) {
     bufferedActions[action] = Math.max(bufferedActions[action], duration);
@@ -15,7 +15,8 @@ function clearBufferedActions() {
 }
 const mobileAim = {
   leftArm: { active: false, manual: false, angle: -Math.PI / 2, mag: 0, pointerId: null, seq: 0 },
-  rightArm: { active: false, manual: false, angle: -Math.PI / 2, mag: 0, pointerId: null, seq: 0 }
+  rightArm: { active: false, manual: false, angle: -Math.PI / 2, mag: 0, pointerId: null, seq: 0 },
+  stolenArm: { active: false, manual: false, angle: -Math.PI / 2, mag: 0, pointerId: null, seq: 0 }
 };
 let mobileAimSeq = 0;
 
@@ -40,7 +41,7 @@ function updatePcMouseFromClient(clientX, clientY) {
 }
 
 function resetAimControls() {
-  ['leftArm', 'rightArm'].forEach(slot => {
+  ['leftArm', 'rightArm', 'stolenArm'].forEach(slot => {
     mobileAim[slot].active = false;
     mobileAim[slot].manual = false;
     mobileAim[slot].mag = 0;
@@ -129,6 +130,7 @@ window.addEventListener('keydown', (e) => {
     if (firstPress) {
       if (e.code === state.keybinds.leftArm) queueBattleAction('leftArm', 0.16);
       if (e.code === state.keybinds.rightArm) queueBattleAction('rightArm', 0.16);
+      if (e.code === state.keybinds.stolenArm) queueBattleAction('stolenArm', 0.16);
       const canActNow = battleState && !battleState.ended && battleState.countdown <= 0 && battleState.player.hp > 0;
       if (e.code === state.keybinds.legs) { if (!canActNow || !activateLegs(battleState.player)) queueBattleAction('legs', 0.18); }
       if (e.code === state.keybinds.core) { if (!canActNow || !activateCore(battleState.player)) queueBattleAction('core', 0.18); }
@@ -152,6 +154,7 @@ window.addEventListener('mousedown', (e) => {
     if (firstPress) {
       if (code === state.keybinds.leftArm) queueBattleAction('leftArm', 0.16);
       if (code === state.keybinds.rightArm) queueBattleAction('rightArm', 0.16);
+      if (code === state.keybinds.stolenArm) queueBattleAction('stolenArm', 0.16);
       const canActNow = battleState && !battleState.ended && battleState.countdown <= 0 && battleState.player.hp > 0;
       if (code === state.keybinds.legs) { if (!canActNow || !activateLegs(battleState.player)) queueBattleAction('legs', 0.18); }
       if (code === state.keybinds.core) { if (!canActNow || !activateCore(battleState.player)) queueBattleAction('core', 0.18); }
@@ -946,11 +949,14 @@ function renderGarage() {
     const overrideItem = customOverrideId ? ITEMS[customOverrideId] : null;
     const isOverridden = Boolean(overrideItem);
 
+    const dmgLabel = defaultSuperItem.damage ? 'DANNO' : 'EFFETTO';
     const dmgValue = defaultSuperItem.damage
       ? `${defaultSuperItem.damage}${defaultSuperItem.count > 1 ? `×${defaultSuperItem.count}` : ''}`
       : (defaultSuperItem.type === 'overclock'
           ? `+25% (${defaultSuperItem.duration}s)`
-          : (defaultSuperItem.duration ? `${defaultSuperItem.duration}s` : '—'));
+          : (defaultSuperItem.type === 'grand_theft'
+              ? 'FURTO MOD'
+              : (defaultSuperItem.duration ? `${defaultSuperItem.duration}s` : '—')));
 
     defaultUltiBox.className = `relative w-full rounded-xl border-2 border-[#090d1a] px-2.5 py-2 overflow-hidden transition-all ${
       isOverridden ? 'bg-[#0c1121]' : 'bg-[#151c33]'
@@ -973,7 +979,7 @@ function renderGarage() {
           </div>
         </div>
         <div class="shrink-0 bg-[#0f172a]/90 border border-[#090d1a] rounded-lg px-2 py-1 text-center leading-tight">
-          <div class="text-[7.5px] font-black text-rose-300 tracking-wide">DANNO</div>
+          <div class="text-[7.5px] font-black text-rose-300 tracking-wide">${dmgLabel}</div>
           <div class="text-[11px] sm:text-xs font-extrabold text-white whitespace-nowrap">${dmgValue}</div>
         </div>
       </div>
@@ -1585,7 +1591,7 @@ function renderMobileLayoutEditor() {
     const meta = MOBILE_CONTROL_META[ctrlId];
     if (!meta) return;
     const activeLoadout = getCharLoadout(state.selectedChar);
-    const itemId = ctrlId === 'override' ? getEffectiveOverride(state.selectedChar) : activeLoadout[ctrlId];
+    const itemId = ctrlId === 'override' ? getEffectiveOverride(state.selectedChar) : (ctrlId === 'stolenArm' ? null : activeLoadout[ctrlId]);
     const wrap = document.createElement('div');
     wrap.className = 'mobile-ctrl-item cursor-grab';
     wrap.style.left = `${cfg.x}%`; wrap.style.top = `${cfg.y}%`; wrap.style.opacity = String(cfg.opacity ?? 0.9);

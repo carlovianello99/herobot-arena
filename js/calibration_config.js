@@ -421,6 +421,145 @@ window.GLB_CALIBRATION = {
         "legY": 1,
         "core": 1.18
       }
+    },
+    "kat": {
+      "bodyY": 0.62,
+      "bodyYNoLegs": 0.92,
+      "rootScale": 1,
+      "nameplateY": 1.46,
+      "torso": {
+        "pos": [
+          0,
+          0.56,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1.24,
+          1.24,
+          1.24
+        ]
+      },
+      "head": {
+        "pos": [
+          0,
+          -0.08,
+          0.06
+        ],
+        "rot": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1.2,
+          1.2,
+          1.2
+        ]
+      },
+      "arm": {
+        "pos": [
+          0.11,
+          -0.68,
+          -0.01
+        ],
+        "rot": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.8,
+          0.8,
+          0.8
+        ]
+      },
+      "thigh": {
+        "pos": [
+          0,
+          -0.59,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.61,
+          0.61,
+          0.61
+        ]
+      },
+      "tail": {
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "joints": {
+        "head": [
+          0,
+          1.8,
+          -0.01
+        ],
+        "shoulder": [
+          0.48,
+          1.6,
+          -0.01
+        ],
+        "armSocket": [
+          0.11,
+          -0.55,
+          -0.02
+        ],
+        "hip": [
+          0.23,
+          0.69,
+          0.01
+        ],
+        "legSocket": [
+          0,
+          -0.51,
+          0
+        ],
+        "coreSocket": [
+          0,
+          1.44,
+          0.35
+        ],
+        "backSocket": [
+          0,
+          1.44,
+          -0.31
+        ],
+        "tail": [
+          0,
+          0.72,
+          -0.22
+        ]
+      },
+      "modScales": {
+        "arm": 0.92,
+        "legXZ": 0.92,
+        "legY": 1,
+        "core": 0.9
+      }
     }
   },
   "arms": {
@@ -591,6 +730,54 @@ window.GLB_CALIBRATION = {
       ],
       "flashScale": 0.92,
       "mirrorR": false
+    },
+    "feral_claw": {
+      "pos": [
+        0,
+        -0.19,
+        0.54
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.05,
+        1.05,
+        1.05
+      ],
+      "muzzle": [
+        0,
+        0.12,
+        1.05
+      ],
+      "flashScale": 0.95,
+      "mirrorR": false
+    },
+    "whiplash": {
+      "pos": [
+        0,
+        -0.15,
+        0.54
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.08,
+        1.08,
+        1.08
+      ],
+      "muzzle": [
+        0,
+        0.11,
+        1.08
+      ],
+      "flashScale": 0.95,
+      "mirrorR": false
     }
   },
   "legs": {
@@ -648,7 +835,7 @@ window.GLB_CALIBRATION = {
       ],
       "mirrorR": false
     },
-    "agile_boots": {
+    "longdash": {
       "pos": [
         0,
         -0.73,
@@ -666,7 +853,7 @@ window.GLB_CALIBRATION = {
       ],
       "mirrorR": false
     },
-    "longdash": {
+    "feline_paws": {
       "pos": [
         0,
         -0.73,
@@ -757,6 +944,24 @@ window.GLB_CALIBRATION = {
         0.34
       ],
       "socket": "back"
+    },
+    "agility_plus": {
+      "pos": [
+        0,
+        -0.16,
+        -0.09
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.34,
+        0.34,
+        0.34
+      ],
+      "socket": "front"
     }
   },
   "heroOverrides": {
@@ -1134,6 +1339,11 @@ window.GLB_CALIBRATION = {
           "socket": "front"
         }
       }
+    },
+    "kat": {
+      "arms": {},
+      "legs": {},
+      "cores": {}
     }
   }
 };

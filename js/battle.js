@@ -60,7 +60,7 @@ function createFighter({ id, team, isPlayer, charId, loadout, x, y, diff, isCtf 
     anim3d,
     x, y, spawnX: x, spawnY: y, respawnTimer: 0,
     vx: 0, vy: 0,
-    radius: charId === 'tank' ? 26 : (charId === 'speedster' ? 20 : 22),
+    radius: charId === 'tank' ? 26 : ((charId === 'speedster' || charId === 'kat') ? 20 : 22),
     angle: initAngle,
     legYaw: initYaw,
     aimYaw: initYaw,
@@ -75,14 +75,20 @@ function createFighter({ id, team, isPlayer, charId, loadout, x, y, diff, isCtf 
     dmgReduction: ITEMS[loadout.legs]?.dmgReduction || 0,
     slowTimer: 0,
     slowMult: 1,
-    cd: { leftArm: 0, rightArm: 0, legs: 0, core: 0 },
-    ammo: { leftArm: armL.magSize, rightArm: armR.magSize },
-    maxAmmo: { leftArm: armL.magSize, rightArm: armR.magSize },
-    reload: { leftArm: 0, rightArm: 0 },
-    reloadMax: { leftArm: 0, rightArm: 0 },
-    autoReloadProg: { leftArm: 0, rightArm: 0 },
-    autoReloadIdle: { leftArm: 0, rightArm: 0 },
-    autoReloadUiSpan: { leftArm: 0, rightArm: 0 },
+    cd: { leftArm: 0, rightArm: 0, stolenArm: 0, legs: 0, core: 0 },
+    ammo: { leftArm: armL.magSize, rightArm: armR.magSize, stolenArm: 0 },
+    maxAmmo: { leftArm: armL.magSize, rightArm: armR.magSize, stolenArm: 0 },
+    reload: { leftArm: 0, rightArm: 0, stolenArm: 0 },
+    reloadMax: { leftArm: 0, rightArm: 0, stolenArm: 0 },
+    autoReloadProg: { leftArm: 0, rightArm: 0, stolenArm: 0 },
+    autoReloadIdle: { leftArm: 0, rightArm: 0, stolenArm: 0 },
+    autoReloadUiSpan: { leftArm: 0, rightArm: 0, stolenArm: 0 },
+    stolenArm: null,
+    grandTheftArmed: false,
+    agilityTimer: 0,
+    agilityDodgeChance: 0,
+    bleed: null,
+    whipPull: null,
     overrideCharge: 0,
     dashTimer: 0, dashVx: 0, dashVy: 0, dashInvuln: false,
     turboTimer: 0, shieldTimer: 0, stealthTimer: 0, flyTimer: 0, overclockTimer: 0,
@@ -293,7 +299,7 @@ function startMatch() {
     ctf: ctfObj,
     escort: escortObj,
     player, fighters,
-    projectiles: [], beams: [], particles: [], explosions: [], texts: [], scorchMarks: [], smokePuffs: [],
+    projectiles: [], beams: [], meleeSlashes: [], particles: [], explosions: [], texts: [], scorchMarks: [], smokePuffs: [],
     cam3x: startX3 * 0.72,
     cam3z: startZ3 + 16.5,
     shake: 0, countdown: 2.2, pendingEndTimer: 0, pendingVictory: null, ended: false, elapsed: 0, matchTime: 0
@@ -383,18 +389,24 @@ function setupMobileBattleControls(player) {
     joystick: { id: 'joystick', kind: 'joystick', el: joyBase, knob: joyKnob, pad: null, extraHit: 26 }
   };
 
-  ['leftArm', 'rightArm', 'legs', 'core', 'override'].forEach(actId => {
-    const cfg = state.mobileLayout[actId];
+  ['leftArm', 'rightArm', 'stolenArm', 'legs', 'core', 'override'].forEach(actId => {
+    const cfg = state.mobileLayout[actId] || DEFAULT_MOBILE_LAYOUT[actId];
+    if (!cfg) return;
     const wrap = document.createElement('div');
     wrap.className = 'mobile-ctrl-item pointer-events-auto';
     wrap.dataset.ctrlId = actId;
+    if (actId === 'stolenArm') {
+      wrap.id = 'mwrap-stolenArm';
+      wrap.style.display = player.stolenArm ? '' : 'none';
+    }
     wrap.style.left = `${cfg.x}%`;
     wrap.style.top = `${cfg.y}%`;
     wrap.style.opacity = String(cfg.opacity ?? 0.9);
     wrap.style.transform = `translate(-50%, -50%) scale(${cfg.scale * f})`;
 
-    const isArm = actId === 'leftArm' || actId === 'rightArm';
-    const btnMarkup = buildMobileCtrlMarkup(actId, player.loadout[actId], false, true, {
+    const isArm = actId === 'leftArm' || actId === 'rightArm' || actId === 'stolenArm';
+    const itemId = actId === 'stolenArm' ? player.stolenArm : player.loadout[actId];
+    const btnMarkup = buildMobileCtrlMarkup(actId, itemId, false, true, {
       infiniteAmmo: isArm && hasInfiniteArmAmmo(player, actId)
     });
     wrap.innerHTML = isArm
@@ -705,6 +717,42 @@ function setupMobileBattleControls(player) {
     resetJoy();
   };
 }
+function syncStolenArmMobileButton(player) {
+  if (!player || !player.isPlayer) return;
+  const wrap = document.getElementById('mwrap-stolenArm');
+  if (!wrap) return;
+  if (!player.stolenArm || !ITEMS[player.stolenArm]) {
+    wrap.style.display = 'none';
+    mobileActions.delete('stolenArm');
+    if (mobileAim.stolenArm) {
+      mobileAim.stolenArm.active = false;
+      mobileAim.stolenArm.manual = false;
+      mobileAim.stolenArm.pointerId = null;
+    }
+    const pad = document.getElementById('mpad-stolenArm');
+    const knob = document.getElementById('mknob-stolenArm');
+    if (pad) pad.classList.remove('aiming', 'manual');
+    if (knob) knob.style.transform = 'translate(0px, 0px)';
+    return;
+  }
+  const item = ITEMS[player.stolenArm];
+  wrap.style.display = '';
+  const iconEl = document.getElementById('micon-stolenArm');
+  const nameEl = document.getElementById('mname-stolenArm');
+  const lblEl = document.getElementById('mlbl-stolenArm');
+  if (iconEl) iconEl.innerHTML = item.icon || '🎭';
+  if (nameEl) {
+    const modName = item.name.toUpperCase();
+    nameEl.textContent = modName;
+    nameEl.style.fontSize = `${getMobileLabelFontSize(modName, true)}px`;
+    nameEl.classList.toggle('whitespace-nowrap', modName.length <= 8);
+  }
+  if (lblEl) {
+    lblEl.textContent = hasInfiniteArmAmmo(player, 'stolenArm') ? '∞' : `${player.ammo.stolenArm}/${player.maxAmmo.stolenArm}`;
+    lblEl.style.color = '#ffffff';
+  }
+}
+
 function setupBattleRosterBanner(fighters) {
   const banner = document.getElementById('battleRosterBanner');
   if (!banner) return;
@@ -1054,7 +1102,7 @@ function triggerSplashExplosion(p) {
   if (battleState.pendingVictory === null) {
     for (const f of battleState.fighters) {
       if (f.team !== p.team && f.hp > 0 && dist(p.x, p.y, f.x, f.y) <= p.splash + f.radius) {
-        damageFighter(f, p.damage, p.owner);
+        damageFighter(f, p.damage, p.owner, p.isArmShot ? { isArmHit: true } : null);
       }
     }
     for (const d of (ARENA_DESTRUCTIBLES || [])) {
@@ -1107,6 +1155,13 @@ function updatePcMouseArenaPos() {
 
 function getArmMuzzlePos2D(f, slotKey, aimAngle) {
   const ang = aimAngle !== undefined ? aimAngle : f.angle;
+  if (slotKey === 'stolenArm') {
+    return {
+      x: f.x + Math.cos(ang) * (f.radius + 8),
+      y: f.y + Math.sin(ang) * (f.radius + 8),
+      y3d: 1.45
+    };
+  }
   const muzzleObj = f.anim3d ? (slotKey === 'leftArm' ? f.anim3d.muzzleL : f.anim3d.muzzleR) : null;
   if (muzzleObj && _muzzleTmpVec) {
     // Sincronizza temporaneamente posizione, busto e posa di mira del braccio per avere la bocca arma esatta
@@ -1146,7 +1201,65 @@ function getArmMuzzlePos2D(f, slotKey, aimAngle) {
   };
 }
 
+function clearWhipPull(f) {
+  if (!f || !f.whipPull) return;
+  if (f.whipPull.whip3d && typeof disposeWhipLine3D === 'function') {
+    disposeWhipLine3D(f.whipPull.whip3d);
+  }
+  f.whipPull = null;
+}
+
+function startWhipPull(target, attacker, pullDur = 0.22) {
+  if (!target || !attacker || target.hp <= 0 || attacker.hp <= 0) return;
+  clearWhipPull(target);
+  const dx = target.x - attacker.x;
+  const dy = target.y - attacker.y;
+  const d = Math.hypot(dx, dy);
+  const stopDist = attacker.radius + target.radius + 22;
+  const nx = d > 1 ? dx / d : Math.cos(attacker.angle);
+  const ny = d > 1 ? dy / d : Math.sin(attacker.angle);
+  const destX = d > stopDist ? attacker.x + nx * stopDist : target.x;
+  const destY = d > stopDist ? attacker.y + ny * stopDist : target.y;
+  let whip3d = null;
+  if (arenaDynamicGroup && typeof createWhipLine3D === 'function') {
+    whip3d = createWhipLine3D('#d946ef', 10);
+    updateWhipLine3D(whip3d, attacker.x, attacker.y, target.x, target.y, 1.4, 0.42, 0);
+    arenaDynamicGroup.add(whip3d.grp);
+  }
+  target.whipPull = {
+    timer: pullDur,
+    maxDur: pullDur,
+    startX: target.x,
+    startY: target.y,
+    targetX: destX,
+    targetY: destY,
+    attacker,
+    whip3d
+  };
+  spawnFloatingText(target.x, target.y - 44, '🪢 AGGANCIATO!', '#f0abfc', 13);
+}
+
+function spawnMeleeConeSlash(x, y, angle, rangePx, coneAngle, colorHex) {
+  if (!battleState || !arenaDynamicGroup || typeof createMeleeConeSlash3D !== 'function') return;
+  const slash3d = createMeleeConeSlash3D(x, y, angle, rangePx, coneAngle, colorHex);
+  arenaDynamicGroup.add(slash3d.grp);
+  battleState.meleeSlashes.push({
+    slash3d,
+    life: 0.22,
+    maxLife: 0.22
+  });
+}
+
+function hasWallBlockingSegment(x1, y1, x2, y2) {
+  for (const w of ARENA_WALLS) {
+    if (segmentHitsRectT(x1, y1, x2, y2, w.x, w.y, w.w, w.h) >= 0) return true;
+  }
+  return false;
+}
+
 function fireArm(f, slotKey, aimOpts = null) {
+  const armId = getFighterArmId(f, slotKey);
+  if (!armId || !ITEMS[armId]) return false;
   const infAmmo = hasInfiniteArmAmmo(f, slotKey);
   if (f.hp <= 0 || f.reload[slotKey] > 0 || f.cd[slotKey] > 0 || (!infAmmo && f.ammo[slotKey] <= 0)) return false;
   f.autoReloadProg[slotKey] = 0;
@@ -1154,14 +1267,14 @@ function fireArm(f, slotKey, aimOpts = null) {
   f.autoReloadUiSpan[slotKey] = 0;
   revealFighterInBush(f);
   f.minimapFireTimer = 0.65;
-  const item = ITEMS[f.loadout[slotKey]] || ITEMS.blaster;
+  const item = ITEMS[armId];
   const shotAngle = (aimOpts && typeof aimOpts.angle === 'number') ? aimOpts.angle : f.angle;
 
   // Animazione 100% indipendente sul braccio + contraccolpo elastico del busto!
   if (f.anim3d) {
     if (slotKey === 'leftArm') {
       f.anim3d.aimL = 1.0; f.anim3d.recoilL = 1.0; f.anim3d.muzzleTimerL = 0.09; f.anim3d.spinL = 1.0;
-    } else {
+    } else if (slotKey === 'rightArm') {
       f.anim3d.aimR = 1.0; f.anim3d.recoilR = 1.0; f.anim3d.muzzleTimerR = 0.09; f.anim3d.spinR = 1.0;
     }
     if (typeof triggerHeroShotKick === 'function') {
@@ -1181,97 +1294,159 @@ function fireArm(f, slotKey, aimOpts = null) {
     ox = mPos.x; oy = mPos.y; y3d = mPos.y3d;
   }
 
-  spawnParticles(ox, oy, '#fef08a', 3, 65, { life: 0.14, size: 2.2, y3d });
+  if (item.isMelee) {
+    // Attacco corpo a corpo a cono (Feral Claw)
+    const cone = item.coneAngle || 1.35;
+    const halfCone = cone * 0.5;
+    const dmg = Math.round(item.damage * f.dmgMult * (f.overclockTimer > 0 ? 1.25 : 1));
+    spawnMeleeConeSlash(f.x, f.y, shotAngle, item.range, cone, item.color || '#ec4899');
+    spawnDirectionalSparks(ox, oy, Math.cos(shotAngle), Math.sin(shotAngle), item.color || '#ec4899', 6, { speed: 210, life: 0.2, spread: cone * 0.7 });
 
-  let travelDist = item.range;
-  if (item.lob) {
-    if (aimOpts && aimOpts.manual && typeof aimOpts.targetDist === 'number') {
-      travelDist = clamp(aimOpts.targetDist, 90, item.range);
-    } else if (aimOpts && aimOpts.target) {
-      travelDist = clamp(dist(ox, oy, aimOpts.target.x, aimOpts.target.y), 90, item.range);
-    } else {
-      const tgt = findNearestEnemy(f);
-      if (tgt) travelDist = clamp(dist(ox, oy, tgt.x, tgt.y), 90, item.range);
+    if (battleState.pendingVictory === null) {
+      for (const o of battleState.fighters) {
+        if (o.team === f.team || o.hp <= 0) continue;
+        const d = dist(f.x, f.y, o.x, o.y);
+        if (d > item.range + o.radius) continue;
+        const angTo = Math.atan2(o.y - f.y, o.x - f.x);
+        let diff = angTo - shotAngle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const angTol = halfCone + Math.atan2(o.radius, Math.max(18, d));
+        if (Math.abs(diff) <= angTol && (f.flyTimer > 0 || !hasWallBlockingSegment(f.x, f.y, o.x, o.y))) {
+          spawnDirectionalSparks(o.x, o.y, Math.cos(angTo), Math.sin(angTo), '#f472b6', 7, { speed: 200, life: 0.22 });
+          damageFighter(o, dmg, f, { isArmHit: true });
+        }
+      }
+      for (const cr of (ARENA_DESTRUCTIBLES || [])) {
+        if (cr.destroyed) continue;
+        const cx = cr.x + cr.w / 2, cy = cr.y + cr.h / 2;
+        const d = dist(f.x, f.y, cx, cy);
+        if (d > item.range + Math.max(cr.w, cr.h) * 0.55) continue;
+        const angTo = Math.atan2(cy - f.y, cx - f.x);
+        let diff = angTo - shotAngle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) <= halfCone + 0.35) {
+          damageDestructibleCrate(cr, dmg);
+        }
+      }
+      if (battleState.escort && f.team === battleState.escort.defendTeam && !battleState.escort.recovering) {
+        const esc = battleState.escort;
+        const d = dist(f.x, f.y, esc.x, esc.y);
+        if (d <= item.range + esc.radius) {
+          const angTo = Math.atan2(esc.y - f.y, esc.x - f.x);
+          let diff = angTo - shotAngle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          if (Math.abs(diff) <= halfCone + Math.atan2(esc.radius, Math.max(18, d))) {
+            damageEscortRobot(dmg, f);
+          }
+        }
+      }
     }
-  }
-  const lifeDur = item.lob
-    ? Math.max(0.28, travelDist / item.projSpeed)
-    : (item.range / item.projSpeed) + 0.15;
+  } else {
+    spawnParticles(ox, oy, '#fef08a', 3, 65, { life: 0.14, size: 2.2, y3d });
 
-  for (let i = 0; i < item.count; i++) {
-    const ang = shotAngle
-      + (item.count === 1 ? 0 : ((i / (item.count - 1)) - 0.5) * item.spread)
-      + (f.team === 'red' ? (Math.random() - 0.5) * battleState.diff.aimJitter : 0);
-
-    const r3d = Math.max(0.18, item.projRadius * WORLD_SCALE * 1.2);
-    const weaponId = item.id || 'blaster';
-    const mesh = createProjectileVisual3D(weaponId, item.color, r3d, { lob: !!item.lob });
-    mesh.position.set(toWorldX(ox), y3d, toWorldZ(oy));
-    mesh.rotation.y = angle2dToYaw3d(ang);
-    if (arenaDynamicGroup) arenaDynamicGroup.add(mesh);
-
-    const trailW = weaponId === 'cannon' ? 0.56 : (weaponId === 'triple' ? 0.44 : (weaponId === 'minigun' ? 0.22 : 0.32));
-    const trail = (!item.lob && arenaDynamicGroup)
-      ? createRibbonTrail3D(item.color, trailW, state.quality3d === 'hd' ? 6 : 4)
-      : null;
-    if (trail) {
-      updateRibbonTrail3D(trail, toWorldX(ox), y3d, toWorldZ(oy));
-      arenaDynamicGroup.add(trail.mesh);
+    let travelDist = item.range;
+    if (item.lob) {
+      if (aimOpts && aimOpts.manual && typeof aimOpts.targetDist === 'number') {
+        travelDist = clamp(aimOpts.targetDist, 90, item.range);
+      } else if (aimOpts && aimOpts.target) {
+        travelDist = clamp(dist(ox, oy, aimOpts.target.x, aimOpts.target.y), 90, item.range);
+      } else {
+        const tgt = findNearestEnemy(f);
+        if (tgt) travelDist = clamp(dist(ox, oy, tgt.x, tgt.y), 90, item.range);
+      }
     }
+    const lifeDur = item.lob
+      ? Math.max(0.28, travelDist / item.projSpeed)
+      : (item.range / item.projSpeed) + 0.15;
 
-    let shadowMesh = null;
-    let lobTarget = null;
-    if (item.lob && arenaDynamicGroup) {
-      shadowMesh = new THREE.Mesh(SHARED_GEO.shadowDisc, getCachedProjMat(0x090d1a, 0.42));
-      shadowMesh.rotation.x = -Math.PI / 2;
-      shadowMesh.scale.setScalar(r3d * 1.25);
-      shadowMesh.position.set(toWorldX(ox), 0.04, toWorldZ(oy));
-      arenaDynamicGroup.add(shadowMesh);
+    for (let i = 0; i < item.count; i++) {
+      const ang = shotAngle
+        + (item.count === 1 ? 0 : ((i / (item.count - 1)) - 0.5) * item.spread)
+        + (f.team === 'red' ? (Math.random() - 0.5) * battleState.diff.aimJitter : 0);
 
-      // Cerchio di atterraggio a terra con riempimento progressivo fino all'esplosione
-      const landX = clamp(ox + Math.cos(ang) * travelDist, 12, ARENA_W - 12);
-      const landY = clamp(oy + Math.sin(ang) * travelDist, 12, ARENA_H - 12);
-      const splashR3 = Math.max(0.6, (item.splash || 68) * WORLD_SCALE);
-      const tGrp = new THREE.Group();
-      tGrp.position.set(toWorldX(landX), 0.055, toWorldZ(landY));
-      const tCol = f.team === 'blue' ? 0xf97316 : 0xf43f5e;
-      const outerR = new THREE.Mesh(
-        SHARED_GEO.ringUnit,
-        new THREE.MeshBasicMaterial({ color: tCol, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false })
-      );
-      outerR.rotation.x = -Math.PI / 2;
-      outerR.scale.setScalar(splashR3);
-      const fillDisc = new THREE.Mesh(
-        SHARED_GEO.fillDiscUnit,
-        new THREE.MeshBasicMaterial({ color: tCol, side: THREE.DoubleSide, transparent: true, opacity: 0.26, depthWrite: false })
-      );
-      fillDisc.rotation.x = -Math.PI / 2;
-      fillDisc.position.y = 0.005;
-      fillDisc.scale.setScalar(0.05);
-      tGrp.add(outerR, fillDisc);
-      arenaDynamicGroup.add(tGrp);
-      lobTarget = { grp: tGrp, outerR, fillDisc, splashR3 };
+      const r3d = Math.max(0.18, item.projRadius * WORLD_SCALE * 1.2);
+      const weaponId = item.id || 'blaster';
+      const mesh = createProjectileVisual3D(weaponId, item.color, r3d, { lob: !!item.lob });
+      mesh.position.set(toWorldX(ox), y3d, toWorldZ(oy));
+      mesh.rotation.y = angle2dToYaw3d(ang);
+      if (arenaDynamicGroup) arenaDynamicGroup.add(mesh);
+
+      const trailW = weaponId === 'cannon' ? 0.56 : (weaponId === 'triple' ? 0.44 : (weaponId === 'minigun' ? 0.22 : 0.32));
+      const trail = (!item.lob && !item.isWhip && arenaDynamicGroup)
+        ? createRibbonTrail3D(item.color, trailW, state.quality3d === 'hd' ? 6 : 4)
+        : null;
+      if (trail) {
+        updateRibbonTrail3D(trail, toWorldX(ox), y3d, toWorldZ(oy));
+        arenaDynamicGroup.add(trail.mesh);
+      }
+
+      let whip3d = null;
+      if (item.isWhip && arenaDynamicGroup && typeof createWhipLine3D === 'function') {
+        whip3d = createWhipLine3D(item.color || '#d946ef', 10);
+        updateWhipLine3D(whip3d, ox, oy, ox, oy, y3d, 0.35, 0);
+        arenaDynamicGroup.add(whip3d.grp);
+      }
+
+      let shadowMesh = null;
+      let lobTarget = null;
+      if (item.lob && arenaDynamicGroup) {
+        shadowMesh = new THREE.Mesh(SHARED_GEO.shadowDisc, getCachedProjMat(0x090d1a, 0.42));
+        shadowMesh.rotation.x = -Math.PI / 2;
+        shadowMesh.scale.setScalar(r3d * 1.25);
+        shadowMesh.position.set(toWorldX(ox), 0.04, toWorldZ(oy));
+        arenaDynamicGroup.add(shadowMesh);
+
+        // Cerchio di atterraggio a terra con riempimento progressivo fino all'esplosione
+        const landX = clamp(ox + Math.cos(ang) * travelDist, 12, ARENA_W - 12);
+        const landY = clamp(oy + Math.sin(ang) * travelDist, 12, ARENA_H - 12);
+        const splashR3 = Math.max(0.6, (item.splash || 68) * WORLD_SCALE);
+        const tGrp = new THREE.Group();
+        tGrp.position.set(toWorldX(landX), 0.055, toWorldZ(landY));
+        const tCol = f.team === 'blue' ? 0xf97316 : 0xf43f5e;
+        const outerR = new THREE.Mesh(
+          SHARED_GEO.ringUnit,
+          new THREE.MeshBasicMaterial({ color: tCol, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false })
+        );
+        outerR.rotation.x = -Math.PI / 2;
+        outerR.scale.setScalar(splashR3);
+        const fillDisc = new THREE.Mesh(
+          SHARED_GEO.fillDiscUnit,
+          new THREE.MeshBasicMaterial({ color: tCol, side: THREE.DoubleSide, transparent: true, opacity: 0.26, depthWrite: false })
+        );
+        fillDisc.rotation.x = -Math.PI / 2;
+        fillDisc.position.y = 0.005;
+        fillDisc.scale.setScalar(0.05);
+        tGrp.add(outerR, fillDisc);
+        arenaDynamicGroup.add(tGrp);
+        lobTarget = { grp: tGrp, outerR, fillDisc, splashR3 };
+      }
+
+      battleState.projectiles.push({
+        owner: f, team: f.team, weaponId, isArmShot: true,
+        x: ox, y: oy, y3dBase: y3d,
+        vx: Math.cos(ang) * item.projSpeed,
+        vy: Math.sin(ang) * item.projSpeed,
+        radius: item.projRadius,
+        damage: Math.round(item.damage * f.dmgMult * (f.overclockTimer > 0 ? 1.25 : 1)),
+        color: item.color,
+        lob: !!item.lob,
+        isWhip: !!item.isWhip,
+        pullDur: item.pullDur || 0.22,
+        whip3d,
+        splash: item.splash || 0,
+        slowMult: item.slowMult || 1,
+        slowDur: item.slowDur || 0,
+        homing: false,
+        maxRange: item.lob ? travelDist : item.range,
+        traveled: 0,
+        life: lifeDur,
+        maxLife: lifeDur,
+        mesh, shadowMesh, trail, lobTarget
+      });
     }
-
-    battleState.projectiles.push({
-      owner: f, team: f.team, weaponId,
-      x: ox, y: oy, y3dBase: y3d,
-      vx: Math.cos(ang) * item.projSpeed,
-      vy: Math.sin(ang) * item.projSpeed,
-      radius: item.projRadius,
-      damage: Math.round(item.damage * f.dmgMult * (f.overclockTimer > 0 ? 1.25 : 1)),
-      color: item.color,
-      lob: !!item.lob,
-      splash: item.splash || 0,
-      slowMult: item.slowMult || 1,
-      slowDur: item.slowDur || 0,
-      homing: false,
-      maxRange: item.lob ? travelDist : item.range,
-      traveled: 0,
-      life: lifeDur,
-      maxLife: lifeDur,
-      mesh, shadowMesh, trail, lobTarget
-    });
   }
 
   const effCd = getEffectiveArmCooldown(f, slotKey);
@@ -1293,7 +1468,7 @@ function fireArm(f, slotKey, aimOpts = null) {
     }
   }
 
-  playSound(item.damage >= 110 ? 'heavy' : 'shoot');
+  playSound(item.isMelee ? 'dash' : (item.damage >= 110 ? 'heavy' : 'shoot'));
   return true;
 }
 
@@ -1340,6 +1515,11 @@ function activateCore(f) {
     f.flyTimer = item.duration;
     spawnParticles(f.x, f.y, '#facc15', 14, 150);
     spawnFloatingText(f.x, f.y - 34, '✈️ VOLO!', '#fde047', 15);
+  } else if (item.type === 'agility') {
+    f.agilityTimer = item.duration || 3.5;
+    f.agilityDodgeChance = item.dodgeChance || 0.40;
+    spawnParticles(f.x, f.y, '#f472b6', 14, 135);
+    spawnFloatingText(f.x, f.y - 34, '⚡ AGILITÀ +40%!', '#f9a8d4', 15);
   }
   return true;
 }
@@ -1347,7 +1527,8 @@ function activateCore(f) {
 function activateOverride(f) {
   if (f.overrideCharge < 100 || f.hp <= 0) return false;
   const item = ITEMS[f.loadout.override] || ITEMS.superlaser;
-  if (item.type !== 'overclock') {
+  if (item.type === 'grand_theft' && f.grandTheftArmed) return false;
+  if (item.type !== 'overclock' && item.type !== 'grand_theft') {
     revealFighterInBush(f);
     f.minimapFireTimer = 0.85;
     if (f.isPlayer && (item.type === 'laser' || item.type === 'missiles')) {
@@ -1355,7 +1536,7 @@ function activateOverride(f) {
         updatePcMouseArenaPos();
         const dx = pcMouse.arenaX - f.x, dy = pcMouse.arenaY - f.y;
         if (Math.hypot(dx, dy) > 4) f.angle = Math.atan2(dy, dx);
-      } else if (state.controlMode === 'mobile' && !mobileAim.leftArm.manual && !mobileAim.rightArm.manual) {
+      } else if (state.controlMode === 'mobile' && !mobileAim.leftArm.manual && !mobileAim.rightArm.manual && !mobileAim.stolenArm.manual) {
         const tgt = findNearestEnemy(f);
         if (tgt) f.angle = Math.atan2(tgt.y - f.y, tgt.x - f.x);
       }
@@ -1394,11 +1575,13 @@ function activateOverride(f) {
       if (o.team !== f.team && o.hp > 0) {
         const d = dist(f.x, f.y, o.x, o.y);
         if (d <= item.radius) {
-          damageFighter(o, Math.round(item.damage * f.dmgMult), f);
-          const pushAng = Math.atan2(o.y - f.y, o.x - f.x);
-          o.x += Math.cos(pushAng) * 44;
-          o.y += Math.sin(pushAng) * 44;
-          resolveWallCollision(o);
+          const landed = damageFighter(o, Math.round(item.damage * f.dmgMult), f);
+          if (landed && o.hp > 0) {
+            const pushAng = Math.atan2(o.y - f.y, o.x - f.x);
+            o.x += Math.cos(pushAng) * 44;
+            o.y += Math.sin(pushAng) * 44;
+            resolveWallCollision(o);
+          }
         }
       }
     }
@@ -1432,27 +1615,45 @@ function activateOverride(f) {
     f.overclockTimer = item.duration;
     spawnParticles(f.x, f.y, '#facc15', 18, 160);
     spawnFloatingText(f.x, f.y - 36, '🌟 OVERCLOCK!', '#fde047', 17);
+  } else if (item.type === 'grand_theft') {
+    f.grandTheftArmed = true;
+    spawnParticles(f.x, f.y, '#ec4899', 18, 165);
+    spawnFloatingText(f.x, f.y - 38, '🎭 GRAND THEFT!', '#f472b6', 17);
   }
   return true;
 }
 
 function damageFighter(target, amount, attacker, opts = null) {
-  if (target.hp <= 0 || (target.dashTimer > 0 && target.dashInvuln)) return;
-  if (target.shieldTimer > 0) {
-    spawnParticles(target.x, target.y, '#7dd3fc', 5, 110);
-    spawnFloatingText(target.x, target.y - 26, 'BLOCCATO', '#7dd3fc', 13);
-    return;
+  if (target.hp <= 0) return false;
+  const isBleed = !!(opts && opts.isBleed);
+
+  if (!isBleed) {
+    if (target.dashTimer > 0 && target.dashInvuln) return false;
+    if (target.shieldTimer > 0) {
+      spawnParticles(target.x, target.y, '#7dd3fc', 5, 110);
+      spawnFloatingText(target.x, target.y - 26, 'BLOCCATO', '#7dd3fc', 13);
+      return false;
+    }
+    // Passiva Speedster (20%) o Nucleo Agility Plus (40%): schiva colpo e annulla danni + effetti/CC
+    const speedsterDodged = target.charId === 'speedster' && isFighterPassiveActive(target) && Math.random() < 0.20;
+    const agilityDodged = !speedsterDodged && target.agilityTimer > 0 && Math.random() < (target.agilityDodgeChance || 0.40);
+    if (speedsterDodged || agilityDodged) {
+      playSound('dash');
+      spawnParticles(target.x, target.y, '#fde047', 6, 135, { life: 0.28, size: 2.8 });
+      spawnFloatingText(target.x, target.y - 30, 'SCHIVATO!', '#fde047', 14);
+      return false;
+    }
   }
-  // Passiva Speedster (Catch Me If You Can): 20% di schivare ogni colpo con TURBOOTS equipaggiati
-  if (target.charId === 'speedster' && isFighterPassiveActive(target) && Math.random() < 0.20) {
-    playSound('dash');
-    spawnParticles(target.x, target.y, '#fde047', 6, 135, { life: 0.28, size: 2.8 });
-    spawnFloatingText(target.x, target.y - 30, 'SCHIVATO!', '#fde047', 14);
-    return;
+
+  // Passiva Tank (Armored Skin) & riduzioni: ignorate dal sanguinamento Deep Wounds
+  let finalAmount;
+  if (isBleed) {
+    finalAmount = Math.max(1, Math.round(amount));
+  } else {
+    const armoredSkinMult = (target.charId === 'tank' && isFighterPassiveActive(target)) ? 0.5 : 1;
+    finalAmount = Math.max(1, Math.round(amount * (1 - (target.dmgReduction || 0)) * armoredSkinMult));
   }
-  // Passiva Tank (Armored Skin): danno dimezzato dal 35% HP in giù con Charged Fist equipaggiato
-  const armoredSkinMult = (target.charId === 'tank' && isFighterPassiveActive(target)) ? 0.5 : 1;
-  const finalAmount = Math.max(1, Math.round(amount * (1 - (target.dmgReduction || 0)) * armoredSkinMult));
+
   target.hp = Math.max(0, target.hp - finalAmount);
   target.hitFlash = 0.14;
   if (target.hp > 0 && target.anim3d && typeof triggerHeroHurt === 'function') {
@@ -1463,20 +1664,44 @@ function damageFighter(target, amount, attacker, opts = null) {
     attacker.overrideCharge = Math.min(100, attacker.overrideCharge + finalAmount * 0.11);
   }
   playSound('hit');
-  spawnParticles(target.x, target.y, target.color, 6, 130);
-  spawnFloatingText(target.x, target.y - 28, `-${finalAmount}`, target.team === 'red' ? '#fde047' : '#fb7185', 16);
+  spawnParticles(target.x, target.y, isBleed ? '#e11d48' : target.color, 6, 130);
+  spawnFloatingText(
+    target.x, target.y - 28,
+    isBleed ? `🩸 -${finalAmount}` : `-${finalAmount}`,
+    isBleed ? '#fb7185' : (target.team === 'red' ? '#fde047' : '#fb7185'),
+    isBleed ? 15 : 16
+  );
 
-  if (opts && opts.slowDur > 0 && target.hp > 0) {
+  if (!isBleed && opts && opts.slowDur > 0 && target.hp > 0) {
     target.slowTimer = Math.max(target.slowTimer || 0, opts.slowDur);
     target.slowMult = Math.min(target.slowMult || 1, opts.slowMult || 0.8);
     spawnParticles(target.x, target.y, '#38bdf8', 5, 95);
     spawnFloatingText(target.x, target.y - 46, '🐌 -20% VEL', '#7dd3fc', 12);
   }
 
+  if (!isBleed && opts && opts.isWhip && target.hp > 0 && attacker && attacker.hp > 0) {
+    startWhipPull(target, attacker, opts.pullDur || 0.22);
+  }
+
+  // Passiva Kat (Deep Wounds): si applica sui colpi (inclusa MOD rubata) e resetta il timer dei 3 tick
+  if (!isBleed && opts && opts.isArmHit && target.hp > 0 && attacker && attacker.charId === 'kat' && target.team !== attacker.team && isFighterPassiveActive(attacker)) {
+    const wasBleeding = !!target.bleed;
+    target.bleed = { ticksLeft: 3, timer: 1.5, attacker, fxTimer: 0.25 };
+    if (!wasBleeding) {
+      spawnFloatingText(target.x, target.y - 48, '🩸 SANGUINA!', '#f43f5e', 13);
+    }
+  }
+
   if (target.hp <= 0) {
     target.hitFlash = 0;
     target.minimapFireTimer = 0;
-    ['leftArm', 'rightArm'].forEach(k => {
+    target.bleed = null;
+    target.agilityTimer = 0;
+    target.grandTheftArmed = false;
+    target.stolenArm = null;
+    clearWhipPull(target);
+    if (target.isPlayer) syncStolenArmMobileButton(target);
+    ['leftArm', 'rightArm', 'stolenArm'].forEach(k => {
       target.autoReloadProg[k] = 0;
       target.autoReloadIdle[k] = 0;
       target.autoReloadUiSpan[k] = 0;
@@ -1502,11 +1727,37 @@ function damageFighter(target, amount, attacker, opts = null) {
     if (battleState?.ctf || battleState?.escort) {
       target.respawnTimer = 5.0;
     }
+    // Ulti Grand Theft: su eliminazione (anche da sanguinamento) ruba la MOD braccio con DMG/s più alto
+    if (attacker && attacker.hp > 0 && attacker.team !== target.team && attacker.grandTheftArmed) {
+      const lId = target.loadout?.leftArm;
+      const rId = target.loadout?.rightArm;
+      const lDps = getArmDps(lId);
+      const rDps = getArmDps(rId);
+      const bestArmId = rDps > lDps ? rId : (lId || rId);
+      if (bestArmId && ITEMS[bestArmId]) {
+        attacker.grandTheftArmed = false;
+        attacker.stolenArm = bestArmId;
+        const stItem = ITEMS[bestArmId];
+        attacker.cd.stolenArm = 0;
+        attacker.ammo.stolenArm = stItem.magSize;
+        attacker.maxAmmo.stolenArm = stItem.magSize;
+        attacker.reload.stolenArm = 0;
+        attacker.reloadMax.stolenArm = 0;
+        attacker.autoReloadProg.stolenArm = 0;
+        attacker.autoReloadIdle.stolenArm = 0;
+        attacker.autoReloadUiSpan.stolenArm = 0;
+        playSound('super');
+        spawnParticles(attacker.x, attacker.y, '#ec4899', 16, 175);
+        spawnFloatingText(attacker.x, attacker.y - 44, `🎭 RUBATA: ${stItem.name.toUpperCase()}!`, '#f472b6', 16);
+        if (attacker.isPlayer) syncStolenArmMobileButton(attacker);
+      }
+    }
     if (attacker?.isPlayer && target.team !== attacker.team) {
       state.killsByChar[attacker.charId] = (state.killsByChar[attacker.charId] || 0) + 1;
       saveState();
     }
   }
+  return true;
 }
 
 function resolveWallCollision(f) {
@@ -1774,12 +2025,15 @@ function steerAroundWalls(f, gx, gy) {
 }
 
 function tryAiFireArms(f, d) {
-  ['leftArm', 'rightArm'].forEach(slotKey => {
-    const w = ITEMS[f.loadout[slotKey]] || ITEMS.blaster;
+  const slots = f.stolenArm ? ['leftArm', 'rightArm', 'stolenArm'] : ['leftArm', 'rightArm'];
+  slots.forEach(slotKey => {
+    const armId = getFighterArmId(f, slotKey);
+    const w = armId ? ITEMS[armId] : null;
+    if (!w) return;
     const hasShot = hasInfiniteArmAmmo(f, slotKey) || f.ammo[slotKey] > 0;
     if (f.cd[slotKey] <= 0 && f.reload[slotKey] <= 0 && hasShot && d <= w.range) {
       fireArm(f, slotKey);
-      if (slotKey === 'leftArm') f.firingL = true; else f.firingR = true;
+      if (slotKey === 'leftArm') f.firingL = true; else if (slotKey === 'rightArm') f.firingR = true;
     }
   });
 }
@@ -2036,6 +2290,12 @@ function updateBattle(dt) {
             f.dashTimer = 0;
             f.turboTimer = 0;
             f.overclockTimer = 0;
+            f.agilityTimer = 0;
+            f.grandTheftArmed = false;
+            f.stolenArm = null;
+            f.bleed = null;
+            clearWhipPull(f);
+            if (f.isPlayer) syncStolenArmMobileButton(f);
             f.slowTimer = 0;
             f.slowMult = 1;
             f.inBush = false;
@@ -2082,13 +2342,14 @@ function updateBattle(dt) {
         continue;
       }
 
-      ['leftArm', 'rightArm', 'legs', 'core'].forEach(k => { f.cd[k] = Math.max(0, f.cd[k] - dt); });
+      ['leftArm', 'rightArm', 'stolenArm', 'legs', 'core'].forEach(k => { f.cd[k] = Math.max(0, (f.cd[k] || 0) - dt); });
       const reloadRate = f.overclockTimer > 0 ? 2.0 : 1.0;
-      ['leftArm', 'rightArm'].forEach(k => {
+      const activeArmSlots = f.stolenArm ? ['leftArm', 'rightArm', 'stolenArm'] : ['leftArm', 'rightArm'];
+      activeArmSlots.forEach(k => {
         if (f.reload[k] > 0) {
           f.reload[k] = Math.max(0, f.reload[k] - dt * reloadRate);
           if (f.reload[k] === 0) {
-            const w = ITEMS[f.loadout[k]] || ITEMS.blaster;
+            const w = ITEMS[getFighterArmId(f, k)] || ITEMS.blaster;
             f.ammo[k] = w.magSize;
             f.maxAmmo[k] = w.magSize;
             f.reloadMax[k] = 0;
@@ -2102,6 +2363,31 @@ function updateBattle(dt) {
       f.stealthTimer = Math.max(0, f.stealthTimer - dt);
       f.flyTimer = Math.max(0, f.flyTimer - dt);
       f.overclockTimer = Math.max(0, f.overclockTimer - dt);
+      f.agilityTimer = Math.max(0, (f.agilityTimer || 0) - dt);
+
+      // Tick sanguinamento passiva Deep Wounds (10% HP max ogni 1.5s, 3 tick, true damage)
+      if (f.bleed && f.hp > 0) {
+        f.bleed.timer -= dt;
+        f.bleed.fxTimer = (f.bleed.fxTimer || 0) - dt;
+        if (f.bleed.fxTimer <= 0) {
+          f.bleed.fxTimer = 0.30;
+          if (!isFighterHiddenFrom(f, 'blue')) {
+            spawnParticles(f.x, f.y, '#e11d48', 2, 55, { upward: true, spread: 18, life: 0.34, size: 2.6 });
+          }
+        }
+        if (f.bleed.timer <= 0) {
+          const bleedDmg = Math.max(1, Math.round(f.maxHp * 0.10));
+          const bleedAttacker = f.bleed.attacker;
+          f.bleed.ticksLeft -= 1;
+          if (f.bleed.ticksLeft > 0) {
+            f.bleed.timer = 1.5;
+          } else {
+            f.bleed = null;
+          }
+          damageFighter(f, bleedDmg, bleedAttacker, { isBleed: true });
+          if (f.hp <= 0) continue;
+        }
+      }
       f.hitFlash = Math.max(0, f.hitFlash - dt);
       f.bushRevealTimer = Math.max(0, f.bushRevealTimer - dt);
       f.bushHealFxTimer = Math.max(0, f.bushHealFxTimer - dt);
@@ -2122,11 +2408,14 @@ function updateBattle(dt) {
         const nearestTgt = findNearestEnemy(f);
         const holdL = isActionActive('leftArm');
         const holdR = isActionActive('rightArm');
+        const holdS = !!(f.stolenArm && isActionActive('stolenArm'));
         const bufL = typeof bufferedActions !== 'undefined' && bufferedActions.leftArm > 0;
         const bufR = typeof bufferedActions !== 'undefined' && bufferedActions.rightArm > 0;
+        const bufS = !!(f.stolenArm && typeof bufferedActions !== 'undefined' && bufferedActions.stolenArm > 0);
         const wantL = holdL || bufL;
         const wantR = holdR || bufR;
-        f._wantFire = { leftArm: !!holdL, rightArm: !!holdR };
+        const wantS = holdS || bufS;
+        f._wantFire = { leftArm: !!holdL, rightArm: !!holdR, stolenArm: !!holdS };
 
         if (typeof bufferedActions !== 'undefined') {
           if (bufferedActions.legs > 0 && activateLegs(f)) bufferedActions.legs = 0;
@@ -2138,7 +2427,7 @@ function updateBattle(dt) {
         // - Mobile: tap/centro = mira automatica al centro del nemico più vicino; trascinamento = manuale immediata nella direzione puntata
         // - PC: segue il cursore del mouse (fallback a mira automatica solo se il mouse non è ancora entrato)
         const resolveArmAim = (slotKey) => {
-          const item = ITEMS[f.loadout[slotKey]] || ITEMS.blaster;
+          const item = ITEMS[getFighterArmId(f, slotKey)] || ITEMS.blaster;
           let baseAngle = moveAngle !== null ? moveAngle : f.angle;
           let manual = false;
           let target = null;
@@ -2226,17 +2515,20 @@ function updateBattle(dt) {
 
         const aimL = wantL ? resolveArmAim('leftArm') : null;
         const aimR = wantR ? resolveArmAim('rightArm') : null;
+        const aimS = wantS ? resolveArmAim('stolenArm') : null;
 
         // Orientamento del personaggio:
         // guarda verso la direzione di movimento, tranne quando spara (guarda verso la direzione di sparo)
         f.fireFaceTimer = Math.max(0, (f.fireFaceTimer || 0) - dt);
+        const activeAims = [
+          aimL ? { aim: aimL, seq: mobileAim.leftArm.seq } : null,
+          aimR ? { aim: aimR, seq: mobileAim.rightArm.seq } : null,
+          aimS ? { aim: aimS, seq: mobileAim.stolenArm.seq } : null
+        ].filter(Boolean);
         let primaryAim = null;
-        if (aimL && aimR) {
-          if (aimL.manual && !aimR.manual) primaryAim = aimL;
-          else if (aimR.manual && !aimL.manual) primaryAim = aimR;
-          else primaryAim = (mobileAim.leftArm.seq >= mobileAim.rightArm.seq) ? aimL : aimR;
-        } else {
-          primaryAim = aimR || aimL;
+        if (activeAims.length > 0) {
+          activeAims.sort((a, b) => (Number(b.aim.manual) - Number(a.aim.manual)) || (b.seq - a.seq));
+          primaryAim = activeAims[0].aim;
         }
 
         if (primaryAim) {
@@ -2250,7 +2542,7 @@ function updateBattle(dt) {
         }
 
         // Mirino Lock-On visibile solo quando è attiva la mira automatica (non manuale)
-        const usingManual = (aimL && aimL.manual) || (aimR && aimR.manual) || (state.controlMode === 'pc' && pcMouse.hasAim);
+        const usingManual = (aimL && aimL.manual) || (aimR && aimR.manual) || (aimS && aimS.manual) || (state.controlMode === 'pc' && pcMouse.hasAim);
         playerLockedTarget = usingManual ? null : nearestTgt;
 
         if (wantL && f.reload.leftArm <= 0) {
@@ -2261,6 +2553,9 @@ function updateBattle(dt) {
           if (fireArm(f, 'rightArm', aimR) && typeof bufferedActions !== 'undefined') bufferedActions.rightArm = 0;
           f.firingR = true;
         }
+        if (wantS && f.stolenArm && f.reload.stolenArm <= 0) {
+          if (fireArm(f, 'stolenArm', aimS) && typeof bufferedActions !== 'undefined') bufferedActions.stolenArm = 0;
+        }
         if (typeof bufferedActions !== 'undefined') {
           for (const k in bufferedActions) {
             if (bufferedActions[k] > 0) bufferedActions[k] = Math.max(0, bufferedActions[k] - dt);
@@ -2270,14 +2565,15 @@ function updateBattle(dt) {
         // Salva le anteprime da aggiornare dopo la risoluzione del movimento del frame
         f._pendingAimL = holdL ? aimL : null;
         f._pendingAimR = holdR ? aimR : null;
+        f._pendingAimS = holdS ? aimS : null;
       } else {
-        f._wantFire = { leftArm: false, rightArm: false };
+        f._wantFire = { leftArm: false, rightArm: false, stolenArm: false };
         updateAI(f, dt);
       }
 
       // Ricarica automatica parziale dopo inattività pari a reloadTime (grafica dopo 0.5s)
-      ['leftArm', 'rightArm'].forEach(k => {
-        const w = ITEMS[f.loadout[k]] || ITEMS.blaster;
+      activeArmSlots.forEach(k => {
+        const w = ITEMS[getFighterArmId(f, k)] || ITEMS.blaster;
         const holding = !!(f._wantFire && f._wantFire[k]);
         const canAutoReload = !hasInfiniteArmAmmo(f, k) && f.reload[k] <= 0 && f.ammo[k] > 0 && f.ammo[k] < f.maxAmmo[k];
         if (!canAutoReload || holding) {
@@ -2301,7 +2597,26 @@ function updateBattle(dt) {
         }
       });
 
-      if (f.dashTimer > 0) {
+      if (f.whipPull) {
+        const wp = f.whipPull;
+        wp.timer -= dt;
+        const prog = 1 - clamp(wp.timer / (wp.maxDur || 0.22), 0, 1);
+        const eased = 1 - Math.pow(1 - prog, 2.4);
+        f.x = wp.startX + (wp.targetX - wp.startX) * eased;
+        f.y = wp.startY + (wp.targetY - wp.startY) * eased;
+        resolveWallCollision(f);
+        if (wp.whip3d && typeof updateWhipLine3D === 'function') {
+          const ax = wp.attacker ? wp.attacker.x : wp.targetX;
+          const ay = wp.attacker ? wp.attacker.y : wp.targetY;
+          updateWhipLine3D(wp.whip3d, ax, ay, f.x, f.y, 1.4, 0.32 * (1 - prog), t * 28);
+        }
+        if (Math.random() < 0.65) {
+          spawnParticles(f.x, f.y, '#e879f9', 1, 55, { life: 0.18, size: 2.5, y3d: 1.2 });
+        }
+        if (wp.timer <= 0 || !wp.attacker || wp.attacker.hp <= 0) {
+          clearWhipPull(f);
+        }
+      } else if (f.dashTimer > 0) {
         f.dashTimer -= dt;
         f.x += f.dashVx * dt;
         f.y += f.dashVy * dt;
@@ -2424,6 +2739,8 @@ function updateBattle(dt) {
           isFlying: f.flyTimer > 0,
           isShielded: f.shieldTimer > 0,
           isOverclock: f.overclockTimer > 0,
+          isAgility: f.agilityTimer > 0,
+          isGrandTheftArmed: !!f.grandTheftArmed,
           superReady: f.overrideCharge >= 100,
           isHealing: isHealingInBush,
           firingL: f.firingL,
@@ -2437,10 +2754,11 @@ function updateBattle(dt) {
 
       // Anteprima 3D della gittata (solo per armi a lancio: mostra solo dove atterrerà il colpo)
       if (f.isPlayer && typeof updateArmAimPreview3D === 'function') {
-        ['leftArm', 'rightArm'].forEach(slotKey => {
-          const a = slotKey === 'leftArm' ? f._pendingAimL : f._pendingAimR;
-          const item = ITEMS[f.loadout[slotKey]] || ITEMS.blaster;
-          if (a && f.hp > 0 && item.lob) {
+        ['leftArm', 'rightArm', 'stolenArm'].forEach(slotKey => {
+          const a = slotKey === 'leftArm' ? f._pendingAimL : (slotKey === 'rightArm' ? f._pendingAimR : f._pendingAimS);
+          const armId = getFighterArmId(f, slotKey);
+          const item = armId ? ITEMS[armId] : null;
+          if (a && item && f.hp > 0 && item.lob) {
             const mPos = getArmMuzzlePos2D(f, slotKey, a.bodyAngle);
             let pAng = a.angle;
             let pDist = a.targetDist;
@@ -2472,6 +2790,7 @@ function updateBattle(dt) {
         });
         f._pendingAimL = null;
         f._pendingAimR = null;
+        f._pendingAimS = null;
       }
     }
 
@@ -2706,6 +3025,9 @@ function updateBattle(dt) {
         if (p.mesh.userData && p.mesh.userData.spinRing) p.mesh.userData.spinRing.rotation.z += dt * 11;
       }
       if (p.trail) updateRibbonTrail3D(p.trail, x3, y3, z3);
+      if (p.whip3d && p.owner && typeof updateWhipLine3D === 'function') {
+        updateWhipLine3D(p.whip3d, p.owner.x, p.owner.y, p.x, p.y, y3, 0.36, t * 24);
+      }
       if (p.shadowMesh) p.shadowMesh.position.set(x3, 0.04, z3);
     }
 
@@ -2750,7 +3072,13 @@ function updateBattle(dt) {
         triggerSplashExplosion(p);
       } else if (hitFighter) {
         spawnDirectionalSparks(p.x, p.y, p.vx, p.vy, p.color, 6, { speed: 190, life: 0.22 });
-        damageFighter(hitFighter, p.damage, p.owner, p.slowDur > 0 ? { slowMult: p.slowMult, slowDur: p.slowDur } : null);
+        damageFighter(hitFighter, p.damage, p.owner, {
+          isArmHit: !!p.isArmShot,
+          isWhip: !!p.isWhip,
+          pullDur: p.pullDur || 0.22,
+          slowMult: p.slowMult || 1,
+          slowDur: p.slowDur || 0
+        });
       } else if (hitEscort) {
         spawnDirectionalSparks(p.x, p.y, p.vx, p.vy, p.color, 5, { speed: 175, life: 0.2 });
         damageEscortRobot(p.damage, p.owner);
@@ -2766,6 +3094,9 @@ function updateBattle(dt) {
       if (p.trail && arenaDynamicGroup) {
         arenaDynamicGroup.remove(p.trail.mesh);
         p.trail.geo.dispose();
+      }
+      if (p.whip3d && typeof disposeWhipLine3D === 'function') {
+        disposeWhipLine3D(p.whip3d);
       }
       if (p.lobTarget && arenaDynamicGroup) {
         arenaDynamicGroup.remove(p.lobTarget.grp);
@@ -2795,6 +3126,33 @@ function updateBattle(dt) {
     if (b.life <= 0) {
       if (b.mesh && arenaDynamicGroup) arenaDynamicGroup.remove(b.mesh);
       bs.beams.splice(i, 1);
+    }
+  }
+
+  // Artigliate Melee 3D (Feral Claw)
+  if (bs.meleeSlashes) {
+    for (let i = bs.meleeSlashes.length - 1; i >= 0; i--) {
+      const ms = bs.meleeSlashes[i];
+      ms.life -= dt;
+      const prog = 1 - clamp(ms.life / (ms.maxLife || 0.22), 0, 1);
+      const alpha = clamp(ms.life / (ms.maxLife || 0.22), 0, 1);
+      if (ms.slash3d && ms.slash3d.grp) {
+        const sc = 0.72 + prog * 0.42;
+        ms.slash3d.grp.scale.set(sc, 1, sc);
+        if (ms.slash3d.fanMat) ms.slash3d.fanMat.opacity = alpha * 0.34;
+        if (ms.slash3d.clawMats) {
+          ms.slash3d.clawMats.forEach((m, idx) => { m.opacity = alpha * (idx === 1 ? 0.95 : 0.85); });
+        }
+      }
+      if (ms.life <= 0) {
+        if (ms.slash3d) {
+          if (ms.slash3d.grp && arenaDynamicGroup) arenaDynamicGroup.remove(ms.slash3d.grp);
+          if (ms.slash3d.fanMat) ms.slash3d.fanMat.dispose();
+          if (ms.slash3d.clawMats) ms.slash3d.clawMats.forEach(m => m.dispose());
+          if (ms.slash3d.geos) ms.slash3d.geos.forEach(g => g.dispose());
+        }
+        bs.meleeSlashes.splice(i, 1);
+      }
     }
   }
 
@@ -2916,8 +3274,8 @@ function updateBattle(dt) {
   if (state.controlMode === 'mobile') {
     const p = bs.player;
     const ocSpeed = p.overclockTimer > 0 ? 2 : 1;
-    ['leftArm', 'rightArm'].forEach(id => {
-      const w = ITEMS[p.loadout[id]] || ITEMS.blaster;
+    (p.stolenArm ? ['leftArm', 'rightArm', 'stolenArm'] : ['leftArm', 'rightArm']).forEach(id => {
+      const w = ITEMS[getFighterArmId(p, id)] || ITEMS.blaster;
       const infAmmo = hasInfiniteArmAmmo(p, id);
       const isEmptyReload = !infAmmo && p.reload[id] > 0;
       const isAutoReloadUi = !infAmmo && !isEmptyReload && p.autoReloadIdle[id] >= 0.5 && p.autoReloadProg[id] > 0;
@@ -2997,15 +3355,20 @@ function updateBattle(dt) {
     const mOvBtn = document.getElementById('mbtn-override');
     const mOvLbl = document.getElementById('mlbl-override');
     const ovReady = pct >= 100;
+    const gtArmed = !!p.grandTheftArmed;
     if (mOvCd) {
-      mOvCd.style.height = `${100 - pct}%`;
-      mOvCd.style.borderTop = (!ovReady && pct > 0) ? '2px solid rgba(253,224,71,0.55)' : 'none';
+      mOvCd.style.height = gtArmed ? '0%' : `${100 - pct}%`;
+      mOvCd.style.borderTop = (!gtArmed && !ovReady && pct > 0) ? '2px solid rgba(253,224,71,0.55)' : 'none';
     }
     if (mOvBtn) {
-      mOvBtn.classList.toggle('super-ready', ovReady);
-      mOvBtn.classList.toggle('on-cd', !ovReady);
+      mOvBtn.classList.toggle('super-ready', ovReady && !gtArmed);
+      mOvBtn.classList.toggle('grand-theft-armed', gtArmed);
+      mOvBtn.classList.toggle('on-cd', !ovReady && !gtArmed);
     }
-    if (mOvLbl) mOvLbl.textContent = ovReady ? 'PRONTO!' : `${pct}%`;
+    if (mOvLbl) {
+      mOvLbl.textContent = gtArmed ? 'ARMATO!' : (ovReady ? 'PRONTO!' : `${pct}%`);
+      mOvLbl.style.color = gtArmed ? '#f9a8d4' : '#ffffff';
+    }
   }
 
   if (bs.pendingVictory !== null) {
@@ -3170,6 +3533,17 @@ function drawHudPassiveIcon(ctx, cx, cy, charId, active) {
     ctx.stroke();
     ctx.fillStyle = symFill;
     ctx.fill();
+  } else if (charId === 'kat') {
+    // Deep Wounds: 3 graffi diagonali
+    ctx.lineCap = 'round';
+    const drawSlash = (x1, y1, x2, y2, w1, w2, col) => {
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+      ctx.strokeStyle = '#090d1a'; ctx.lineWidth = w1; ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = w2; ctx.stroke();
+    };
+    drawSlash(-3.6, -2.8, 1.2, 3.4, 2.4, 1.15, symFill);
+    drawSlash(-1.0, -4.0, 3.6, 2.2, 2.4, 1.15, symFill);
+    drawSlash(1.4, -3.2, 4.6, 1.2, 2.0, 0.95, symAccent);
   } else {
     // Armored Skin: scudo corazzato
     ctx.beginPath();
@@ -3250,9 +3624,24 @@ function drawPcSkillBar(ctx, p) {
     },
     { id: 'legs', label: legItem.name.toUpperCase(), cd: p.cd.legs, max: legItem.cooldown, key: formatKeyCode(state.keybinds.legs), col: '#10b981' },
     { id: 'core', label: coreItem.name.toUpperCase(), cd: p.cd.core, max: coreItem.cooldown, key: formatKeyCode(state.keybinds.core), col: '#8b5cf6' },
-    { id: 'override', label: ovItem.name.toUpperCase(), charge: p.overrideCharge, key: formatKeyCode(state.keybinds.override), col: '#eab308' }
+    { id: 'override', label: ovItem.name.toUpperCase(), charge: p.overrideCharge, armed: !!p.grandTheftArmed, key: formatKeyCode(state.keybinds.override), col: '#eab308' }
   ];
-  const boxW = 76, boxH = 48, gap = 6;
+  if (p.stolenArm && ITEMS[p.stolenArm]) {
+    const stItem = ITEMS[p.stolenArm];
+    slots.push({
+      id: 'stolenArm', isArm: true, isStolen: true, label: stItem.name.toUpperCase(),
+      infiniteAmmo: hasInfiniteArmAmmo(p, 'stolenArm'),
+      cd: p.cd.stolenArm, max: getEffectiveArmCooldown(p, 'stolenArm') / ocSpeed,
+      ammo: p.ammo.stolenArm, maxAmmo: p.maxAmmo.stolenArm,
+      reload: p.reload.stolenArm, reloadMax: p.reloadMax.stolenArm,
+      reloadTime: stItem.reloadTime,
+      autoReloadProg: p.autoReloadProg ? p.autoReloadProg.stolenArm : 0,
+      autoReloadIdle: p.autoReloadIdle ? p.autoReloadIdle.stolenArm : 0,
+      autoReloadUiSpan: p.autoReloadUiSpan ? p.autoReloadUiSpan.stolenArm : 0,
+      key: formatKeyCode(state.keybinds.stolenArm), col: '#ec4899'
+    });
+  }
+  const boxW = slots.length > 5 ? 70 : 76, boxH = 48, gap = slots.length > 5 ? 5 : 6;
   const totalW = slots.length * boxW + (slots.length - 1) * gap;
   const startX = (arenaHudW - totalW) / 2;
   const y = arenaHudH - boxH - 10;
@@ -3263,15 +3652,17 @@ function drawPcSkillBar(ctx, p) {
     const isReloading = !!(s.isArm && !s.infiniteAmmo && s.reload > 0);
     const isAutoReloadUi = !!(s.isArm && !s.infiniteAmmo && !isReloading && s.autoReloadIdle >= 0.5 && s.autoReloadProg > 0);
     ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-    ctx.strokeStyle = (s.id === 'override' && s.charge >= 100)
-      ? '#fde047'
-      : (isReloading ? '#f59e0b' : (isAutoReloadUi ? '#38bdf8' : '#090d1a'));
-    ctx.lineWidth = (s.id === 'override' && s.charge >= 100) ? 3 : 2.5;
+    ctx.strokeStyle = (s.id === 'override' && s.armed)
+      ? '#f472b6'
+      : ((s.id === 'override' && s.charge >= 100)
+          ? '#fde047'
+          : (s.isStolen ? '#ec4899' : (isReloading ? '#f59e0b' : (isAutoReloadUi ? '#38bdf8' : '#090d1a'))));
+    ctx.lineWidth = (s.id === 'override' && (s.charge >= 100 || s.armed)) || s.isStolen ? 3 : 2.5;
     ctx.beginPath(); ctx.roundRect(x, y, boxW, boxH, 9); ctx.fill(); ctx.stroke();
 
     if (s.id === 'override') {
-      const frac = clamp((s.charge || 0) / 100, 0, 1);
-      ctx.fillStyle = frac >= 1 ? 'rgba(250, 204, 21, 0.42)' : 'rgba(234, 179, 8, 0.25)';
+      const frac = s.armed ? 1 : clamp((s.charge || 0) / 100, 0, 1);
+      ctx.fillStyle = s.armed ? 'rgba(236, 72, 153, 0.42)' : (frac >= 1 ? 'rgba(250, 204, 21, 0.42)' : 'rgba(234, 179, 8, 0.25)');
       ctx.beginPath(); ctx.roundRect(x + 2, y + 2 + (boxH - 4) * (1 - frac), boxW - 4, (boxH - 4) * frac, 7); ctx.fill();
     } else if (isReloading && s.reloadMax > 0) {
       const frac = clamp(s.reload / s.reloadMax, 0, 1);
@@ -3322,9 +3713,9 @@ function drawPcSkillBar(ctx, p) {
       ctx.fillText(isReloading ? 'RICARICA' : s.key, x + boxW / 2, y + 41);
     } else {
       ctx.font = '900 10px Nunito, sans-serif';
-      ctx.fillStyle = (s.id === 'override' && s.charge >= 100) ? '#fde047' : '#ffffff';
+      ctx.fillStyle = (s.id === 'override' && s.armed) ? '#f9a8d4' : ((s.id === 'override' && s.charge >= 100) ? '#fde047' : '#ffffff');
       const valText = s.id === 'override'
-        ? (s.charge >= 100 ? 'PRONTO!' : `${Math.round(s.charge)}%`)
+        ? (s.armed ? 'ARMATO!' : (s.charge >= 100 ? 'PRONTO!' : `${Math.round(s.charge)}%`))
         : (s.cd > 0.05 ? `${s.cd.toFixed(1)}s` : s.key);
       ctx.fillText(valText, x + boxW / 2, y + 32);
     }
@@ -3367,6 +3758,14 @@ function drawArenaHudOverlay(ctx, bs) {
 
     // Icona abilità passiva accanto alla barra vita (visibile a tutti i giocatori)
     drawHudPassiveIcon(ctx, bx + barW + 10.5, by + barH / 2, f.charId, isFighterPassiveActive(f));
+    if (f.bleed && f.bleed.ticksLeft > 0) {
+      ctx.font = '900 10px Nunito, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#fb7185';
+      ctx.strokeText('🩸', bx - 3, by + 9);
+      ctx.fillText('🩸', bx - 3, by + 9);
+      ctx.textAlign = 'center';
+    }
 
     let topY = by - 6;
     if (f.isPlayer && f.inBush && f.bushRevealTimer <= 0) {
